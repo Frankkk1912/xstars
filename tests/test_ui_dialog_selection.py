@@ -406,7 +406,6 @@ def test_choosing_the_blank_group_rereads_the_headers(selection_dialog):
     assert "'BG-1' is not a concentration" in dialog._cck8_dose_label.cget("text")
     dialog._cck8_blank_combo.set("BG-1")
     dialog._cck8_blank_combo.event_generate("<<ComboboxSelected>>")
-    dialog._root.update()
     assert "1, 10, 100 nM" in dialog._cck8_dose_label.cget("text")
 
 
