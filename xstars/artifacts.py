@@ -573,6 +573,7 @@ def _config_from_dict(snapshot: Any) -> PrismConfig:
     optional_fields = frozenset({
         "preset_qpcr_error_space", "canvas_mode", "bar_width", "y_axis_scale",
         "hidden_comparisons", "preset_readout", "preset_dose_figure",
+        "preset_dose_box",
     })
     missing = sorted(expected_fields - snapshot.keys() - optional_fields)
     if missing:

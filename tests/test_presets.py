@@ -644,6 +644,73 @@ class TestViabilityInhibition:
         )
         assert sorted(p.name for p in tmp_path.iterdir()) == ["fig.png", "fig_2.png"]
 
+    @staticmethod
+    def _wells(n):
+        rng = np.random.default_rng(3)
+        means = {"Control": 100, "0.1 µM": 95, "1 µM": 70, "10 µM": 40, "100 µM": 12}
+        return pd.DataFrame({k: rng.normal(m, 4, n) for k, m in means.items()})
+
+    @staticmethod
+    def _hollow(ax):
+        return [c for c in ax.collections
+                if len(c.get_offsets()) > 1 and len(c.get_facecolors()) == 0]
+
+    @pytest.mark.parametrize("show", [True, False])
+    def test_curve_wells_are_hollow_and_follow_show_points(self, show):
+        result, _ = self._analyze(
+            self._wells(6), preset_dose_figure=DoseFigure.DOSE_RESPONSE,
+            show_points=show,
+        )
+        wells = self._hollow(result.figure.axes[0])
+        assert len(wells) == (4 if show else 0)
+        for collection, column in zip(wells, result.transformed_data.columns[1:], strict=False):
+            np.testing.assert_allclose(
+                collection.get_offsets()[:, 1], result.transformed_data[column]
+            )
+
+    @pytest.mark.parametrize("scale", [DoseAxisScale.LOG, DoseAxisScale.LINEAR])
+    def test_box_plot_replaces_error_bars_and_explains_itself(self, scale):
+        def draw(box):
+            result, _ = self._analyze(
+                self._wells(6), preset_dose_figure=DoseFigure.DOSE_RESPONSE,
+                preset_dose_box=box, preset_dose_axis_scale=scale,
+            )
+            return result.figure.axes[0]
+
+        ax = draw(False)
+        assert ax.get_legend() is None
+        assert ax.containers[0].has_yerr
+        ax = draw(True)
+        assert not ax.containers[0].has_yerr
+        labels = [t.get_text() for t in ax.get_legend().get_texts()]
+        assert sorted(labels) == ["3PL fit", "Mean", "Median, IQR"]
+        assert min(c.get_datalim(ax.transData).x0 for c in ax.collections) > 0
+
+    @pytest.mark.parametrize("figure", [DoseFigure.DOSE_RESPONSE, DoseFigure.BOTH])
+    def test_box_plot_needs_enough_wells(self, figure):
+        with pytest.raises(ValueError, match="at least 5 wells.*smallest dose has 4"):
+            self._analyze(
+                self._wells(4), preset_dose_figure=figure, preset_dose_box=True
+            )
+
+    def test_box_plot_is_ignored_without_a_curve(self):
+        result, _ = self._analyze(self._wells(4), preset_dose_box=True)
+        assert result.preset.last_result.fit_params is None
+
+    def test_old_curves_keep_their_filled_points(self):
+        from xstars.plot_engine import PlotEngine
+
+        old = CCK8FitInfo(
+            concentrations=[0.1, 1, 10, 100],
+            fit_params={"method": "three_pl", "bottom": 0.0, "ic50": 5.0, "hill": 0.8},
+            dose_col_names=["0.1 µM", "1 µM", "10 µM", "100 µM"],
+        )
+        ax = PlotEngine(
+            PrismConfig(ic50_fit_info=old, show_points=False)
+        ).plot(self._wells(6)).axes[0]
+        assert self._hollow(ax) == []
+        assert sum(len(c.get_offsets()) == 6 for c in ax.collections) == 4
+
     def test_inhibition_plateaus_follow_the_plotted_scale(self):
         result, config = self._analyze(
             self._frame(self._curve(40, 3)),
@@ -790,12 +857,13 @@ class TestViabilityInhibition:
             preset_readout=ViabilityReadout.INHIBITION,
             preset_dose_figure=DoseFigure.DOSE_RESPONSE,
         )
+        config.preset_dose_box = True
         excel = json.loads(json.dumps(artifacts._config_to_dict(config)))
         assert artifacts._config_from_dict(excel) == config
         wps = json.loads(json.dumps(export._config_snapshot(config)))
         assert export._config_from_snapshot(wps) == config
         # Saved before these fields existed.
-        for name in ("preset_readout", "preset_dose_figure"):
+        for name in ("preset_readout", "preset_dose_figure", "preset_dose_box"):
             del excel[name]
         assert artifacts._config_from_dict(excel).preset_dose_figure is DoseFigure.GROUPS
 

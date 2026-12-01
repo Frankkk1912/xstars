@@ -14,7 +14,7 @@ import pandas as pd
 from scipy import stats
 from scipy.optimize import curve_fit
 
-from ..config import DoseFigure, ExperimentPreset, ViabilityReadout
+from ..config import MIN_BOX_WELLS, DoseFigure, ExperimentPreset, ViabilityReadout
 from ..tools.concentration import DoseHeaders, parse_dose_headers
 from ..tools.standard_curve import four_param_logistic as _four_param_logistic  # noqa: F401
 from . import BasePreset, PresetOptions, register_preset
@@ -32,6 +32,7 @@ class CCK8Options(PresetOptions):
     figure: DoseFigure = DoseFigure.GROUPS
     fit_ic50: bool = False
     fit_method: str = "auto"  # "auto", "three_pl", "log_linear"
+    dose_box: bool = False
     # Explicit doses for callers without a dialog. Empty = read the headers.
     concentrations: list[float] = field(default_factory=list)
 
@@ -50,6 +51,8 @@ class CCK8FitInfo:
     readout: str = "viability"
     show_ic50: bool = True
     ic50_text: str = ""
+    # 1 = wells and means drawn alike; kept so saved figures rebuild unchanged.
+    style: int = 1
 
 
 @dataclass
@@ -215,6 +218,13 @@ class CCK8Preset(BasePreset):
         if opts.fit_ic50 or opts.figure.shows_curve:
             doses = self._doses(df, opts, control)
             self.last_result.doses = doses
+            if opts.dose_box and opts.figure.shows_curve:
+                smallest = int(viability_df[doses.columns].count().min())
+                if smallest < MIN_BOX_WELLS:
+                    raise ValueError(
+                        f"A box plot needs at least {MIN_BOX_WELLS} wells per dose; "
+                        f"the smallest dose has {smallest}."
+                    )
             self._fit(viability_df[doses.columns], doses.concentrations, opts.fit_method)
 
         return output

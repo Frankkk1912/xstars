@@ -29,6 +29,7 @@ except ImportError:
     HAS_TTKB = False
 
 from .config import (
+    MIN_BOX_WELLS,
     AnnotationFormat,
     BarWidth,
     BaseTheme,
@@ -652,6 +653,17 @@ class SettingsDialog:
             text="Auto: log if range > 100x, linear otherwise",
             foreground="gray",
         ).pack(anchor="w", padx=8)
+        # Box plot (curve only, and only with enough wells)
+        self._cck8_box_var = tk.BooleanVar(value=self.config.preset_dose_box)
+        self._cck8_box_check = ttk.Checkbutton(
+            self._cck8_axis_frame, text="Box plot at each dose",
+            variable=self._cck8_box_var,
+        )
+        self._cck8_box_check.pack(anchor="w", padx=8, pady=(4, 0))
+        self._cck8_box_hint = ttk.Label(
+            self._cck8_axis_frame, text="", foreground="gray", wraplength=360,
+        )
+        self._cck8_box_hint.pack(anchor="w", padx=8)
         # Fit method selector (curve or IC50)
         self._cck8_fit_frame = ttk.Frame(self._cck8_frame)
         fit_row = ttk.Frame(self._cck8_fit_frame)
@@ -1076,6 +1088,21 @@ class SettingsDialog:
         self._cck8_curve_check.configure(state=state)
         self._cck8_ic50_check.configure(state=state)
 
+        wells = (
+            min(self.group_sizes.get(column, 0) for column in doses.columns)
+            if doses is not None
+            else 0
+        )
+        enough = wells >= MIN_BOX_WELLS
+        if not enough:
+            self._cck8_box_var.set(False)
+        self._cck8_box_check.configure(state="normal" if enough else "disabled")
+        self._cck8_box_hint.configure(
+            text="Median and IQR; the mean is shown without error bars."
+            if enough
+            else f"Needs at least {MIN_BOX_WELLS} wells per dose (smallest has {wells})."
+        )
+
         curve = self._cck8_curve_var.get()
         if not curve:
             # At least one figure is drawn.
@@ -1172,6 +1199,7 @@ class SettingsDialog:
         preset_readout = ViabilityReadout.VIABILITY
         preset_dose_figure = DoseFigure.GROUPS
         preset_fit_ic50 = False
+        preset_dose_box = False
         preset_qpcr_error_space = QPCRErrorSpace.LINEAR
         if exp_val == "wb":
             preset_control = self._wb_control_var.get()
@@ -1193,6 +1221,9 @@ class SettingsDialog:
                 self._cck8_groups_var.get(), self._cck8_curve_var.get()
             )
             preset_fit_ic50 = self._cck8_ic50_var.get()
+            preset_dose_box = (
+                preset_dose_figure.shows_curve and self._cck8_box_var.get()
+            )
 
         preset_dose_axis_scale = DoseAxisScale.AUTO
         preset_fit_method = FitMethod.AUTO
@@ -1249,6 +1280,7 @@ class SettingsDialog:
             preset_readout=preset_readout,
             preset_dose_figure=preset_dose_figure,
             preset_fit_ic50=preset_fit_ic50,
+            preset_dose_box=preset_dose_box,
             preset_dose_axis_scale=preset_dose_axis_scale,
             preset_fit_method=preset_fit_method,
         )

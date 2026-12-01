@@ -107,6 +107,10 @@ class ViabilityReadout(Enum):
     INHIBITION = "inhibition"  # 100 % minus viability
 
 
+# Quartiles of fewer wells say nothing about the spread.
+MIN_BOX_WELLS = 5
+
+
 class DoseFigure(Enum):
     """What the viability / inhibition preset draws."""
 
@@ -219,6 +223,7 @@ class PrismConfig:
     preset_concentrations: str = ""
     preset_dose_axis_scale: DoseAxisScale = DoseAxisScale.AUTO  # CCK-8: x-axis scale
     preset_fit_method: FitMethod = FitMethod.AUTO  # CCK-8: IC50 fitting method
+    preset_dose_box: bool = False  # CCK-8: box plot at each dose of the curve
 
     # ELISA
     preset_elisa_fit_method: str = "auto"  # standard_curve fit method
@@ -269,6 +274,7 @@ class PrismConfig:
             "preset_concentrations",
             "preset_dose_axis_scale",
             "preset_fit_method",
+            "preset_dose_box",
             "ic50_fit_info",
             "preset_elisa_fit_method",
             "preset_elisa_use_existing_params",
@@ -323,6 +329,7 @@ class PrismConfig:
                 "preset_blank_group",
                 "preset_readout",
                 "preset_dose_figure",
+                "preset_dose_box",
                 "preset_fit_ic50",
                 "ic50_fit_info",
                 "preset_elisa_fit_method",

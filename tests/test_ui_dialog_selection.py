@@ -318,8 +318,9 @@ def test_bracket_picker_follows_control_mode(selection_dialog):
 DOSE_HEADERS = ["Blank", "Control", "0.1uM", "1uM", "10uM", "100uM"]
 
 
-def select_groups(dialog, groups):
-    dialog._apply_data(SelectionSummary(groups, dict.fromkeys(groups, 3), "A1", False, object()))
+def select_groups(dialog, groups, wells=3):
+    sizes = dict.fromkeys(groups, wells)
+    dialog._apply_data(SelectionSummary(groups, sizes, "A1", False, object()))
     dialog._exp_var.set(dialog._exp_label_map["cck8"])
 
 
@@ -429,3 +430,26 @@ def test_transform_only_dialog_collects_readout(selection_dialog):
     dialog._cck8_readout_var.set("Inhibition (%)")
     dialog._on_ok()
     assert dialog.result.preset_readout is ViabilityReadout.INHIBITION
+
+
+def test_box_plot_is_offered_only_with_enough_wells(selection_dialog):
+    dialog = selection_dialog
+    select_groups(dialog, DOSE_HEADERS, wells=5)
+    dialog._cck8_curve_var.set(True)
+    dialog._cck8_box_var.set(True)
+    dialog._sync_cck8()
+    assert not dialog._cck8_box_check.instate(["disabled"])
+    select_groups(dialog, DOSE_HEADERS, wells=4)
+    assert dialog._cck8_box_check.instate(["disabled"])
+    assert "smallest has 4" in dialog._cck8_box_hint.cget("text")
+    assert submit(dialog).preset_dose_box is False
+
+
+@pytest.mark.parametrize("curve", [True, False])
+def test_box_plot_is_collected_only_with_the_curve(selection_dialog, curve):
+    dialog = selection_dialog
+    select_groups(dialog, DOSE_HEADERS, wells=6)
+    dialog._cck8_curve_var.set(curve)
+    dialog._cck8_box_var.set(True)
+    dialog._sync_cck8()
+    assert submit(dialog).preset_dose_box is curve

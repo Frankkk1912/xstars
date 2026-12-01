@@ -179,6 +179,7 @@ def build_preset_options(
             fit_ic50=config.preset_fit_ic50,
             concentrations=concentrations,
             fit_method=config.preset_fit_method.value,
+            dose_box=config.preset_dose_box,
         )
     if preset_type == ExperimentPreset.ELISA:
         return ELISAOptions(
@@ -221,6 +222,7 @@ def _dose_response_info(
         readout=config.preset_readout.value,
         show_ic50=config.preset_fit_ic50,
         ic50_text=result.ic50_text,
+        style=2,
     )
 
 
