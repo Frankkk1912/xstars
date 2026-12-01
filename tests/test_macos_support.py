@@ -686,11 +686,11 @@ def test_show_error_still_uses_messagebox_when_topmost_fails(monkeypatch):
     main._show_error(book, "visible error")
 
     tk.messagebox.showerror.assert_called_once_with(
-        "Excel-Prism", "visible error", parent=root
+        "XSTARS", "visible error", parent=root
     )
     root.destroy.assert_called_once()
     app.macro.assert_not_called()
-    assert app.status_bar == "Excel-Prism Error: visible error"
+    assert app.status_bar == "XSTARS Error: visible error"
 
 
 def test_show_error_uses_vba_fallback_when_tkinter_fails(monkeypatch):
@@ -707,9 +707,9 @@ def test_show_error_uses_vba_fallback_when_tkinter_fails(monkeypatch):
 
     app.macro.assert_called_once_with("MsgBox")
     msgbox.assert_called_once_with(
-        "Excel-Prism Error\n\nfallback error", 16, "Excel-Prism"
+        "XSTARS Error\n\nfallback error", 16, "XSTARS"
     )
-    assert app.status_bar == "Excel-Prism Error: fallback error"
+    assert app.status_bar == "XSTARS Error: fallback error"
 
 
 def test_windows_shape_range_first_contract_is_preserved():
@@ -1379,7 +1379,7 @@ def test_show_error_reuses_existing_parent_without_creating_or_destroying_root(m
     book = SimpleNamespace(app=MagicMock())
     main._show_error(book, "invalid single column", parent_root=root)
     tk.Tk.assert_not_called()
-    tk.messagebox.showerror.assert_called_once_with("Excel-Prism", "invalid single column", parent=root)
+    tk.messagebox.showerror.assert_called_once_with("XSTARS", "invalid single column", parent=root)
     root.destroy.assert_not_called()
     root.attributes.assert_not_called()
 

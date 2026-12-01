@@ -388,5 +388,5 @@ def get_prism_context(
 
 # Legacy helper
 def apply_prism_style() -> None:
-    """Apply default Prism-like rcParams globally."""
+    """Apply the default XSTARS rcParams globally."""
     mpl.rcParams.update(get_theme_rcparams())

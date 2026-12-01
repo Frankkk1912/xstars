@@ -1,4 +1,4 @@
-"""Entry points for Excel-Prism, called via xlwings RunPython."""
+"""Entry points for XSTARS, called via xlwings RunPython."""
 
 # Excel/xlwings and tkinter expose host-specific dynamic APIs that lack complete stubs.
 # pyright: reportMissingImports=false, reportAttributeAccessIssue=false
@@ -348,7 +348,7 @@ def _show_error(book: Any, message: str, *, is_unexpected: bool = False,
             "• Select at least 2 columns (2 groups)\n\n"
             f"Details: {message[:300]}"
         )
-    book.app.status_bar = f"Excel-Prism Error: {message}"
+    book.app.status_bar = f"XSTARS Error: {message}"
     root = None
     try:
         import tkinter as tk
@@ -362,14 +362,14 @@ def _show_error(book: Any, message: str, *, is_unexpected: bool = False,
                 root.attributes("-topmost", True)
             except Exception as exc:
                 _ARTIFACT_LOGGER.debug("Tk topmost hint unavailable: %s", exc)
-        messagebox.showerror("Excel-Prism", friendly, parent=root)
+        messagebox.showerror("XSTARS", friendly, parent=root)
     except Exception:
         # Last resort: try VBA MsgBox
         try:
             book.app.macro("MsgBox")(
-                f"Excel-Prism Error\n\n{friendly}",
+                f"XSTARS Error\n\n{friendly}",
                 16,  # vbCritical
-                "Excel-Prism",
+                "XSTARS",
             )
         except Exception as exc:
             _ARTIFACT_LOGGER.debug("VBA MsgBox fallback failed: %s", exc)
@@ -1546,7 +1546,7 @@ def run_reset_settings() -> None:
             book.app.macro("MsgBox")(
                 "Settings have been reset to defaults.",
                 64,  # vbInformation
-                "Excel-Prism",
+                "XSTARS",
             )
         except Exception:
             book.app.status_bar = "XSTARS: Settings reset to defaults"
@@ -1565,7 +1565,7 @@ def run_set_theme(theme_name: str) -> None:
         config.journal_preset = preset
         config.save()
         label = {
-            "none": "Default (Prism)",
+            "none": "Default",
             "nature": "Nature",
             "science": "Science",
             "cell": "Cell",
