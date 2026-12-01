@@ -222,7 +222,7 @@ def test_reset_settings_deletes_file_and_uses_excel_message_box(tmp_path: Path):
     assert not settings.exists()
     book.app.macro.assert_called_once_with("MsgBox")
     book.app.macro.return_value.assert_called_once_with(
-        "Settings have been reset to defaults.", 64, "Excel-Prism"
+        "Settings have been reset to defaults.", 64, "XSTARS"
     )
 
 

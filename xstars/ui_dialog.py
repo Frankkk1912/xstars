@@ -242,12 +242,6 @@ class SettingsDialog:
             )
             rb.pack(side="left", padx=8)
             self._chart_radios.append(rb)
-        self._chart_hint = ttk.Label(
-            chart_frame,
-            text="Only the dose-response curve is selected on the Preset tab, "
-            "so there is no chart type.",
-            foreground="gray", wraplength=360,
-        )
 
         # -- Canvas size --
         canvas_frame = ttk.Labelframe(general_frame, text="Canvas Size", padding=6)
@@ -293,12 +287,6 @@ class SettingsDialog:
         )
         self._error_space_combo.pack(side="left", padx=(8, 0))
         self._data_control_states[self._error_space_combo] = "disabled"
-        self._error_space_hint = ttk.Label(
-            eb_frame,
-            text="SEM, SD and 95% CI are calculated in this space.",
-            foreground="gray",
-        )
-        self._error_space_hint.pack(anchor="w", padx=8, pady=(2, 0))
 
         # -- Options --
         opts_frame = ttk.Labelframe(general_frame, text="Options", padding=6)
@@ -528,14 +516,7 @@ class SettingsDialog:
         ttk.Checkbutton(
             self._wb_frame, text="Has reference protein (e.g. GAPDH)",
             variable=self._wb_ref_var,
-            command=self._on_wb_ref_toggle,
         ).pack(anchor="w", padx=8)
-        self._wb_ref_hint = ttk.Label(
-            self._wb_frame,
-            text="First column = protein name; last protein = reference",
-            foreground="gray",
-        )
-        self._on_wb_ref_toggle()
 
         # -- qPCR sub-frame --
         self._qpcr_frame = ttk.Frame(exp_frame)
@@ -552,11 +533,6 @@ class SettingsDialog:
             variable=self._qpcr_ref_var,
             command=self._on_qpcr_ref_toggle,
         ).pack(anchor="w", padx=8)
-        self._qpcr_ref_hint = ttk.Label(
-            self._qpcr_frame,
-            text="First column = gene name; last gene = reference",
-            foreground="gray",
-        )
         self._qpcr_format_frame = ttk.Frame(self._qpcr_frame)
         self._qpcr_format_var = tk.StringVar(value=self.config.preset_input_format)
         ttk.Radiobutton(
@@ -602,12 +578,12 @@ class SettingsDialog:
             values=list(READOUT_LABELS), state="readonly", width=14,
         ).pack(side="left", padx=(8, 0))
         # Figure
-        ttk.Label(self._cck8_frame, text="Figures (one or both):").pack(anchor="w", padx=8, pady=(4, 0))
+        ttk.Label(self._cck8_frame, text="Figures:").pack(anchor="w", padx=8, pady=(4, 0))
         figure = self.config.preset_dose_figure
         self._cck8_groups_var = tk.BooleanVar(value=figure.shows_groups)
         self._cck8_curve_var = tk.BooleanVar(value=figure.shows_curve)
         ttk.Checkbutton(
-            self._cck8_frame, text="Compare groups (Bar + Scatter / Violin / Line)",
+            self._cck8_frame, text="Compare groups",
             variable=self._cck8_groups_var, command=self._sync_cck8,
         ).pack(anchor="w", padx=16)
         self._cck8_curve_check = ttk.Checkbutton(
@@ -648,11 +624,6 @@ class SettingsDialog:
             state="readonly",
             width=10,
         ).pack(side="left", padx=(8, 0))
-        ttk.Label(
-            self._cck8_axis_frame,
-            text="Auto: log if range > 100x, linear otherwise",
-            foreground="gray",
-        ).pack(anchor="w", padx=8)
         # Box plot (curve only, and only with enough wells)
         self._cck8_box_var = tk.BooleanVar(value=self.config.preset_dose_box)
         self._cck8_box_check = ttk.Checkbutton(
@@ -660,10 +631,6 @@ class SettingsDialog:
             variable=self._cck8_box_var,
         )
         self._cck8_box_check.pack(anchor="w", padx=8, pady=(4, 0))
-        self._cck8_box_hint = ttk.Label(
-            self._cck8_axis_frame, text="", foreground="gray", wraplength=360,
-        )
-        self._cck8_box_hint.pack(anchor="w", padx=8)
         # Fit method selector (curve or IC50)
         self._cck8_fit_frame = ttk.Frame(self._cck8_frame)
         fit_row = ttk.Frame(self._cck8_fit_frame)
@@ -685,11 +652,6 @@ class SettingsDialog:
             state="readonly",
             width=14,
         ).pack(side="left", padx=(8, 0))
-        ttk.Label(
-            self._cck8_fit_frame,
-            text="Auto: 3PL if R²≥0.8, else log-linear interpolation",
-            foreground="gray",
-        ).pack(anchor="w", padx=8)
         # Bound to the widgets, not the variables: reselecting data updates the
         # variables one by one, and a sync in between would see a stale pair.
         for combo in (self._cck8_control_combo, self._cck8_blank_combo):
@@ -699,7 +661,7 @@ class SettingsDialog:
         self._elisa_frame = ttk.Frame(exp_frame)
         ttk.Label(
             self._elisa_frame,
-            text="ELISA uses a separate workflow:\nSelect standard data → run ELISA button",
+            text="Use the ELISA button.",
             foreground="gray",
         ).pack(anchor="w", padx=8)
 
@@ -788,11 +750,6 @@ class SettingsDialog:
             self._export_var.set(False)
             self._toggle_export()
             self._export_check.configure(state="disabled")
-            ttk.Label(
-                export_frame,
-                text="WPS: please use the Ribbon Export button for high-resolution export.",
-                foreground="gray",
-            ).pack(anchor="w", padx=8, pady=(4, 0))
 
         # Preset first: this dialog is for a quick figure. Figure and Theme
         # then decide the chart content and appearance. Export stays last.
@@ -893,7 +850,6 @@ class SettingsDialog:
             self._qpcr_ref_var.set(True)
         if summary.has_label_column and self._exp_var.get() == "None":
             self._exp_var.set(self._exp_label_map["wb"])
-        self._on_wb_ref_toggle()
         self._on_qpcr_ref_toggle()
         if len(self.group_names) == 2:
             self._paired_check.pack(anchor="w", padx=8, before=self._ns_check)
@@ -949,13 +905,8 @@ class SettingsDialog:
         window = tk.Toplevel(self._root)
         window.title("Choose brackets")
         window.transient(self._root)
-        ttk.Label(
-            window,
-            text="Ticked comparisons get a bracket. Unticking only hides the bracket;\n"
-                 "p-values and the statistics table still include every comparison.",
-        ).pack(anchor="w", padx=10, pady=(10, 6))
         box = ttk.Frame(window)
-        box.pack(fill="both", expand=True, padx=10)
+        box.pack(fill="both", expand=True, padx=10, pady=(10, 0))
         choices: dict[tuple[str, str], Any] = {}
         rows = 12
         for index, pair in enumerate(pairs):
@@ -1038,26 +989,11 @@ class SettingsDialog:
         state = "readonly" if enabled else "disabled"
         self._data_control_states[self._error_space_combo] = state
         self._error_space_combo.configure(state=state if self.group_names else "disabled")
-        self._error_space_hint.configure(
-            text=(
-                "SEM, SD and 95% CI are calculated in this space."
-                if enabled
-                else "Arithmetic space. Geometric display is only used for qPCR."
-            )
-        )
-
-    def _on_wb_ref_toggle(self) -> None:
-        if self._wb_ref_var.get():
-            self._wb_ref_hint.pack(anchor="w", padx=16)
-        else:
-            self._wb_ref_hint.pack_forget()
 
     def _on_qpcr_ref_toggle(self) -> None:
         if self._qpcr_ref_var.get():
-            self._qpcr_ref_hint.pack(anchor="w", padx=16)
             self._qpcr_format_frame.pack_forget()
         else:
-            self._qpcr_ref_hint.pack_forget()
             self._qpcr_format_frame.pack(fill="x", pady=2)
 
     def _cck8_doses(self) -> tuple[DoseHeaders | None, str]:
@@ -1078,11 +1014,11 @@ class SettingsDialog:
         if doses is None:
             self._cck8_curve_var.set(False)
             self._cck8_ic50_var.set(False)
-            text = f"Dose-response curve and IC50 unavailable: {reason}"
+            text = reason
         else:
-            text = f"Concentrations from headers: {doses.summary()}"
+            text = f"Concentrations: {doses.summary()}"
             if doses.skipped:
-                text += f"\nNot used for the fit: {', '.join(doses.skipped)}"
+                text += f"\nNot fitted: {', '.join(doses.skipped)}"
         self._cck8_dose_label.configure(text=text)
         state = "disabled" if doses is None else "normal"
         self._cck8_curve_check.configure(state=state)
@@ -1097,11 +1033,6 @@ class SettingsDialog:
         if not enough:
             self._cck8_box_var.set(False)
         self._cck8_box_check.configure(state="normal" if enough else "disabled")
-        self._cck8_box_hint.configure(
-            text="Median and IQR; the mean is shown without error bars."
-            if enough
-            else f"Needs at least {MIN_BOX_WELLS} wells per dose (smallest has {wells})."
-        )
 
         curve = self._cck8_curve_var.get()
         if not curve:
@@ -1118,10 +1049,6 @@ class SettingsDialog:
         replaced = not self._cck8_groups_var.get() and self._exp_value_map.get(self._exp_var.get()) == "cck8"
         for radio in self._chart_radios:
             radio.configure(state="disabled" if replaced else "normal")
-        if replaced:
-            self._chart_hint.pack(anchor="w", padx=8, pady=(4, 0))
-        else:
-            self._chart_hint.pack_forget()
 
     def _toggle_export(self) -> None:
         state = (
@@ -1447,7 +1374,7 @@ class TransformOnlyDialog:
         self._elisa_frame = ttk.Frame(exp_frame)
         ttk.Label(
             self._elisa_frame,
-            text="ELISA uses a separate workflow:\nSelect standard data → run ELISA button",
+            text="Use the ELISA button.",
             foreground="gray",
         ).pack(anchor="w", padx=8)
 

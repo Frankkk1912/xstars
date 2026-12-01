@@ -42,7 +42,6 @@ def dialog_with_widgets(provider=None) -> Any:
     dialog._exp_var.get.return_value = "None"
     dialog._exp_label_map = {"wb": "Western Blot"}
     dialog._on_preset_change = MagicMock()
-    dialog._on_wb_ref_toggle = MagicMock()
     dialog._on_qpcr_ref_toggle = MagicMock()
     return dialog
 
@@ -440,7 +439,6 @@ def test_box_plot_is_offered_only_with_enough_wells(selection_dialog):
     assert not dialog._cck8_box_check.instate(["disabled"])
     select_groups(dialog, DOSE_HEADERS, wells=4)
     assert dialog._cck8_box_check.instate(["disabled"])
-    assert "smallest has 4" in dialog._cck8_box_hint.cget("text")
     assert submit(dialog).preset_dose_box is False
 
 
@@ -452,3 +450,24 @@ def test_box_plot_is_collected_only_with_the_curve(selection_dialog, curve):
     dialog._cck8_box_var.set(True)
     dialog._sync_cck8()
     assert submit(dialog).preset_dose_box is curve
+
+
+@pytest.mark.parametrize("preset", ["none", "wb", "qpcr", "cck8", "elisa"])
+def test_settings_window_has_no_explanatory_text(selection_dialog, preset):
+    """Explanations belong in the release notes and README, not in the window."""
+    dialog = selection_dialog
+    select_groups(dialog, DOSE_HEADERS, wells=6)
+    dialog._exp_var.set(dialog._exp_label_map[preset])
+    dialog._cck8_curve_var.set(True)
+    dialog._cck8_ic50_var.set(True)
+    dialog._sync_cck8()
+    reports = (dialog._summary_label, dialog._cck8_dose_label)
+
+    def labels(widget):
+        for child in widget.winfo_children():
+            if child.winfo_class() == "TLabel" and child not in reports:
+                yield str(child.cget("text"))
+            yield from labels(child)
+
+    long = [text for text in labels(dialog._root) if len(text) > 25]
+    assert long == []

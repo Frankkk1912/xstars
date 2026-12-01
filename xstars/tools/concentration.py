@@ -116,8 +116,7 @@ def parse_dose_headers(
         if parsed is None:
             if any(char.isdigit() for char in column):
                 raise ValueError(
-                    f"Header '{column}' is not a concentration. "
-                    "Use headers such as 0.1 µM, 10 µM or 100."
+                    f"Header '{column}' is not a concentration."
                 )
             skipped.append(column)
             continue
