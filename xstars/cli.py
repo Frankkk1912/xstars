@@ -66,5 +66,14 @@ def main() -> None:
     func()
 
 
+def run() -> None:
+    """Run :func:`main`, keeping a record of errors no popup reports."""
+    try:
+        main()
+    except Exception as exc:
+        import_module("xstars.error_log").log_error("CLI", f"{type(exc).__name__}: {exc}")
+        raise
+
+
 if __name__ == "__main__":
-    main()
+    run()

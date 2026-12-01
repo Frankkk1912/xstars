@@ -201,6 +201,9 @@ def apply_preset(
         raise ValueError(
             f"Missing options for preset {config.experiment_preset.value}."
         )
+    if config.experiment_preset is ExperimentPreset.CCK8 and not config.preset_control_group:
+        # The preset uses the first column; the result tables name it.
+        config.preset_control_group = str(df_wide.columns[0])
     transformed = preset.transform(df_wide, options)
     if config.y_label == "Value":
         config.y_label = preset.default_y_label
@@ -263,6 +266,10 @@ def _fit_table(preset: BasePreset | None, config: PrismConfig) -> list[list[Any]
         if inhibition:
             bottom, top = 100.0 - top, 100.0 - bottom
         rows += [["Bottom (%)", bottom], ["Top (%)", top], ["Hill slope", params["hill"]]]
+    rows += [
+        ["Control", config.preset_control_group],
+        ["Blank", config.preset_blank_group or "none"],
+    ]
     return rows
 
 
@@ -327,7 +334,11 @@ def processed_data_suffix(config: PrismConfig) -> str:
     if config.experiment_preset is ExperimentPreset.QPCR:
         return PROCESSED_DATA_SUFFIX
     if config.experiment_preset is ExperimentPreset.CCK8:
-        return f" ({config.preset_readout.value.capitalize()} %)"
+        return (
+            f" ({config.preset_readout.value.capitalize()} %; "
+            f"Control: {config.preset_control_group}; "
+            f"Blank: {config.preset_blank_group or 'none'})"
+        )
     return ""
 
 

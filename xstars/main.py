@@ -19,6 +19,7 @@ import pandas as pd
 from . import artifacts
 from .annotations import layout_notice
 from .config import ExperimentPreset, PrismConfig
+from .error_log import log_error
 from .data_handler import DataHandler
 from .plot_engine import PlotEngine, canvas_export_options, export_figure
 from .stats_engine import StatsEngine
@@ -348,6 +349,7 @@ def _show_error(book: Any, message: str, *, is_unexpected: bool = False,
             "• Select at least 2 columns (2 groups)\n\n"
             f"Details: {message[:300]}"
         )
+    log_error("Excel", message)
     book.app.status_bar = f"XSTARS Error: {message}"
     root = None
     try:

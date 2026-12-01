@@ -7,6 +7,14 @@ import pytest
 from xstars.config import PrismConfig
 
 
+@pytest.fixture(autouse=True)
+def error_log_path(tmp_path, monkeypatch):
+    """Keep test errors out of the user's own error log."""
+    path = tmp_path / "logs" / "error.log"
+    monkeypatch.setattr("xstars.error_log.DEFAULT_LOG_PATH", path)
+    return path
+
+
 @pytest.fixture
 def two_group_normal() -> pd.DataFrame:
     """Two groups drawn from normal distributions with different means."""
