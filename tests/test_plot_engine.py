@@ -8,6 +8,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import pytest
+from scipy import stats as sp_stats
 
 from xstars.annotations import _format_p_scientific
 from xstars.config import (
@@ -238,6 +239,58 @@ class TestErrorBars:
         fig = engine.plot(two_group_normal)
         assert fig is not None
         plt.close(fig)
+
+
+    @staticmethod
+    def _bar_halves(config, df):
+        """Half-heights of the drawn error bars, in group order."""
+        fig = PlotEngine(config).plot(df)
+        halves = {}
+        for line in fig.axes[0].get_lines():
+            x, y = (np.asarray(v, dtype=float) for v in line.get_data())
+            if np.nanmax(y) > np.nanmin(y):
+                halves[round(float(np.nanmean(x)))] = (np.nanmax(y) - np.nanmin(y)) / 2
+        plt.close(fig)
+        return [halves[i] for i in range(len(df.columns))]
+
+    @pytest.mark.parametrize("n", [3, 4, 6, 30])
+    @pytest.mark.parametrize("eb", list(ErrorBarType))
+    def test_bars_draw_the_stated_error(self, n, eb):
+        """95% CI is the t interval, exactly as on line charts."""
+        rng = np.random.default_rng(0)
+        df = pd.DataFrame({c: rng.normal(m, 0.1 * m, n) for c, m in (("A", 1), ("B", 2))})
+        sem = df.sem(ddof=1)
+        expected = {
+            ErrorBarType.SEM: sem,
+            ErrorBarType.SD: df.std(ddof=1),
+            ErrorBarType.CI95: sem * sp_stats.t.ppf(0.975, n - 1),
+        }[eb]
+        config = PrismConfig(error_bar=eb)
+        np.testing.assert_allclose(self._bar_halves(config, df), expected)
+        np.testing.assert_allclose(
+            [PlotEngine(config)._error_value(df[c]) for c in df], expected
+        )
+
+    def test_unequal_group_sizes_use_their_own_n(self):
+        df = pd.DataFrame({"A": [1.0, 1.2, 0.9, np.nan, np.nan], "B": [2.0, 2.2, 1.9, 2.1, 2.4]})
+        expected = [df[c].sem(ddof=1) * sp_stats.t.ppf(0.975, df[c].count() - 1) for c in df]
+        config = PrismConfig(error_bar=ErrorBarType.CI95)
+        np.testing.assert_allclose(self._bar_halves(config, df), expected)
+
+    def test_redrawing_gives_the_same_interval(self):
+        df = pd.DataFrame({"A": [1.0, 1.2, 0.9], "B": [2.0, 2.2, 1.9]})
+        config = PrismConfig(error_bar=ErrorBarType.CI95)
+        assert self._bar_halves(config, df) == self._bar_halves(config, df)
+
+    def test_linear_qpcr_bars_use_the_t_interval(self):
+        df = pd.DataFrame({"A": [1.0, 1.2, 0.9], "B": [2.0, 2.6, 1.7]})
+        config = PrismConfig(
+            error_bar=ErrorBarType.CI95,
+            experiment_preset=ExperimentPreset.QPCR,
+            preset_qpcr_error_space=QPCRErrorSpace.LINEAR,
+        )
+        expected = df.sem(ddof=1) * sp_stats.t.ppf(0.975, 2)
+        np.testing.assert_allclose(self._bar_halves(config, df), expected)
 
 
 class TestOptions:

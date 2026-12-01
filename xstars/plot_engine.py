@@ -361,8 +361,6 @@ class PlotEngine:
         if self._qpcr_log_display():
             self._qpcr_bars(ax, df_wide, groups)
         else:
-            ci_param = self._seaborn_ci()
-
             sns.barplot(
                 data=long_df,
                 x="Group",
@@ -371,7 +369,7 @@ class PlotEngine:
                 order=groups,
                 hue_order=groups,
                 palette=cfg.palette[: len(groups)],
-                errorbar=ci_param,
+                errorbar=self._error_interval,
                 capsize=0.15,
                 edgecolor="black",
                 linewidth=0.8,
@@ -845,17 +843,22 @@ class PlotEngine:
         """Resolve canvas shape, retaining legacy Auto sizing."""
         return resolve_figsize(self.config)
 
-    def _seaborn_ci(self) -> tuple[str, int] | str:
-        """Map ErrorBarType to seaborn ``errorbar`` parameter."""
-        mapping = {
-            ErrorBarType.SEM: ("se", 1),
-            ErrorBarType.SD: "sd",
-            ErrorBarType.CI95: ("ci", 95),
-        }
-        return mapping[self.config.error_bar]
+    def _error_interval(self, series: pd.Series) -> tuple[float, float]:
+        """Mean ± error value, as seaborn's ``errorbar`` callable.
+
+        seaborn's own ``("ci", 95)`` is a percentile bootstrap: with three
+        values it is about 40% as wide as the t interval, covers the mean only
+        about 75% of the time, and changes on every redraw.
+        """
+        mean = float(series.mean())
+        half = self._error_value(series)
+        return mean - half, mean + half
 
     def _error_value(self, series: pd.Series) -> float:
-        """Compute single error bar value for line chart."""
+        """Half-width of the error bar for bar, line and dose-response charts.
+
+        The 95% CI is the t interval.
+        """
         vals = series.to_numpy()
         n = len(vals)
         if n == 0:
