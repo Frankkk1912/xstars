@@ -132,11 +132,13 @@ Built-in workflows for common lab assays — no manual calculation needed:
 - Automatic ΔΔCt → 2^(−ΔΔCt) fold change calculation
 - Multi-gene labeled mode with reference gene normalization
 
-💊 **CCK-8 Cell Viability**
+💊 **CCK-8 — Viability / Inhibition** (also MTT, CellTiter-Glo and similar)
 
-- Blank subtraction → viability %
-- Optional IC50 fitting (4-parameter logistic curve)
-- Dose-response curve with flexible axis scaling
+- Blank subtraction → viability % or inhibition %
+- Group comparison (Bar + Scatter / Violin / Line), dose-response curve, or both at once
+- Concentrations are read from the column headers (`0.1uM`, `10 µM`, `5 µg/mL`); nM and µM can be mixed
+- Optional IC50 with 95% CI (3-parameter logistic, top fixed at 100%, or log-linear interpolation). IC50 is where the curve crosses 50%; if it is never reached, XSTARS reports `>100` or `<0.1` instead of extrapolating
+- Optional box plot at each dose (5 or more wells per dose)
 
 🧫 **ELISA**
 
@@ -147,6 +149,14 @@ Built-in workflows for common lab assays — no manual calculation needed:
 ### 🔬 Western Blot — Band quantification to fold change
 
 ![Western Blot Demo](assets/wb.gif)
+
+### 💊 CCK-8 — Viability, dose-response curve & IC50
+
+![CCK-8 Demo](assets/cck8.gif)
+
+Group comparison · dose-response curve with IC50 · with box plots · inhibition %:
+
+![CCK-8 figures](assets/cck8_figures.png)
 
 ### 🧫 ELISA — Standard curve fitting & concentration back-calculation
 
