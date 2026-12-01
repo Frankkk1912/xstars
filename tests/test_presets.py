@@ -737,8 +737,38 @@ class TestViabilityInhibition:
             result, config, start_row=1, start_column=1, image_name="p",
             include_processed_data=True,
         )
-        assert [[f"Processed Data ({readout.value.capitalize()} %)"]] in [
-            table.values for table in plan.tables
+        title = f"Processed Data ({readout.value.capitalize()} %; Control: Control; Blank: none)"
+        assert [[title]] in [table.values for table in plan.tables]
+
+    @pytest.mark.parametrize(("control", "blank", "names"), [
+        ("Control", "", ("Control", "none")),
+        ("0.1 µM", "Control", ("0.1 µM", "Control")),
+        ("", "", ("Control", "none")),  # nothing chosen: the first column
+    ])
+    def test_result_tables_name_control_and_blank(self, control, blank, names):
+        from xstars.application.analysis import (
+            analyze_dataframe,
+            build_analysis_writeback_plan,
+        )
+
+        config = PrismConfig(
+            experiment_preset=ExperimentPreset.CCK8, preset_control_group=control,
+            preset_blank_group=blank, preset_fit_ic50=True,
+            preset_fit_method=FitMethod.LOG_LINEAR,
+        )
+        df = self._frame(self._curve(0, 3))
+        if blank:
+            df[blank] = [4.0, 5.0, 6.0]
+        result = analyze_dataframe(df, config)
+        plan = build_analysis_writeback_plan(
+            result, config, start_row=1, start_column=1, image_name="p",
+            include_processed_data=True,
+        )
+        (rows,) = self._fit_rows(result, config)
+        assert (rows["Control"], rows["Blank"]) == names
+        titles = [t.values[0][0] for t in plan.tables if len(t.values) == 1]
+        assert titles == [
+            f"Processed Data (Viability %; Control: {names[0]}; Blank: {names[1]})"
         ]
 
     def test_ic50_written_when_stats_table_is_off(self):

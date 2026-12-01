@@ -31,6 +31,7 @@ from ..config import (
     PrismConfig,
 )
 from ..data_handler import DataHandler
+from ..error_log import log_error
 from ..plot_engine import export_figure
 from ..styles import get_palette
 from .analysis import (
@@ -913,14 +914,17 @@ def run_worker(
         output = _error_result(ErrorCode.CANCELLED, str(exc))
         exit_code = 0
     except ContractError as exc:
+        log_error("WPS", str(exc))
         artifact_path.unlink(missing_ok=True)
         output = _error_result(exc.code, str(exc))
         exit_code = 1
     except (KeyError, TypeError, ValueError) as exc:
+        log_error("WPS", str(exc))
         artifact_path.unlink(missing_ok=True)
         output = _error_result(ErrorCode.ANALYSIS_FAILED, str(exc))
         exit_code = 1
     except Exception as exc:
+        log_error("WPS", f"{type(exc).__name__}: {exc}")
         artifact_path.unlink(missing_ok=True)
         output = _error_result(ErrorCode.INTERNAL_ERROR, f"{type(exc).__name__}: {exc}")
         exit_code = 1
