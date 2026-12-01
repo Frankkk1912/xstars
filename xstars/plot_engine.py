@@ -35,6 +35,8 @@ _use_agg_when_tkinter_is_missing()
 
 import matplotlib.pyplot as plt  # noqa: E402
 import seaborn as sns  # noqa: E402
+from matplotlib.cbook import boxplot_stats  # noqa: E402
+from matplotlib.colors import to_rgba  # noqa: E402
 
 if TYPE_CHECKING:
     from matplotlib.axes import Axes
@@ -529,48 +531,21 @@ class PlotEngine:
     # ------------------------------------------------------------------
 
     def _dose_response_figure(self, df_wide: pd.DataFrame) -> Figure:
-        """Generate a dose-response curve with fit and IC50 markers."""
+        """Generate a dose-response curve, with IC50 markers when requested."""
         cfg = self.config
         fit_info = cast(Any, cfg.ic50_fit_info)
         conc = np.array(fit_info.concentrations, dtype=float)
         dose_cols = fit_info.dose_col_names
         params = fit_info.fit_params
         method = params.get("method", "four_pl")
+        # Older figures stored the curve midpoint under "ic50".
+        midpoint = params.get("midpoint", params.get("ic50"))
+        # The fit is on the viability scale; inhibition is its mirror image.
+        inhibition = fit_info.readout == "inhibition"
 
         with get_prism_context(cfg.journal_preset, cfg.base_theme):
             fw, fh = self._resolve_figsize()
             fig, ax = plt.subplots(figsize=(fw, fh))
-
-            # Scatter individual data points at each concentration
-            for i, col in enumerate(dose_cols):
-                vals = df_wide[col].dropna().to_numpy()
-                x_pts = np.full_like(vals, conc[i])
-                ax.scatter(
-                    x_pts,
-                    vals,
-                    color=cfg.palette[0],
-                    s=cfg.point_size**2,
-                    alpha=cfg.point_alpha,
-                    zorder=5,
-                )
-
-            # Mean ± error bars
-            means = np.array([df_wide[col].dropna().mean() for col in dose_cols])
-            errors = np.array(
-                [self._error_value(cast(pd.Series, df_wide[col]).dropna()) for col in dose_cols]
-            )
-            ax.errorbar(
-                conc,
-                means,
-                yerr=errors,
-                fmt="o",
-                color=cfg.palette[0],
-                capsize=4,
-                capthick=1.2,
-                markersize=6,
-                zorder=6,
-                label="Mean",
-            )
 
             # Decide x-axis scale: auto-detect or user override
             scale = cfg.preset_dose_axis_scale
@@ -578,6 +553,12 @@ class PlotEngine:
                 use_log = (conc.max() / conc.min()) > 100
             else:
                 use_log = scale == DoseAxisScale.LOG
+
+            means = np.array([df_wide[col].dropna().mean() for col in dose_cols])
+            if fit_info.style == 1:
+                self._dose_points_classic(ax, df_wide, conc, means, dose_cols)
+            else:
+                self._dose_points(ax, df_wide, conc, means, dose_cols, use_log)
 
             # Draw fit curve based on method
             if method == "three_pl":
@@ -592,9 +573,11 @@ class PlotEngine:
                 y_fit = _three_param_logistic(
                     x_fit,
                     params["bottom"],
-                    params["ic50"],
+                    midpoint,
                     params["hill"],
                 )
+                if inhibition:
+                    y_fit = 100.0 - y_fit
                 ax.plot(
                     x_fit,
                     y_fit,
@@ -645,29 +628,19 @@ class PlotEngine:
                     zorder=4,
                 )
 
-            # Horizontal dashed line at 50%
-            ax.axhline(y=50, linestyle="--", color="gray", linewidth=0.8, zorder=3)
-
-            # Vertical dashed line at IC50
-            ic50_val = params["ic50"]
-            ax.axvline(
-                x=ic50_val, linestyle="--", color="gray", linewidth=0.8, zorder=3
-            )
-
-            # IC50 text annotation
-            ax.annotate(
-                f"IC50 = {ic50_val:.4g}",
-                xy=(ic50_val, 50),
-                xytext=(15, 15),
-                textcoords="offset points",
-                fontsize=9,
-                arrowprops={"arrowstyle": "->", "color": "gray"},
-                zorder=7,
-            )
+            if fit_info.show_ic50:
+                self._mark_ic50(ax, fit_info)
+            if fit_info.style > 1 and cfg.preset_dose_box:
+                # A corner the curve does not pass through.
+                ax.legend(
+                    loc="upper left" if inhibition else "lower left",
+                    frameon=True, framealpha=0.85, edgecolor="none", fontsize=8,
+                )
 
             if use_log:
                 ax.set_xscale("log")
-            ax.set_xlabel(cfg.x_label or "Concentration")
+            unit = f" ({fit_info.unit})" if fit_info.unit else ""
+            ax.set_xlabel(cfg.x_label or f"Concentration{unit}")
             ax.set_ylabel(cfg.y_label)
             if cfg.title:
                 ax.set_title(cfg.title)
@@ -675,6 +648,142 @@ class PlotEngine:
             fit_canvas(fig, ax, cfg)
 
         return fig
+
+    def _dose_errors(self, df_wide: pd.DataFrame, dose_cols: list[str]) -> np.ndarray:
+        return np.array(
+            [self._error_value(cast(pd.Series, df_wide[col]).dropna()) for col in dose_cols]
+        )
+
+    def _dose_points_classic(
+        self,
+        ax: Axes,
+        df_wide: pd.DataFrame,
+        conc: np.ndarray,
+        means: np.ndarray,
+        dose_cols: list[str],
+    ) -> None:
+        """Points as drawn before 1.4, so saved figures rebuild unchanged."""
+        cfg = self.config
+        for x, col in zip(conc, dose_cols, strict=True):
+            vals = df_wide[col].dropna().to_numpy()
+            ax.scatter(
+                np.full_like(vals, x),
+                vals,
+                color=cfg.palette[0],
+                s=cfg.point_size**2,
+                alpha=cfg.point_alpha,
+                zorder=5,
+            )
+        ax.errorbar(
+            conc,
+            means,
+            yerr=self._dose_errors(df_wide, dose_cols),
+            fmt="o",
+            color=cfg.palette[0],
+            capsize=4,
+            capthick=1.2,
+            markersize=6,
+            zorder=6,
+            label="Mean",
+        )
+
+    def _dose_points(
+        self,
+        ax: Axes,
+        df_wide: pd.DataFrame,
+        conc: np.ndarray,
+        means: np.ndarray,
+        dose_cols: list[str],
+        use_log: bool,
+    ) -> None:
+        """Hollow wells beside a solid mean, optionally over a box plot."""
+        cfg = self.config
+        color = cfg.palette[0]
+        # Work in axis units so boxes and jitter look even on a log axis.
+        centers = np.log10(conc) if use_log else conc
+        half = min(
+            0.3 * float(np.diff(np.sort(centers)).min()), 0.04 * float(np.ptp(centers))
+        )
+        if not use_log:
+            half = min(half, 0.8 * float(conc.min()))  # stay above zero
+
+        def to_x(values: Any) -> Any:
+            return 10.0 ** np.asarray(values) if use_log else np.asarray(values)
+
+        rng = np.random.default_rng(42)
+        for i, (center, col) in enumerate(zip(centers, dose_cols, strict=True)):
+            vals = df_wide[col].dropna().to_numpy()
+            if cfg.preset_dose_box:
+                box = boxplot_stats(vals)[0]
+                left, right = to_x([center - half, center + half])
+                ax.fill_between(
+                    [left, right], box["q1"], box["q3"],
+                    facecolor=to_rgba(color, 0.25), edgecolor=color, linewidth=1.0,
+                    zorder=3, label="Median, IQR" if i == 0 else None,
+                )
+                ax.hlines(box["med"], left, right, color=color, linewidth=1.8, zorder=4)
+                ax.vlines(
+                    [conc[i]] * 2, [box["whislo"], box["q3"]], [box["q1"], box["whishi"]],
+                    color=color, linewidth=1.0, zorder=3,
+                )
+            if cfg.show_points:
+                shown = vals
+            else:
+                # A box plot always shows its outliers.
+                shown = box["fliers"] if cfg.preset_dose_box else vals[:0]
+            jitter = rng.uniform(-0.6, 0.6, size=len(shown)) * half
+            ax.scatter(
+                to_x(center + jitter),
+                shown,
+                facecolors="none",
+                edgecolors="0.45",
+                linewidths=0.9,
+                s=cfg.point_size**2,
+                alpha=cfg.point_alpha,
+                zorder=5,
+            )
+        # The box already shows the spread.
+        errors = None if cfg.preset_dose_box else self._dose_errors(df_wide, dose_cols)
+        ax.errorbar(
+            conc,
+            means,
+            yerr=errors,
+            fmt="o",
+            color=color,
+            capsize=4,
+            capthick=1.2,
+            markersize=6,
+            zorder=6,
+            label="Mean",
+        )
+
+    @staticmethod
+    def _mark_ic50(ax: Axes, fit_info: Any) -> None:
+        """Mark the 50 % level and the IC50, or say that it was not reached."""
+        ax.axhline(y=50, linestyle="--", color="gray", linewidth=0.8, zorder=3)
+        unit = f" {fit_info.unit}" if fit_info.unit else ""
+        ic50 = fit_info.fit_params.get("ic50")
+        if ic50 is None:
+            if fit_info.ic50_text:
+                sign, value = fit_info.ic50_text[0], fit_info.ic50_text[1:]
+                ax.text(
+                    0.97, 0.97, f"IC50 {sign} {value}{unit}",
+                    transform=ax.transAxes, ha="right", va="top", fontsize=9, zorder=7,
+                )
+            return
+        # Vertical dashed line at IC50
+        ax.axvline(x=ic50, linestyle="--", color="gray", linewidth=0.8, zorder=3)
+        # Label on the side the curve does not pass through.
+        label_dy = -22 if fit_info.readout == "inhibition" else 15
+        ax.annotate(
+            f"IC50 = {ic50:.4g}{unit}",
+            xy=(ic50, 50),
+            xytext=(15, label_dy),
+            textcoords="offset points",
+            fontsize=9,
+            arrowprops={"arrowstyle": "->", "color": "gray"},
+            zorder=7,
+        )
 
     # ------------------------------------------------------------------
     # Helpers

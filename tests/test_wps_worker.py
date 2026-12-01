@@ -451,3 +451,39 @@ def test_dialog_config_existing_selection_reselects_through_real_file_wait(tmp_p
     finally:
         responder.join(timeout=3)
         assert not responder.is_alive()
+
+
+def _viability_request(directory: Path) -> dict:
+    request = _request(directory, "run_cck8")
+    request["selection"]["values"] = [
+        ["Blank", "Control", "0.1uM", "1uM", "10uM", "100uM"],
+        [0.08, 1.52, 1.45, 1.10, 0.65, 0.22],
+        [0.09, 1.48, 1.42, 1.05, 0.60, 0.18],
+        [0.07, 1.55, 1.48, 1.15, 0.70, 0.25],
+    ]
+    request["selection"]["address"] = "$A$1:$F$4"
+    request["config"] = {"preset_dose_figure": "both", "preset_fit_ic50": True}
+    return request
+
+
+def test_both_viability_figures_reach_wps_and_rebuild_as_themselves(tmp_path):
+    with (
+        mock.patch(
+            "xstars.application.worker.PrismConfig.load", return_value=PrismConfig()
+        ),
+        mock.patch("xstars.application.export.persist_render_payload") as persist,
+    ):
+        output = execute_request(
+            _viability_request(tmp_path), tmp_path,
+            dialog_config=lambda _selection, config: config,
+        )
+
+    images = output["writebackPlan"]["images"]
+    assert [image["name"] for image in images] == ["XSTARS_Plot_1", "XSTARS_Plot_Curve_1"]
+    paths = [Path(image["artifact"]["path"]) for image in images]
+    assert len(set(paths)) == 2
+    assert sorted(p.name for p in tmp_path.glob("*.png")) == sorted(p.name for p in paths)
+    assert images[0]["pictureId"] != images[1]["pictureId"]
+    groups, curve = (call.args[2] for call in persist.call_args_list)
+    assert groups.ic50_fit_info is None
+    assert curve.ic50_fit_info is not None

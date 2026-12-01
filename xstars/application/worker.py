@@ -592,6 +592,9 @@ def _finalize_analysis(
         if isinstance(result, AnalysisResult)
         else {"primary_figure": result.standard_data}
     )
+    render_configs = (
+        result.extra_render_configs if isinstance(result, AnalysisResult) else {}
+    )
     for index, image in enumerate(result.writeback_plan.images, start=1):
         source_key = image.source_key or "primary_figure"
         figure = figure_sources.get(source_key)
@@ -613,7 +616,7 @@ def _finalize_analysis(
             export_module.persist_render_payload(
                 image_picture_id,
                 payload_frame,
-                config,
+                render_configs.get(source_key, config),
                 figure,
                 renderer=image_renderer,
             )

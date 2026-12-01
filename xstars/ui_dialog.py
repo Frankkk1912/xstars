@@ -29,12 +29,14 @@ except ImportError:
     HAS_TTKB = False
 
 from .config import (
+    MIN_BOX_WELLS,
     AnnotationFormat,
     BarWidth,
     BaseTheme,
     CanvasMode,
     ChartType,
     DoseAxisScale,
+    DoseFigure,
     ErrorBarType,
     ExperimentPreset,
     FitMethod,
@@ -43,8 +45,19 @@ from .config import (
     PalettePreset,
     PrismConfig,
     QPCRErrorSpace,
+    ViabilityReadout,
     YAxisScale,
 )
+from .tools.concentration import DoseHeaders, parse_dose_headers
+
+READOUT_LABELS = {
+    "Viability (%)": ViabilityReadout.VIABILITY,
+    "Inhibition (%)": ViabilityReadout.INHIBITION,
+}
+
+
+def _readout_label(readout: ViabilityReadout) -> str:
+    return next(label for label, value in READOUT_LABELS.items() if value is readout)
 
 
 @dataclass
@@ -221,12 +234,20 @@ class SettingsDialog:
         }
         row = ttk.Frame(chart_frame)
         row.pack(fill="x")
+        self._chart_radios = []
         for ct in ChartType:
             rb = ttk.Radiobutton(
                 row, text=chart_labels[ct],
                 variable=self._chart_var, value=ct.value,
             )
             rb.pack(side="left", padx=8)
+            self._chart_radios.append(rb)
+        self._chart_hint = ttk.Label(
+            chart_frame,
+            text="Only the dose-response curve is selected on the Preset tab, "
+            "so there is no chart type.",
+            foreground="gray", wraplength=360,
+        )
 
         # -- Canvas size --
         canvas_frame = ttk.Labelframe(general_frame, text="Canvas Size", padding=6)
@@ -480,7 +501,7 @@ class SettingsDialog:
             ExperimentPreset.NONE: "None",
             ExperimentPreset.WB: "Western Blot",
             ExperimentPreset.QPCR: "qPCR (\u0394\u0394Ct)",
-            ExperimentPreset.CCK8: "CCK-8 Viability",
+            ExperimentPreset.CCK8: "Viability / Inhibition",
             ExperimentPreset.ELISA: "ELISA",
         }
         exp_combo = ttk.Combobox(
@@ -569,44 +590,54 @@ class SettingsDialog:
             values=blank_choices, state="readonly", width=24,
         )
         self._cck8_blank_combo.pack(fill="x", padx=8, pady=2)
-        self._cck8_ic50_var = tk.BooleanVar(value=self.config.preset_fit_ic50)
-        ttk.Checkbutton(
-            self._cck8_frame, text="Fit IC50 (4PL curve)",
-            variable=self._cck8_ic50_var,
-            command=self._on_cck8_ic50_toggle,
-        ).pack(anchor="w", padx=8)
-        # Concentration input
-        self._cck8_conc_frame = ttk.Frame(self._cck8_frame)
-        ttk.Label(
-            self._cck8_conc_frame,
-            text="Concentrations (comma-separated):",
-        ).pack(anchor="w", padx=8)
-        self._cck8_conc_var = tk.StringVar(
-            value=self.config.preset_concentrations
+        # Readout
+        readout_row = ttk.Frame(self._cck8_frame)
+        readout_row.pack(fill="x", padx=8, pady=(4, 2))
+        ttk.Label(readout_row, text="Readout:").pack(side="left")
+        self._cck8_readout_var = tk.StringVar(
+            value=_readout_label(self.config.preset_readout)
         )
-        ttk.Entry(
-            self._cck8_conc_frame,
-            textvariable=self._cck8_conc_var,
-            width=30,
-        ).pack(fill="x", padx=8, pady=2)
-        ttk.Label(
-            self._cck8_conc_frame,
-            text="e.g. 0.1, 1, 10, 100 (one per dose column)",
-            foreground="gray",
-        ).pack(anchor="w", padx=8)
-        # X-axis scale selector
-        axis_row = ttk.Frame(self._cck8_conc_frame)
+        ttk.Combobox(
+            readout_row, textvariable=self._cck8_readout_var,
+            values=list(READOUT_LABELS), state="readonly", width=14,
+        ).pack(side="left", padx=(8, 0))
+        # Figure
+        ttk.Label(self._cck8_frame, text="Figures (one or both):").pack(anchor="w", padx=8, pady=(4, 0))
+        figure = self.config.preset_dose_figure
+        self._cck8_groups_var = tk.BooleanVar(value=figure.shows_groups)
+        self._cck8_curve_var = tk.BooleanVar(value=figure.shows_curve)
+        ttk.Checkbutton(
+            self._cck8_frame, text="Compare groups (Bar + Scatter / Violin / Line)",
+            variable=self._cck8_groups_var, command=self._sync_cck8,
+        ).pack(anchor="w", padx=16)
+        self._cck8_curve_check = ttk.Checkbutton(
+            self._cck8_frame, text="Dose-response curve",
+            variable=self._cck8_curve_var, command=self._sync_cck8,
+        )
+        self._cck8_curve_check.pack(anchor="w", padx=16)
+        # IC50, available with any figure
+        self._cck8_ic50_var = tk.BooleanVar(value=self.config.preset_fit_ic50)
+        self._cck8_ic50_check = ttk.Checkbutton(
+            self._cck8_frame, text="Calculate IC50",
+            variable=self._cck8_ic50_var, command=self._sync_cck8,
+        )
+        self._cck8_ic50_check.pack(anchor="w", padx=8, pady=(4, 0))
+        # Concentrations come from the headers and are shown for checking only.
+        self._cck8_dose_label = ttk.Label(
+            self._cck8_frame, text="", foreground="gray", wraplength=360,
+        )
+        self._cck8_dose_label.pack(anchor="w", padx=8, pady=2)
+        # X-axis scale selector (curve only)
+        self._cck8_axis_frame = ttk.Frame(self._cck8_frame)
+        axis_row = ttk.Frame(self._cck8_axis_frame)
         axis_row.pack(fill="x", padx=8, pady=(4, 2))
         ttk.Label(axis_row, text="X-axis scale:").pack(side="left")
-        self._cck8_axis_scale_var = tk.StringVar(
-            value=self.config.preset_dose_axis_scale.value
-        )
         self._cck8_axis_labels = {
             "Auto": "auto", "Log": "log", "Linear": "linear",
         }
         self._cck8_axis_label_rev = {v: k for k, v in self._cck8_axis_labels.items()}
-        self._cck8_axis_scale_var.set(
-            self._cck8_axis_label_rev.get(
+        self._cck8_axis_scale_var = tk.StringVar(
+            value=self._cck8_axis_label_rev.get(
                 self.config.preset_dose_axis_scale.value, "Auto"
             )
         )
@@ -618,21 +649,32 @@ class SettingsDialog:
             width=10,
         ).pack(side="left", padx=(8, 0))
         ttk.Label(
-            self._cck8_conc_frame,
+            self._cck8_axis_frame,
             text="Auto: log if range > 100x, linear otherwise",
             foreground="gray",
         ).pack(anchor="w", padx=8)
-        # Fit method selector
-        fit_row = ttk.Frame(self._cck8_conc_frame)
+        # Box plot (curve only, and only with enough wells)
+        self._cck8_box_var = tk.BooleanVar(value=self.config.preset_dose_box)
+        self._cck8_box_check = ttk.Checkbutton(
+            self._cck8_axis_frame, text="Box plot at each dose",
+            variable=self._cck8_box_var,
+        )
+        self._cck8_box_check.pack(anchor="w", padx=8, pady=(4, 0))
+        self._cck8_box_hint = ttk.Label(
+            self._cck8_axis_frame, text="", foreground="gray", wraplength=360,
+        )
+        self._cck8_box_hint.pack(anchor="w", padx=8)
+        # Fit method selector (curve or IC50)
+        self._cck8_fit_frame = ttk.Frame(self._cck8_frame)
+        fit_row = ttk.Frame(self._cck8_fit_frame)
         fit_row.pack(fill="x", padx=8, pady=(4, 2))
         ttk.Label(fit_row, text="Fit method:").pack(side="left")
-        self._cck8_fit_method_var = tk.StringVar()
         self._cck8_fit_labels = {
             "Auto": "auto", "3PL (top=100)": "three_pl", "Log-linear": "log_linear",
         }
         self._cck8_fit_label_rev = {v: k for k, v in self._cck8_fit_labels.items()}
-        self._cck8_fit_method_var.set(
-            self._cck8_fit_label_rev.get(
+        self._cck8_fit_method_var = tk.StringVar(
+            value=self._cck8_fit_label_rev.get(
                 self.config.preset_fit_method.value, "Auto"
             )
         )
@@ -644,11 +686,14 @@ class SettingsDialog:
             width=14,
         ).pack(side="left", padx=(8, 0))
         ttk.Label(
-            self._cck8_conc_frame,
+            self._cck8_fit_frame,
             text="Auto: 3PL if R²≥0.8, else log-linear interpolation",
             foreground="gray",
         ).pack(anchor="w", padx=8)
-        self._on_cck8_ic50_toggle()
+        # Bound to the widgets, not the variables: reselecting data updates the
+        # variables one by one, and a sync in between would see a stale pair.
+        for combo in (self._cck8_control_combo, self._cck8_blank_combo):
+            combo.bind("<<ComboboxSelected>>", lambda _: self._sync_cck8())
 
         # -- ELISA sub-frame --
         self._elisa_frame = ttk.Frame(exp_frame)
@@ -976,6 +1021,7 @@ class SettingsDialog:
         elif val == "elisa":
             self._elisa_frame.pack(fill="x", pady=4)
         self._sync_error_space(val)
+        self._sync_cck8()
 
     def _sync_error_space(self, preset_val: str) -> None:
         """Default to geometric space for qPCR and arithmetic space otherwise.
@@ -1014,11 +1060,68 @@ class SettingsDialog:
             self._qpcr_ref_hint.pack_forget()
             self._qpcr_format_frame.pack(fill="x", pady=2)
 
-    def _on_cck8_ic50_toggle(self) -> None:
-        if self._cck8_ic50_var.get():
-            self._cck8_conc_frame.pack(fill="x", pady=2)
+    def _cck8_doses(self) -> tuple[DoseHeaders | None, str]:
+        """Concentrations in the headers, or None and the reason there are none."""
+        try:
+            return parse_dose_headers(
+                self.group_names,
+                exclude=[self._cck8_control_var.get(), self._cck8_blank_var.get()],
+            ), ""
+        except ValueError as exc:
+            return None, str(exc)
+
+    def _sync_cck8(self) -> None:
+        """Offer the curve and IC50 only when the headers give concentrations."""
+        if not self.group_names:
+            return
+        doses, reason = self._cck8_doses()
+        if doses is None:
+            self._cck8_curve_var.set(False)
+            self._cck8_ic50_var.set(False)
+            text = f"Dose-response curve and IC50 unavailable: {reason}"
         else:
-            self._cck8_conc_frame.pack_forget()
+            text = f"Concentrations from headers: {doses.summary()}"
+            if doses.skipped:
+                text += f"\nNot used for the fit: {', '.join(doses.skipped)}"
+        self._cck8_dose_label.configure(text=text)
+        state = "disabled" if doses is None else "normal"
+        self._cck8_curve_check.configure(state=state)
+        self._cck8_ic50_check.configure(state=state)
+
+        wells = (
+            min(self.group_sizes.get(column, 0) for column in doses.columns)
+            if doses is not None
+            else 0
+        )
+        enough = wells >= MIN_BOX_WELLS
+        if not enough:
+            self._cck8_box_var.set(False)
+        self._cck8_box_check.configure(state="normal" if enough else "disabled")
+        self._cck8_box_hint.configure(
+            text="Median and IQR; the mean is shown without error bars."
+            if enough
+            else f"Needs at least {MIN_BOX_WELLS} wells per dose (smallest has {wells})."
+        )
+
+        curve = self._cck8_curve_var.get()
+        if not curve:
+            # At least one figure is drawn.
+            self._cck8_groups_var.set(True)
+        self._cck8_axis_frame.pack_forget()
+        self._cck8_fit_frame.pack_forget()
+        if curve:
+            self._cck8_axis_frame.pack(fill="x")
+        if curve or self._cck8_ic50_var.get():
+            self._cck8_fit_frame.pack(fill="x")
+
+        # A curve alone has no chart type; every other case offers all three.
+        replaced = not self._cck8_groups_var.get() and self._exp_value_map.get(self._exp_var.get()) == "cck8"
+        for radio in self._chart_radios:
+            radio.configure(state="disabled" if replaced else "normal")
+        if replaced:
+            self._chart_hint.pack(anchor="w", padx=8, pady=(4, 0))
+        else:
+            self._chart_hint.pack_forget()
 
     def _toggle_export(self) -> None:
         state = (
@@ -1093,7 +1196,10 @@ class SettingsDialog:
         preset_has_ref = False
         preset_input_fmt = "delta_ct"
         preset_blank = ""
-        preset_fit_ic50 = True
+        preset_readout = ViabilityReadout.VIABILITY
+        preset_dose_figure = DoseFigure.GROUPS
+        preset_fit_ic50 = False
+        preset_dose_box = False
         preset_qpcr_error_space = QPCRErrorSpace.LINEAR
         if exp_val == "wb":
             preset_control = self._wb_control_var.get()
@@ -1110,19 +1216,24 @@ class SettingsDialog:
             preset_control = self._cck8_control_var.get()
             blank_sel = self._cck8_blank_var.get()
             preset_blank = "" if blank_sel == "(none)" else blank_sel
+            preset_readout = READOUT_LABELS[self._cck8_readout_var.get()]
+            preset_dose_figure = DoseFigure.from_choices(
+                self._cck8_groups_var.get(), self._cck8_curve_var.get()
+            )
             preset_fit_ic50 = self._cck8_ic50_var.get()
+            preset_dose_box = (
+                preset_dose_figure.shows_curve and self._cck8_box_var.get()
+            )
 
-        preset_concentrations = ""
         preset_dose_axis_scale = DoseAxisScale.AUTO
         preset_fit_method = FitMethod.AUTO
-        if exp_val == "cck8" and preset_fit_ic50:
-            preset_concentrations = self._cck8_conc_var.get().strip()
+        if preset_dose_figure.shows_curve or preset_fit_ic50:
             axis_label = self._cck8_axis_scale_var.get()
-            axis_val = self._cck8_axis_labels.get(axis_label, "auto")
-            preset_dose_axis_scale = DoseAxisScale(axis_val)
+            preset_dose_axis_scale = DoseAxisScale(
+                self._cck8_axis_labels.get(axis_label, "auto")
+            )
             fit_label = self._cck8_fit_method_var.get()
-            fit_val = self._cck8_fit_labels.get(fit_label, "auto")
-            preset_fit_method = FitMethod(fit_val)
+            preset_fit_method = FitMethod(self._cck8_fit_labels.get(fit_label, "auto"))
 
         palette_preset = PalettePreset(self._palette_var.get())
         journal_palette = JournalPalette(self._jpal_var.get())
@@ -1166,8 +1277,10 @@ class SettingsDialog:
             preset_input_format=preset_input_fmt,
             preset_qpcr_error_space=preset_qpcr_error_space,
             preset_blank_group=preset_blank,
+            preset_readout=preset_readout,
+            preset_dose_figure=preset_dose_figure,
             preset_fit_ic50=preset_fit_ic50,
-            preset_concentrations=preset_concentrations,
+            preset_dose_box=preset_dose_box,
             preset_dose_axis_scale=preset_dose_axis_scale,
             preset_fit_method=preset_fit_method,
         )
@@ -1244,7 +1357,7 @@ class TransformOnlyDialog:
             ExperimentPreset.NONE: "None",
             ExperimentPreset.WB: "Western Blot",
             ExperimentPreset.QPCR: "qPCR (ΔΔCt)",
-            ExperimentPreset.CCK8: "CCK-8 Viability",
+            ExperimentPreset.CCK8: "Viability / Inhibition",
             ExperimentPreset.ELISA: "ELISA",
         }
         exp_combo = ttk.Combobox(
@@ -1321,6 +1434,14 @@ class TransformOnlyDialog:
             self._cck8_frame, textvariable=self._cck8_blank_var,
             values=blank_choices, state="readonly", width=24,
         ).pack(fill="x", padx=8, pady=2)
+        ttk.Label(self._cck8_frame, text="Readout:").pack(anchor="w", padx=8)
+        self._cck8_readout_var = tk.StringVar(
+            value=_readout_label(self.config.preset_readout)
+        )
+        ttk.Combobox(
+            self._cck8_frame, textvariable=self._cck8_readout_var,
+            values=list(READOUT_LABELS), state="readonly", width=24,
+        ).pack(fill="x", padx=8, pady=2)
 
         # -- ELISA sub-frame --
         self._elisa_frame = ttk.Frame(exp_frame)
@@ -1393,6 +1514,7 @@ class TransformOnlyDialog:
         preset_has_ref = False
         preset_input_fmt = "delta_ct"
         preset_blank = ""
+        preset_readout = ViabilityReadout.VIABILITY
         if exp_val == "wb":
             preset_control = self._wb_control_var.get()
             preset_has_ref = self._wb_ref_var.get()
@@ -1405,6 +1527,7 @@ class TransformOnlyDialog:
             preset_control = self._cck8_control_var.get()
             blank_sel = self._cck8_blank_var.get()
             preset_blank = "" if blank_sel == "(none)" else blank_sel
+            preset_readout = READOUT_LABELS[self._cck8_readout_var.get()]
 
         # Build a config that inherits saved theme/chart settings
         saved = PrismConfig.load()
@@ -1434,6 +1557,7 @@ class TransformOnlyDialog:
             preset_has_reference=preset_has_ref,
             preset_input_format=preset_input_fmt,
             preset_blank_group=preset_blank,
+            preset_readout=preset_readout,
         )
         # Stash stats preference as a transient attribute
         self.result._include_stats = self._stats_var.get()  # type: ignore[attr-defined]

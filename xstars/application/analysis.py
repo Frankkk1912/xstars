@@ -16,7 +16,7 @@ import numpy as np
 import pandas as pd
 
 from ..annotations import layout_notice
-from ..config import ExperimentPreset, PrismConfig
+from ..config import DoseFigure, ExperimentPreset, PrismConfig, ViabilityReadout
 from ..data_handler import DataHandler
 from ..plot_engine import PlotEngine, export_figure, fit_canvas, resolve_figsize
 from ..presets import BasePreset, get_preset
@@ -44,6 +44,9 @@ from .contracts import (
 )
 
 
+DOSE_CURVE_SOURCE = "dose_response_figure"
+
+
 @dataclass
 class AnalysisResult:
     """Pure analysis outputs plus a host-neutral writeback description."""
@@ -55,6 +58,8 @@ class AnalysisResult:
     writeback_plan: WritebackPlan = field(default_factory=WritebackPlan)
     extra_figures: dict[str, Any] = field(default_factory=dict)
     extra_render_data: dict[str, pd.DataFrame] = field(default_factory=dict)
+    # Settings of extra figures that are drawn differently from the primary one.
+    extra_render_configs: dict[str, PrismConfig] = field(default_factory=dict)
 
     @property
     def figure_sources(self) -> dict[str, Any]:
@@ -161,14 +166,20 @@ def build_preset_options(
                     for value in config.preset_concentrations.split(",")
                     if value.strip()
                 ]
-            except ValueError:
-                concentrations = []
+            except ValueError as exc:
+                raise ValueError(
+                    "Concentrations must be comma-separated numbers, "
+                    f"got '{config.preset_concentrations}'."
+                ) from exc
         return CCK8Options(
             control_group=config.preset_control_group,
             blank_group=config.preset_blank_group,
+            readout=config.preset_readout,
+            figure=config.preset_dose_figure,
             fit_ic50=config.preset_fit_ic50,
             concentrations=concentrations,
             fit_method=config.preset_fit_method.value,
+            dose_box=config.preset_dose_box,
         )
     if preset_type == ExperimentPreset.ELISA:
         return ELISAOptions(
@@ -196,29 +207,63 @@ def apply_preset(
     return transformed, preset
 
 
-def _populate_cck8_fit_info(
-    transformed: pd.DataFrame,
-    config: PrismConfig,
-    preset: BasePreset | None,
-) -> None:
+def _dose_response_info(
+    config: PrismConfig, preset: BasePreset | None
+) -> CCK8FitInfo | None:
+    """What the dose-response figure draws, or None when it was not asked for."""
+    if not isinstance(preset, CCK8Preset) or not config.preset_dose_figure.shows_curve:
+        return None
+    result = cast(Any, preset).last_result
+    return CCK8FitInfo(
+        concentrations=result.doses.concentrations,
+        fit_params=result.fit_params,
+        dose_col_names=result.doses.columns,
+        unit=result.doses.unit,
+        readout=config.preset_readout.value,
+        show_ic50=config.preset_fit_ic50,
+        ic50_text=result.ic50_text,
+        style=2,
+    )
+
+
+def _fit_table(preset: BasePreset | None, config: PrismConfig) -> list[list[Any]]:
+    """Fit results for the sheet; empty unless a curve or IC50 was asked for."""
     if not isinstance(preset, CCK8Preset):
-        return
-    cck8_preset = cast(Any, preset)
-    result = cck8_preset.last_result
-    if result is None or result.ic50 is None or result.fit_params is None:
-        return
-    options = build_preset_options(config)
-    if not isinstance(options, CCK8Options):
-        return
-    dose_columns = [
-        column for column in transformed.columns if column != options.control_group
-    ]
-    if options.concentrations and len(options.concentrations) == len(dose_columns):
-        config.ic50_fit_info = CCK8FitInfo(
-            concentrations=options.concentrations,
-            fit_params=result.fit_params,
-            dose_col_names=dose_columns,
+        return []
+    result = cast(Any, preset).last_result
+    if result is None or result.fit_params is None:
+        return []
+    params = result.fit_params
+    three_pl = params["method"] == "three_pl"
+    inhibition = config.preset_readout is ViabilityReadout.INHIBITION
+    unit = f" ({result.doses.unit})" if result.doses.unit else ""
+    rows: list[list[Any]] = [["Curve fit", ""]]
+    if config.preset_fit_ic50:
+        rows.append(
+            [
+                f"IC50{unit}",
+                _json_cell(result.ic50)
+                if result.ic50 is not None
+                else result.ic50_text or "Not determined",
+            ]
         )
+        if result.ic50_95ci:
+            low, high = result.ic50_95ci
+            rows.append([f"IC50 95% CI{unit}", f"{low:.4g} – {high:.4g}"])
+    # The plateau held fixed is the control's: 100 % viability, 0 % inhibition.
+    fixed = "bottom = 0" if inhibition else "top = 100"
+    rows.append(
+        ["Fit method", f"3PL ({fixed})" if three_pl else "Log-linear interpolation"]
+    )
+    if result.r_squared is not None:
+        rows.append(["R²", _json_cell(result.r_squared)])
+    if three_pl and config.preset_dose_figure.shows_curve:
+        # Plateaus on the plotted scale: inhibition mirrors viability.
+        bottom, top = params["bottom"], params["top"]
+        if inhibition:
+            bottom, top = 100.0 - top, 100.0 - bottom
+        rows += [["Bottom (%)", bottom], ["Top (%)", top], ["Hill slope", params["hill"]]]
+    return rows
 
 
 def transform_dataframe(
@@ -277,6 +322,15 @@ def qpcr_stats_table(stats_df: pd.DataFrame) -> pd.DataFrame:
     return stats_df.rename(columns={"p-value": PVALUE_LABEL})
 
 
+def processed_data_suffix(config: PrismConfig) -> str:
+    """Name the unit of processed data whose scale depends on the settings."""
+    if config.experiment_preset is ExperimentPreset.QPCR:
+        return PROCESSED_DATA_SUFFIX
+    if config.experiment_preset is ExperimentPreset.CCK8:
+        return f" ({config.preset_readout.value.capitalize()} %)"
+    return ""
+
+
 def _qpcr_title_suffix(preset: BasePreset | None) -> str:
     """Return the qPCR processed-data title suffix when ``preset`` is qPCR."""
     return PROCESSED_DATA_SUFFIX if isinstance(preset, QPCRPreset) else ""
@@ -285,19 +339,34 @@ def _qpcr_title_suffix(preset: BasePreset | None) -> str:
 def analyze_dataframe(df_wide: pd.DataFrame, config: PrismConfig) -> AnalysisResult:
     """Run the shared transform → stats → plot pipeline without host I/O."""
     transformed, preset = transform_dataframe(df_wide, config)
-    _populate_cck8_fit_info(transformed, config, preset)
+    curve_info = _dose_response_info(config, preset)
+    if isinstance(preset, CCK8Preset):
+        # With both figures the group comparison is primary and the curve extra.
+        both = config.preset_dose_figure is DoseFigure.BOTH
+        config.ic50_fit_info = None if both else curve_info
 
     stats_result = StatsEngine(config).analyze(_stats_input_frame(transformed, preset))
     figure = PlotEngine(config).plot(transformed, stats_result)
     if config.export_path:
         export_figure(figure, config.export_path, config.export_dpi)
 
-    return AnalysisResult(
+    result = AnalysisResult(
         transformed_data=transformed,
         stats_result=stats_result,
         figure=figure,
         preset=preset,
     )
+    if curve_info is not None and config.ic50_fit_info is None:
+        curve_config = replace(config, ic50_fit_info=curve_info, export_path="")
+        curve = PlotEngine(curve_config).plot(transformed, stats_result)
+        result.extra_figures[DOSE_CURVE_SOURCE] = curve
+        result.extra_render_configs[DOSE_CURVE_SOURCE] = curve_config
+        if config.export_path:
+            path = Path(config.export_path)
+            export_figure(
+                curve, str(path.with_stem(f"{path.stem}_2")), config.export_dpi
+            )
+    return result
 
 
 def _json_cell(value: Any) -> Any:
@@ -324,10 +393,10 @@ def build_analysis_writeback_plan(
     image_name: str,
     include_processed_data: bool,
     processed_data_title: str = "Processed Data",
+    curve_image_name: str = "XSTARS_Plot_Curve_1",
 ) -> WritebackPlan:
     """Describe existing Excel table spacing, picture anchor, and status text."""
-    if config.experiment_preset is ExperimentPreset.QPCR:
-        processed_data_title += PROCESSED_DATA_SUFFIX
+    processed_data_title += processed_data_suffix(config)
     tables: list[TableWriteback] = []
     current_row = start_row
 
@@ -343,27 +412,16 @@ def build_analysis_writeback_plan(
         )
         current_row += len(stats_frame) + 2
 
-        if isinstance(result.preset, CCK8Preset):
-            cck8 = cast(Any, result.preset).last_result
-            if cck8 is not None and cck8.ic50 is not None:
-                ic50_values: list[list[Any]] = [
-                    ["IC50", _json_cell(cck8.ic50)],
-                    ["R²", _json_cell(cck8.r_squared)],
-                ]
-                if cck8.ic50_95ci:
-                    ic50_values.append(
-                        [
-                            "IC50 95% CI",
-                            f"{cck8.ic50_95ci[0]:.4g} – {cck8.ic50_95ci[1]:.4g}",
-                        ]
-                    )
-                tables.append(
-                    TableWriteback(
-                        start_cell=cell_to_a1(current_row, start_column),
-                        values=ic50_values,
-                    )
-                )
-                current_row += len(ic50_values) + 2
+    # A fit is only made on request, so it does not follow output_stats.
+    fit_rows = _fit_table(result.preset, config)
+    if fit_rows:
+        tables.append(
+            TableWriteback(
+                start_cell=cell_to_a1(current_row, start_column),
+                values=fit_rows,
+            )
+        )
+        current_row += len(fit_rows) + 2
 
     if include_processed_data and config.output_data:
         tables.append(
@@ -392,6 +450,18 @@ def build_analysis_writeback_plan(
         ],
         status_message=f"XSTARS: {result.stats_result.decision_path}",
     )
+    if DOSE_CURVE_SOURCE in result.extra_figures:
+        # Same stacking as labeled results: picture height plus 15 points.
+        height_points = result.figure.get_size_inches()[1] * 72
+        plan.images.append(
+            ImageWriteback(
+                anchor_cell=cell_to_a1(
+                    current_row + ceil(height_points / 15) + 1, start_column
+                ),
+                name=curve_image_name,
+                source_key=DOSE_CURVE_SOURCE,
+            )
+        )
     notice = layout_notice(result.figure)
     if notice:
         plan.status_message += f" | {notice}"
@@ -901,8 +971,7 @@ def transform_selection(
         )
 
     transformed, preset = transform_dataframe(frame, config)
-    if config.experiment_preset is ExperimentPreset.QPCR:
-        title += PROCESSED_DATA_SUFFIX
+    title += processed_data_suffix(config)
     tables = []
     current_row = row
     if include_stats:

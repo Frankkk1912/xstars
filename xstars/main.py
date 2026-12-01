@@ -231,10 +231,15 @@ def _execute_analysis_writeback(book, sheet, result) -> list:
             if image.artifact is not None
             else result.figure_sources[image.source_key]
         )
+        top = sheet.range((row, column)).top
+        if inserted_pictures:
+            # Rows may be shorter than the plan assumed; never cover a picture.
+            previous = inserted_pictures[-1]
+            top = max(top, previous.top + previous.height + 15)
         kwargs = {
             "name": image.name,
             "left": sheet.range((row, column)).left,
-            "top": sheet.range((row, column)).top,
+            "top": top,
         }
         if image.artifact is None:
             kwargs["export_options"] = canvas_export_options(source)
@@ -263,7 +268,7 @@ def _register_writeback_artifacts(
             picture,
             image.name,
             result.transformed_data,
-            config,
+            result.extra_render_configs.get(image.source_key, config),
             result.stats_result,
         )
 
@@ -817,6 +822,7 @@ def _run_preset_impl(book: Any, preset_type: ExperimentPreset) -> None:
         start_row=_selection_output_row(sel, len(df_wide)),
         start_column=sel.column,
         image_name=_next_plot_name(sheet, book=book),
+        curve_image_name=_next_plot_name(sheet, "XSTARS_Plot_Curve", book=book),
         include_processed_data=True,
     )
     inserted_pictures = _execute_analysis_writeback(book, sheet, result)
@@ -1076,6 +1082,7 @@ def _run_impl(book: Any) -> None:
         start_row=_selection_output_row(sel, len(df_wide)),
         start_column=sel.column,
         image_name=_next_plot_name(sheet, book=book),
+        curve_image_name=_next_plot_name(sheet, "XSTARS_Plot_Curve", book=book),
         include_processed_data=False,
     )
     inserted_pictures = _execute_analysis_writeback(book, sheet, result)
@@ -1106,6 +1113,7 @@ def _run_quick_impl(book: Any) -> None:
         start_row=_selection_output_row(sel, len(df_wide)),
         start_column=sel.column,
         image_name=_next_plot_name(sheet, book=book),
+        curve_image_name=_next_plot_name(sheet, "XSTARS_Plot_Curve", book=book),
         include_processed_data=False,
     )
     inserted_pictures = _execute_analysis_writeback(book, sheet, result)
@@ -2142,8 +2150,6 @@ def _run_transform_only_impl(book: Any) -> None:
         dest.value = [stats_df.columns.tolist()] + stats_df.values.tolist()
         current_row += len(stats_df) + 2
 
-    title = "Processed Data"
-    if config.experiment_preset is ExperimentPreset.QPCR:
-        title += _application_analysis.PROCESSED_DATA_SUFFIX
+    title = "Processed Data" + _application_analysis.processed_data_suffix(config)
     _write_transformed_data(sheet, current_row, start_col, df_wide, title)
     book.app.status_bar = "XSTARS: Transform only — data written"

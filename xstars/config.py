@@ -102,6 +102,37 @@ class DoseAxisScale(Enum):
     LINEAR = "linear"
 
 
+class ViabilityReadout(Enum):
+    VIABILITY = "viability"
+    INHIBITION = "inhibition"  # 100 % minus viability
+
+
+# Quartiles of fewer wells say nothing about the spread.
+MIN_BOX_WELLS = 5
+
+
+class DoseFigure(Enum):
+    """What the viability / inhibition preset draws."""
+
+    GROUPS = "groups"  # compare groups with the usual chart types
+    DOSE_RESPONSE = "dose_response"  # curve over the header concentrations
+    BOTH = "both"  # one image of each
+
+    @classmethod
+    def from_choices(cls, groups: bool, curve: bool) -> DoseFigure:
+        if groups and curve:
+            return cls.BOTH
+        return cls.DOSE_RESPONSE if curve else cls.GROUPS
+
+    @property
+    def shows_groups(self) -> bool:
+        return self is not DoseFigure.DOSE_RESPONSE
+
+    @property
+    def shows_curve(self) -> bool:
+        return self is not DoseFigure.GROUPS
+
+
 class FitMethod(Enum):
     AUTO = "auto"  # try 3PL first, fallback to log-linear
     THREE_PL = "three_pl"  # 3-parameter logistic (top fixed at 100)
@@ -184,10 +215,15 @@ class PrismConfig:
     preset_reference_gene: str = ""  # qPCR: which gene is the reference
     preset_qpcr_error_space: QPCRErrorSpace = QPCRErrorSpace.LOG  # qPCR: err space
     preset_blank_group: str = ""  # CCK-8: blank column name
-    preset_fit_ic50: bool = True  # CCK-8: fit 4PL curve
-    preset_concentrations: str = ""  # CCK-8: comma-separated concentrations
+    preset_readout: ViabilityReadout = ViabilityReadout.VIABILITY
+    preset_dose_figure: DoseFigure = DoseFigure.GROUPS
+    preset_fit_ic50: bool = False  # CCK-8: report IC50 (either figure)
+    # CCK-8: comma-separated doses that override the column headers. Not in the
+    # dialog; kept for callers and for settings saved with older figures.
+    preset_concentrations: str = ""
     preset_dose_axis_scale: DoseAxisScale = DoseAxisScale.AUTO  # CCK-8: x-axis scale
     preset_fit_method: FitMethod = FitMethod.AUTO  # CCK-8: IC50 fitting method
+    preset_dose_box: bool = False  # CCK-8: box plot at each dose of the curve
 
     # ELISA
     preset_elisa_fit_method: str = "auto"  # standard_curve fit method
@@ -232,10 +268,13 @@ class PrismConfig:
             "preset_qpcr_error_space",
             "preset_input_format",
             "preset_blank_group",
+            "preset_readout",
+            "preset_dose_figure",
             "preset_fit_ic50",
             "preset_concentrations",
             "preset_dose_axis_scale",
             "preset_fit_method",
+            "preset_dose_box",
             "ic50_fit_info",
             "preset_elisa_fit_method",
             "preset_elisa_use_existing_params",
@@ -288,6 +327,9 @@ class PrismConfig:
                 "preset_reference_gene",
                 "preset_input_format",
                 "preset_blank_group",
+                "preset_readout",
+                "preset_dose_figure",
+                "preset_dose_box",
                 "preset_fit_ic50",
                 "ic50_fit_info",
                 "preset_elisa_fit_method",

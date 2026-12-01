@@ -116,6 +116,7 @@ a = Analysis(
         "xstars.presets.elisa",
         "xstars.presets.elisa_dialog",
         "xstars.tools",
+        "xstars.tools.concentration",
         "xstars.tools.standard_curve",
         "xstars.tools.standard_curve_dialog",
     ],
