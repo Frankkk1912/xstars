@@ -521,3 +521,44 @@ def test_elisa_supplements_standards_before_existing_fit_dialog(platform):
     concentrations, od = dialog.call_args.args
     assert len(concentrations) == len(od) == 6
     assert set(concentrations) == {0, 10}
+
+
+def test_second_viability_picture_never_covers_the_first():
+    """Excel rows can be shorter than the 15 points the plan assumes."""
+    from types import SimpleNamespace
+
+    from xstars.application.analysis import (
+        analyze_dataframe,
+        build_analysis_writeback_plan,
+    )
+    from xstars.config import DoseFigure, ExperimentPreset
+
+    config = PrismConfig(
+        experiment_preset=ExperimentPreset.CCK8, preset_control_group="Control",
+        preset_dose_figure=DoseFigure.BOTH,
+    )
+    df = pd.DataFrame({
+        "Control": [99.0, 100.0, 101.0],
+        **{f"{d} µM": [v - 1, v, v + 1.0] for d, v in ((1, 90), (10, 50), (100, 10))},
+    })
+    result = analyze_dataframe(df, config)
+    build_analysis_writeback_plan(
+        result, config, start_row=1, start_column=1, image_name="groups",
+        include_processed_data=True, curve_image_name="curve",
+    )
+    sheet = MagicMock()
+    sheet.range.side_effect = lambda cell: MagicMock(left=0, top=cell[0] * 5)
+    sheet.pictures.add.side_effect = lambda _fig, **kw: SimpleNamespace(
+        name=kw["name"], top=kw["top"], height=252
+    )
+    first, second = main._execute_analysis_writeback(MagicMock(), sheet, result)
+    assert (first.name, second.name) == ("groups", "curve")
+    assert second.top >= first.top + first.height
+
+    with patch.object(main, "_register_artifact_best_effort") as register:
+        main._register_writeback_artifacts(
+            MagicMock(), sheet, result, [first, second], config
+        )
+    groups, curve = (call.args[5] for call in register.call_args_list)
+    assert groups.ic50_fit_info is None
+    assert curve.ic50_fit_info is not None

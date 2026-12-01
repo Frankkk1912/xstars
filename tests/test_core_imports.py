@@ -18,6 +18,7 @@ CORE_MODULES = (
     "xstars.styles",
     "xstars.annotations",
     "xstars.data_handler",
+    "xstars.tools.concentration",
     "xstars.tools.standard_curve",
     "xstars.presets",
     "xstars.presets.wb",

@@ -33,6 +33,7 @@ from .config import (
     CanvasMode,
     ChartType,
     DoseAxisScale,
+    DoseFigure,
     ErrorBarType,
     ExperimentPreset,
     FitMethod,
@@ -41,6 +42,7 @@ from .config import (
     PalettePreset,
     PrismConfig,
     QPCRErrorSpace,
+    ViabilityReadout,
     YAxisScale,
 )
 from .plot_engine import PlotEngine, fit_canvas, resolve_figsize
@@ -570,7 +572,7 @@ def _config_from_dict(snapshot: Any) -> PrismConfig:
     # to the dataclass default so existing workbooks still rebuild.
     optional_fields = frozenset({
         "preset_qpcr_error_space", "canvas_mode", "bar_width", "y_axis_scale",
-        "hidden_comparisons",
+        "hidden_comparisons", "preset_readout", "preset_dose_figure",
     })
     missing = sorted(expected_fields - snapshot.keys() - optional_fields)
     if missing:
@@ -592,6 +594,8 @@ def _config_from_dict(snapshot: Any) -> PrismConfig:
         "experiment_preset": ExperimentPreset,
         "preset_dose_axis_scale": DoseAxisScale,
         "preset_fit_method": FitMethod,
+        "preset_readout": ViabilityReadout,
+        "preset_dose_figure": DoseFigure,
         "preset_qpcr_error_space": QPCRErrorSpace,
     }
     kwargs: dict[str, Any] = {}

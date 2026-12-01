@@ -12,8 +12,21 @@ from unittest.mock import MagicMock, call, patch
 
 import pytest
 
-from xstars.config import BarWidth, CanvasMode, PrismConfig, YAxisScale
-from xstars.ui_dialog import SelectionSummary, SettingsDialog, selection_banner
+from xstars.config import (
+    BarWidth,
+    CanvasMode,
+    DoseFigure,
+    ExperimentPreset,
+    PrismConfig,
+    ViabilityReadout,
+    YAxisScale,
+)
+from xstars.ui_dialog import (
+    SelectionSummary,
+    SettingsDialog,
+    TransformOnlyDialog,
+    selection_banner,
+)
 
 
 def dialog_with_widgets(provider=None) -> Any:
@@ -300,3 +313,119 @@ def test_bracket_picker_follows_control_mode(selection_dialog):
     window, choices = dialog._open_bracket_picker()
     window.destroy()
     assert list(choices) == pairs
+
+
+DOSE_HEADERS = ["Blank", "Control", "0.1uM", "1uM", "10uM", "100uM"]
+
+
+def select_groups(dialog, groups):
+    dialog._apply_data(SelectionSummary(groups, dict.fromkeys(groups, 3), "A1", False, object()))
+    dialog._exp_var.set(dialog._exp_label_map["cck8"])
+
+
+def submit(dialog):
+    with patch.object(PrismConfig, "save"):
+        dialog._on_ok()
+    return dialog.result
+
+
+def test_viability_defaults_to_groups_without_ic50(selection_dialog):
+    select_groups(selection_dialog, DOSE_HEADERS)
+    assert "0.1, 1, 10, 100 µM" in selection_dialog._cck8_dose_label.cget("text")
+    result = submit(selection_dialog)
+    assert result.preset_readout is ViabilityReadout.VIABILITY
+    assert result.preset_dose_figure is DoseFigure.GROUPS
+    assert result.preset_fit_ic50 is False
+
+
+@pytest.mark.parametrize("figure", list(DoseFigure))
+@pytest.mark.parametrize("ic50", [True, False])
+def test_figure_and_ic50_are_independent_choices(selection_dialog, figure, ic50):
+    dialog = selection_dialog
+    select_groups(dialog, DOSE_HEADERS)
+    dialog._cck8_readout_var.set("Inhibition (%)")
+    curve = figure is not DoseFigure.GROUPS
+    dialog._cck8_groups_var.set(figure is not DoseFigure.DOSE_RESPONSE)
+    dialog._cck8_curve_var.set(curve)
+    dialog._cck8_ic50_var.set(ic50)
+    dialog._sync_cck8()
+    only_curve = figure is DoseFigure.DOSE_RESPONSE
+    assert all(r.instate(["disabled"]) is only_curve for r in dialog._chart_radios)
+    assert bool(dialog._cck8_axis_frame.winfo_manager()) is curve
+    assert bool(dialog._cck8_fit_frame.winfo_manager()) is (curve or ic50)
+    result = submit(dialog)
+    assert result.preset_readout is ViabilityReadout.INHIBITION
+    assert result.preset_dose_figure is figure
+    assert result.preset_fit_ic50 is ic50
+
+
+def test_at_least_one_figure_stays_selected(selection_dialog):
+    dialog = selection_dialog
+    select_groups(dialog, DOSE_HEADERS)
+    dialog._cck8_groups_var.set(False)
+    dialog._sync_cck8()
+    assert submit(dialog).preset_dose_figure is DoseFigure.GROUPS
+
+
+def test_headers_without_concentrations_lock_curve_and_ic50_with_a_reason(selection_dialog):
+    dialog = selection_dialog
+    select_groups(dialog, DOSE_HEADERS)
+    dialog._cck8_curve_var.set(True)
+    dialog._cck8_groups_var.set(False)
+    dialog._cck8_ic50_var.set(True)
+    select_groups(dialog, ["Control", "siRNA-1", "siRNA-2"])
+    assert dialog._cck8_curve_check.instate(["disabled"])
+    assert dialog._cck8_ic50_check.instate(["disabled"])
+    assert "'siRNA-1' is not a concentration" in dialog._cck8_dose_label.cget("text")
+    assert not any(r.instate(["disabled"]) for r in dialog._chart_radios)
+    result = submit(dialog)
+    assert result.preset_dose_figure is DoseFigure.GROUPS
+    assert result.preset_fit_ic50 is False
+
+
+def test_reselecting_dose_data_keeps_curve_and_ic50(selection_dialog):
+    """Control and blank change one by one; the choices must survive that."""
+    dialog = selection_dialog
+    select_groups(dialog, ["BG-1", "Control", "1 nM", "10 nM", "100 nM"])
+    dialog._cck8_blank_var.set("BG-1")
+    dialog._sync_cck8()
+    dialog._cck8_curve_var.set(True)
+    dialog._cck8_groups_var.set(False)
+    dialog._cck8_ic50_var.set(True)
+    select_groups(dialog, DOSE_HEADERS)
+    assert dialog._cck8_blank_var.get() == "Blank"
+    result = submit(dialog)
+    assert result.preset_dose_figure is DoseFigure.DOSE_RESPONSE
+    assert result.preset_fit_ic50 is True
+
+
+def test_choosing_the_blank_group_rereads_the_headers(selection_dialog):
+    dialog = selection_dialog
+    select_groups(dialog, ["BG-1", "Control", "1 nM", "10 nM", "100 nM"])
+    assert "'BG-1' is not a concentration" in dialog._cck8_dose_label.cget("text")
+    dialog._cck8_blank_combo.set("BG-1")
+    dialog._cck8_blank_combo.event_generate("<<ComboboxSelected>>")
+    dialog._root.update()
+    assert "1, 10, 100 nM" in dialog._cck8_dose_label.cget("text")
+
+
+def test_other_presets_keep_all_chart_types(selection_dialog):
+    dialog = selection_dialog
+    select_groups(dialog, DOSE_HEADERS)
+    dialog._cck8_groups_var.set(False)
+    dialog._cck8_curve_var.set(True)
+    dialog._sync_cck8()
+    assert all(r.instate(["disabled"]) for r in dialog._chart_radios)
+    dialog._exp_var.set(dialog._exp_label_map["wb"])
+    assert not any(r.instate(["disabled"]) for r in dialog._chart_radios)
+
+
+def test_transform_only_dialog_collects_readout(selection_dialog):
+    dialog: Any = TransformOnlyDialog(
+        DOSE_HEADERS, {}, PrismConfig(experiment_preset=ExperimentPreset.CCK8)
+    )
+    dialog._root = tk.Toplevel(selection_dialog._root)
+    dialog._build_ui()
+    dialog._cck8_readout_var.set("Inhibition (%)")
+    dialog._on_ok()
+    assert dialog.result.preset_readout is ViabilityReadout.INHIBITION

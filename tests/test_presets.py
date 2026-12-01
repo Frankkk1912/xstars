@@ -1,10 +1,23 @@
 """Tests for experiment presets (WB, qPCR, CCK-8)."""
 
+from unittest.mock import patch
+
+import matplotlib
 import numpy as np
 import pandas as pd
 import pytest
 
-from xstars.config import DoseAxisScale, ExperimentPreset, PrismConfig
+matplotlib.use("Agg")
+
+from xstars.config import (
+    ChartType,
+    DoseAxisScale,
+    DoseFigure,
+    ExperimentPreset,
+    FitMethod,
+    PrismConfig,
+    ViabilityReadout,
+)
 from xstars.presets import _REGISTRY, BasePreset, get_preset
 from xstars.presets.cck8 import CCK8FitInfo, CCK8Options, CCK8Preset, CCK8Result
 from xstars.presets.qpcr import (
@@ -524,6 +537,281 @@ class TestCCK8Preset:
         preset.transform(cck8_data, opts)
         assert isinstance(preset.last_result, CCK8Result)
         assert isinstance(preset.last_result.viability_df, pd.DataFrame)
+
+
+class TestViabilityInhibition:
+    """Explicit figure, header doses, readout and the IC50 definition."""
+
+    CONC = (0.1, 0.3, 1.0, 3.0, 10.0, 30.0, 100.0)
+
+    @staticmethod
+    def _frame(curve, conc=CONC):
+        """Wells at ±1 % around *curve*; control at 100 %."""
+        data = {"Control": [99.0, 100.0, 101.0]}
+        for value, dose in zip(curve, conc, strict=True):
+            data[f"{dose:g} µM"] = [value - 1, value, value + 1]
+        return pd.DataFrame(data)
+
+    def _curve(self, bottom, midpoint):
+        return [bottom + (100 - bottom) / (1 + c / midpoint) for c in self.CONC]
+
+    def _analyze(self, df, **overrides):
+        from xstars.application.analysis import analyze_dataframe
+
+        config = PrismConfig(
+            experiment_preset=ExperimentPreset.CCK8,
+            preset_control_group="Control",
+            **overrides,
+        )
+        return analyze_dataframe(df, config), config
+
+    def _fit_rows(self, result, config):
+        from xstars.application.analysis import build_analysis_writeback_plan
+
+        plan = build_analysis_writeback_plan(
+            result, config, start_row=1, start_column=1, image_name="p",
+            include_processed_data=False,
+        )
+        return [
+            {row[0]: row[1] for row in table.values}
+            for table in plan.tables
+            if table.values[0][0] == "Curve fit"
+        ]
+
+    def test_default_is_group_comparison_without_fit(self):
+        result, config = self._analyze(self._frame(self._curve(0, 3)))
+        assert config.ic50_fit_info is None
+        assert result.preset.last_result.fit_params is None
+        assert self._fit_rows(result, config) == []
+
+    @pytest.mark.parametrize("chart", list(ChartType))
+    def test_group_comparison_keeps_chart_types_with_ic50(self, chart):
+        result, config = self._analyze(
+            self._frame(self._curve(0, 3)), chart_type=chart, preset_fit_ic50=True
+        )
+        ax = result.figure.axes[0]
+        assert config.ic50_fit_info is None
+        assert [t.get_text() for t in ax.get_xticklabels()][0] == "Control"
+        (rows,) = self._fit_rows(result, config)
+        assert rows["IC50 (µM)"] == pytest.approx(3.0, rel=0.05)
+        assert rows["Fit method"] == "3PL (top = 100)"
+
+    @pytest.mark.parametrize("show", [True, False])
+    def test_dose_curve_marks_ic50_only_when_asked(self, show):
+        result, config = self._analyze(
+            self._frame(self._curve(0, 3)),
+            preset_dose_figure=DoseFigure.DOSE_RESPONSE, preset_fit_ic50=show,
+        )
+        ax = result.figure.axes[0]
+        assert ax.get_xlabel() == "Concentration (µM)"
+        assert any("IC50" in t.get_text() for t in ax.texts) is show
+        (rows,) = self._fit_rows(result, config)
+        assert ("IC50 (µM)" in rows) is show
+        assert rows["Fit method"] == "3PL (top = 100)"
+        assert rows["Bottom (%)"] == pytest.approx(0, abs=3)
+        assert rows["Top (%)"] == 100
+        assert rows["Hill slope"] == pytest.approx(1, abs=0.1)
+
+    def test_both_figures_are_drawn_and_placed_without_overlap(self):
+        from xstars.application.analysis import build_analysis_writeback_plan
+        from xstars.application.contracts import parse_cell
+
+        result, config = self._analyze(
+            self._frame(self._curve(0, 3)), chart_type=ChartType.VIOLIN,
+            preset_fit_ic50=True, preset_dose_figure=DoseFigure.BOTH,
+        )
+        plan = build_analysis_writeback_plan(
+            result, config, start_row=1, start_column=1, image_name="groups",
+            include_processed_data=True, curve_image_name="curve",
+        )
+        assert [image.name for image in plan.images] == ["groups", "curve"]
+        groups, curve = (result.figure_sources[i.source_key] for i in plan.images)
+        assert [t.get_text() for t in groups.axes[0].get_xticklabels()][0] == "Control"
+        assert not any("IC50" in t.get_text() for t in groups.axes[0].texts)
+        assert curve.axes[0].get_xlabel() == "Concentration (µM)"
+        assert any("IC50" in t.get_text() for t in curve.axes[0].texts)
+        first, second = (parse_cell(i.anchor_cell)[0] for i in plan.images)
+        assert (second - first) * 15 >= groups.get_size_inches()[1] * 72
+        # Each picture must rebuild as itself.
+        assert config.ic50_fit_info is None
+        (curve_config,) = result.extra_render_configs.values()
+        assert curve_config.ic50_fit_info is not None
+
+    def test_both_figures_are_exported(self, tmp_path):
+        self._analyze(
+            self._frame(self._curve(0, 3)), preset_dose_figure=DoseFigure.BOTH,
+            export_path=str(tmp_path / "fig.png"),
+        )
+        assert sorted(p.name for p in tmp_path.iterdir()) == ["fig.png", "fig_2.png"]
+
+    def test_inhibition_plateaus_follow_the_plotted_scale(self):
+        result, config = self._analyze(
+            self._frame(self._curve(40, 3)),
+            preset_dose_figure=DoseFigure.DOSE_RESPONSE,
+            preset_readout=ViabilityReadout.INHIBITION,
+        )
+        (rows,) = self._fit_rows(result, config)
+        assert rows["Fit method"] == "3PL (bottom = 0)"
+        assert rows["Bottom (%)"] == 0
+        assert rows["Top (%)"] == pytest.approx(60, abs=2)
+
+    @pytest.mark.parametrize("readout", list(ViabilityReadout))
+    def test_processed_data_title_names_the_readout(self, readout):
+        from xstars.application.analysis import build_analysis_writeback_plan
+
+        result, config = self._analyze(
+            self._frame(self._curve(0, 3)), preset_readout=readout
+        )
+        plan = build_analysis_writeback_plan(
+            result, config, start_row=1, start_column=1, image_name="p",
+            include_processed_data=True,
+        )
+        assert [[f"Processed Data ({readout.value.capitalize()} %)"]] in [
+            table.values for table in plan.tables
+        ]
+
+    def test_ic50_written_when_stats_table_is_off(self):
+        result, config = self._analyze(
+            self._frame(self._curve(0, 3)), preset_fit_ic50=True, output_stats=False
+        )
+        assert len(self._fit_rows(result, config)) == 1
+
+    def test_inhibition_mirrors_viability_and_keeps_ic50_and_p_values(self):
+        df = self._frame(self._curve(0, 3))
+        via, _ = self._analyze(df, preset_fit_ic50=True)
+        via_ic50 = via.preset.last_result.ic50
+        inh, config = self._analyze(
+            df, preset_fit_ic50=True, preset_readout=ViabilityReadout.INHIBITION,
+            preset_dose_figure=DoseFigure.DOSE_RESPONSE,
+        )
+        pd.testing.assert_frame_equal(inh.transformed_data, 100 - via.transformed_data)
+        assert config.y_label == "Inhibition (%)"
+        assert inh.preset.last_result.ic50 == pytest.approx(via_ic50)
+        np.testing.assert_allclose(
+            [c.p_value for c in inh.stats_result.pairs],
+            [c.p_value for c in via.stats_result.pairs],
+            rtol=1e-6, atol=1e-9,
+        )
+        fit = next(x for x in inh.figure.axes[0].get_lines() if x.get_label() == "3PL fit")
+        assert fit.get_ydata()[-1] > fit.get_ydata()[0]
+
+    @pytest.mark.parametrize("method", ["three_pl", "log_linear"])
+    def test_ic50_is_where_the_curve_crosses_50_percent(self, method):
+        """A 40 % plateau: midpoint 3 µM, but 50 % viability is at 15 µM."""
+        preset = CCK8Preset()
+        preset.transform(
+            self._frame(self._curve(40, 3)),
+            CCK8Options(control_group="Control", fit_ic50=True, fit_method=method),
+        )
+        assert preset.last_result.ic50 == pytest.approx(15.0, rel=0.15)
+        assert preset.last_result.ic50_text
+
+    def test_confidence_interval_is_positive_and_contains_ic50(self):
+        preset = CCK8Preset()
+        preset.transform(
+            self._frame(self._curve(0, 3)),
+            CCK8Options(control_group="Control", fit_ic50=True),
+        )
+        low, high = preset.last_result.ic50_95ci
+        assert 0 < low < preset.last_result.ic50 < high
+        assert low == pytest.approx(3.0, rel=0.2)
+
+    @pytest.mark.parametrize("method", ["auto", "three_pl", "log_linear"])
+    @pytest.mark.parametrize(("curve", "text"), [
+        ([99, 98, 97, 95, 92, 88, 85], ">100"),
+        ([45, 40, 33, 25, 18, 12, 8], "<0.1"),
+    ])
+    def test_unreached_ic50_is_a_bound_not_an_extrapolation(self, method, curve, text):
+        result, config = self._analyze(
+            self._frame(curve), preset_fit_ic50=True,
+            preset_fit_method=FitMethod(method),
+            preset_dose_figure=DoseFigure.DOSE_RESPONSE,
+        )
+        assert result.preset.last_result.ic50 is None
+        (rows,) = self._fit_rows(result, config)
+        assert rows["IC50 (µM)"] == text
+        assert "IC50 95% CI (µM)" not in rows
+        texts = [t.get_text() for t in result.figure.axes[0].texts]
+        assert f"IC50 {text[0]} {text[1:]} µM" in texts
+
+    def test_failed_three_pl_fit_is_reported(self):
+        with patch("xstars.presets.cck8.curve_fit", side_effect=RuntimeError), \
+             pytest.raises(ValueError, match="3PL curve could not be fitted"):
+            CCK8Preset().transform(
+                self._frame(self._curve(0, 3)),
+                CCK8Options(
+                    control_group="Control", fit_method="three_pl",
+                    figure=DoseFigure.DOSE_RESPONSE,
+                ),
+            )
+
+    @pytest.mark.parametrize("overrides", [
+        {"preset_fit_ic50": True},
+        {"preset_dose_figure": DoseFigure.DOSE_RESPONSE},
+        {"preset_dose_figure": DoseFigure.BOTH},
+    ])
+    def test_unreadable_headers_are_an_error_never_another_chart(self, overrides):
+        df = self._frame(self._curve(0, 3))
+        df.columns = ["Control"] + [f"Dose_{i}" for i in range(1, len(df.columns))]
+        with pytest.raises(ValueError, match="'Dose_1' is not a concentration"):
+            self._analyze(df, **overrides)
+
+    def test_unparsable_explicit_concentrations_are_an_error(self):
+        with pytest.raises(ValueError, match="comma-separated numbers"):
+            self._analyze(
+                self._frame(self._curve(0, 3)),
+                preset_fit_ic50=True, preset_concentrations="1uM,2uM",
+            )
+
+    def test_column_order_does_not_change_the_result(self):
+        df = self._frame(self._curve(0, 3))
+        values = []
+        for frame in (df, df[["Control", *df.columns[:0:-1]]]):
+            for method in ("three_pl", "log_linear"):
+                preset = CCK8Preset()
+                preset.transform(frame, CCK8Options(
+                    control_group="Control", fit_ic50=True, fit_method=method,
+                ))
+                values.append(preset.last_result.ic50)
+        assert values[0] == pytest.approx(values[2], rel=1e-4)
+        assert values[1] == pytest.approx(values[3])
+
+    @pytest.mark.parametrize("curve", [[90, 75, 60, 45, 30, 15, 5],
+                                       [99, 98, 97, 95, 92, 88, 85]])
+    def test_saved_figures_keep_every_choice(self, curve):
+        """Excel artifacts and WPS render payloads both survive JSON."""
+        import json
+
+        from xstars import artifacts
+        from xstars.application import export
+
+        _, config = self._analyze(
+            self._frame(curve), preset_fit_ic50=True,
+            preset_readout=ViabilityReadout.INHIBITION,
+            preset_dose_figure=DoseFigure.DOSE_RESPONSE,
+        )
+        excel = json.loads(json.dumps(artifacts._config_to_dict(config)))
+        assert artifacts._config_from_dict(excel) == config
+        wps = json.loads(json.dumps(export._config_snapshot(config)))
+        assert export._config_from_snapshot(wps) == config
+        # Saved before these fields existed.
+        for name in ("preset_readout", "preset_dose_figure"):
+            del excel[name]
+        assert artifacts._config_from_dict(excel).preset_dose_figure is DoseFigure.GROUPS
+
+    def test_figures_saved_before_the_update_still_draw(self):
+        from xstars.plot_engine import PlotEngine
+
+        old = CCK8FitInfo(**{
+            "concentrations": list(self.CONC),
+            "fit_params": {"method": "three_pl", "bottom": 40.0, "top": 100.0,
+                           "ic50": 3.0, "hill": 1.0},
+            "dose_col_names": [f"{c:g} µM" for c in self.CONC],
+        })
+        fig = PlotEngine(PrismConfig(ic50_fit_info=old)).plot(
+            self._frame(self._curve(40, 3))
+        )
+        assert "IC50 = 3" in [t.get_text() for t in fig.axes[0].texts]
 
 
 # ── qPCR statistics space ───────────────────────────────────────────────
