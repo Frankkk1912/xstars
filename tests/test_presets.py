@@ -684,7 +684,11 @@ class TestViabilityInhibition:
         assert not ax.containers[0].has_yerr
         labels = [t.get_text() for t in ax.get_legend().get_texts()]
         assert sorted(labels) == ["3PL fit", "Mean", "Median, IQR"]
-        assert min(c.get_datalim(ax.transData).x0 for c in ax.collections) > 0
+        # Boxes and whiskers (not the wells, which are positioned by offsets) in
+        # data coordinates. get_datalim() differs between matplotlib versions.
+        shapes = [c for c in ax.collections if len(c.get_offsets()) <= 1]
+        assert len(shapes) == 12  # box, median and whiskers at four doses
+        assert min(p.vertices[:, 0].min() for c in shapes for p in c.get_paths()) > 0
 
     @pytest.mark.parametrize("figure", [DoseFigure.DOSE_RESPONSE, DoseFigure.BOTH])
     def test_box_plot_needs_enough_wells(self, figure):
