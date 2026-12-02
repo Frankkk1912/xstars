@@ -49,7 +49,8 @@ esac
 
 INSTALL_ROOT="$USER_HOME/Library/Application Support/XSTARS"
 PAYLOAD_ARCHIVE="$INSTALL_ROOT/XSTARS-payload.tar.gz"
-PYTHON_EXECUTABLE="$INSTALL_ROOT/python/bin/python3"
+RUNTIME_DIR="$INSTALL_ROOT/python"
+PYTHON_EXECUTABLE="$RUNTIME_DIR/bin/python3"
 EXCEL_STARTUP="$USER_HOME/Library/Group Containers/UBF8T346G9.Office/User Content.localized/Startup.localized/Excel"
 APP_SCRIPTS_DIR="$USER_HOME/Library/Application Scripts/com.microsoft.Excel"
 XLWINGS_CONF_DIR="$USER_HOME/Library/Containers/com.microsoft.Excel/Data"
@@ -73,9 +74,29 @@ run_as_user() {
     fi
 }
 
+# Extracting overlays the installed tree, so an update would keep libraries the
+# new version no longer ships. Remove the previous bundled runtime first: only
+# that folder, and as the user, so it can delete only what the user could.
+remove_previous_runtime() {
+    if [ -L "$RUNTIME_DIR" ]; then
+        warn "$RUNTIME_DIR is a link; leaving it unchanged"
+        return 1
+    fi
+    if [ ! -d "$RUNTIME_DIR" ]; then
+        return 0
+    fi
+    if ! run_as_user /bin/rm -rf "$RUNTIME_DIR"; then
+        warn "cannot remove the previous runtime; files it no longer needs may remain"
+        return 1
+    fi
+    echo "postinstall: removed the previous runtime"
+    return 0
+}
+
 # The component payload is a tarball to prevent Sequoia provenance xattrs from
-# becoming AppleDouble companions. Reinstalling overlays the same paths.
+# becoming AppleDouble companions. Other files overlay the same paths.
 if [ -f "$PAYLOAD_ARCHIVE" ]; then
+    remove_previous_runtime || true
     /bin/mkdir -p "$USER_HOME/Library/Application Support"
     COPYFILE_DISABLE=1 /usr/bin/tar -xzf "$PAYLOAD_ARCHIVE" \
         -C "$USER_HOME/Library/Application Support"

@@ -1,10 +1,10 @@
 # Publishing XSTARS on PyPI
 
-XSTARS 1.3.1 is a packaging-only release. The statistics, figures, and Excel/WPS behavior are unchanged. `pip install xstars` installs the stats and plot engine. `pip install "xstars[excel]"` adds xlwings and ttkbootstrap. Most users should keep using the installers on [GitHub Releases](https://github.com/Frankkk1912/xstars/releases).
+`pip install xstars` installs the stats and plot engine. `pip install "xstars[excel]"` adds xlwings and ttkbootstrap. Most users should keep using the installers on [GitHub Releases](https://github.com/Frankkk1912/xstars/releases).
 
-There is no `CHANGELOG` file in this repository. This page is the release note for 1.3.1 and the maintainer runbook.
+This page is the maintainer runbook. The notes for each version are in [`docs/release-notes`](release-notes/).
 
-1.3.1 只改打包，不改统计、作图或 Excel/WPS 行为。普通用户继续用 GitHub Releases 里的安装包。本仓库没有 `CHANGELOG`，本页就是 1.3.1 的发布说明。
+本页是发布到 PyPI 的维护手册。各版本的发布说明在 [`docs/release-notes`](release-notes/)。
 
 ## One-time setup
 
@@ -44,15 +44,16 @@ Leave the `testpypi` environment able to deploy from `main` as well as from tags
 
 ## Release steps
 
-1. Merge the packaging pull request to `main`. The tagged commit must contain `.github/workflows/publish.yml`.
+1. Merge the release's pull requests to `main`. The tagged commit must contain `.github/workflows/publish.yml`.
 2. Optional TestPyPI dry run, with no PyPI upload: Actions → **Publish to PyPI** → **Run workflow** on `main`. Approve the `testpypi` environment when GitHub asks. The `pypi` job does not run for `workflow_dispatch`.
-3. When the package version in `pyproject.toml` is the version you want to release, tag that commit and push the tag. For this release the tag is `v1.3.1`. The workflow rejects a tag that does not match `version` in `pyproject.toml`.
+3. When the package version in `pyproject.toml` is the version you want to release, tag that commit and push the tag. The tag is `v` followed by that version, for example `v1.4.0`. The workflow rejects a tag that does not match `version` in `pyproject.toml`.
 
    ```bash
    git checkout main
    git pull
-   git tag v1.3.1
-   git push origin v1.3.1
+   VERSION=$(python3 -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")
+   git tag "v$VERSION"
+   git push origin "v$VERSION"
    ```
 
 4. Approve `testpypi`, then approve `pypi`. The order is fixed: PyPI waits until the TestPyPI job succeeds. A repeat upload of the same files to TestPyPI is ignored (`skip-existing: true`). PyPI does not skip an existing version; pick a new version if you need another upload.

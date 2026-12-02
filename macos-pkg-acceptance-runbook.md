@@ -96,11 +96,11 @@ XSTARS.xlam（不会双载），共享 xlwings 文件已做安装前备份；**�
   Actions 下载 artifact、AirDrop、微信文件传输助手等。验证隔离属性存在：
 
   ```bash
-  xattr -p com.apple.quarantine /path/to/XSTARS_MacOS_Setup_v1.2.1.pkg
+  xattr -p com.apple.quarantine /path/to/XSTARS_MacOS_Setup_v1.4.0.pkg
   ```
 
 - [ ] 双击 pkg → 应被 Gatekeeper 拦 → 走「系统设置 → 隐私与安全性 → 仍要打开」+ 密码。
-- [ ] 走完安装向导到成功（重复安装会 overlay 同路径，安全）。
+- [ ] 走完安装向导到成功（重复安装会先删掉旧的内置运行环境再解压，`~/.xstars` 不动）。
   通过标准：放行成功进入安装向导并完成；**逐步截图**（这是要回填文档的实测勘误素材）。
   结果：＿＿＿ 证据：＿＿＿
 
