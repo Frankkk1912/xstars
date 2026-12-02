@@ -11,6 +11,7 @@ import re
 import sys
 import traceback
 from contextlib import contextmanager, suppress
+from dataclasses import replace
 from importlib import import_module
 from typing import Any, cast
 
@@ -828,9 +829,9 @@ def _run_preset_impl(book: Any, preset_type: ExperimentPreset) -> None:
         return
 
     result = _application_analysis.analyze_dataframe(df_wide, config)
+    config = result.render_config
     _application_analysis.build_analysis_writeback_plan(
         result,
-        config,
         start_row=_selection_output_row(sel, len(df_wide)),
         start_column=sel.column,
         image_name=_next_plot_name(sheet, book=book),
@@ -857,7 +858,7 @@ def _run_wb_labeled(
     target_dfs = preset.transform_labeled(labels, df_numeric, options)
 
     if config.y_label == "Value":
-        config.y_label = preset.default_y_label
+        config = replace(config, y_label=preset.default_y_label)
 
     sel = handler._selection_ref
     insert_cell = handler.get_insertion_cell(sheet)
@@ -959,7 +960,7 @@ def _run_qpcr_labeled(
     target_dfs = preset.transform_labeled(labels, df_numeric, options)
 
     if config.y_label == "Value":
-        config.y_label = preset.default_y_label
+        config = replace(config, y_label=preset.default_y_label)
 
     sel = handler._selection_ref
     insert_cell = handler.get_insertion_cell(sheet)
@@ -1094,9 +1095,9 @@ def _run_impl(book: Any) -> None:
         return
 
     result = _application_analysis.analyze_dataframe(df_wide, config)
+    config = result.render_config
     _application_analysis.build_analysis_writeback_plan(
         result,
-        config,
         start_row=_selection_output_row(sel, len(df_wide)),
         start_column=sel.column,
         image_name=_next_plot_name(sheet, book=book),
@@ -1125,9 +1126,9 @@ def _run_quick_impl(book: Any) -> None:
     handler.validate(df_wide)
 
     result = _application_analysis.analyze_dataframe(df_wide, config)
+    config = result.render_config
     _application_analysis.build_analysis_writeback_plan(
         result,
-        config,
         start_row=_selection_output_row(sel, len(df_wide)),
         start_column=sel.column,
         image_name=_next_plot_name(sheet, book=book),
@@ -2156,7 +2157,7 @@ def _run_transform_only_impl(book: Any) -> None:
         return
 
     # Single-target mode
-    df_wide, _preset = _application_analysis.transform_dataframe(df_wide, config)
+    df_wide, _preset, config = _application_analysis.transform_dataframe(df_wide, config)
 
     current_row = start_row
     if include_stats:

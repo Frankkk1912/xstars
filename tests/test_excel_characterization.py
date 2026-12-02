@@ -543,7 +543,7 @@ def test_second_viability_picture_never_covers_the_first():
     })
     result = analyze_dataframe(df, config)
     build_analysis_writeback_plan(
-        result, config, start_row=1, start_column=1, image_name="groups",
+        result, start_row=1, start_column=1, image_name="groups",
         include_processed_data=True, curve_image_name="curve",
     )
     sheet = MagicMock()

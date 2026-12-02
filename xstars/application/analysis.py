@@ -54,6 +54,9 @@ class AnalysisResult:
     transformed_data: pd.DataFrame
     stats_result: StatsResult
     figure: Any
+    # The settings the analysis used: a copy of the caller's with the
+    # preset's defaults filled in (Y label, CCK-8 control, dose curve).
+    render_config: PrismConfig
     preset: BasePreset | None = None
     writeback_plan: WritebackPlan = field(default_factory=WritebackPlan)
     extra_figures: dict[str, Any] = field(default_factory=dict)
@@ -189,6 +192,26 @@ def build_preset_options(
     return None
 
 
+def preset_config(
+    df_wide: pd.DataFrame, config: PrismConfig, preset: BasePreset | None
+) -> PrismConfig:
+    """Return a copy of *config* with the preset's defaults filled in.
+
+    Call after ``preset.transform``: the CCK-8 label depends on the readout
+    the transform ran with. The caller's settings are never changed, so the
+    same object can be reused for the next analysis.
+    """
+    if preset is None:
+        return replace(config)
+    changes: dict[str, Any] = {}
+    if config.experiment_preset is ExperimentPreset.CCK8 and not config.preset_control_group:
+        # The preset uses the first column; the result tables name it.
+        changes["preset_control_group"] = str(df_wide.columns[0])
+    if config.y_label == "Value":
+        changes["y_label"] = preset.default_y_label
+    return replace(config, **changes)
+
+
 def apply_preset(
     df_wide: pd.DataFrame, config: PrismConfig
 ) -> tuple[pd.DataFrame, BasePreset | None]:
@@ -201,13 +224,7 @@ def apply_preset(
         raise ValueError(
             f"Missing options for preset {config.experiment_preset.value}."
         )
-    if config.experiment_preset is ExperimentPreset.CCK8 and not config.preset_control_group:
-        # The preset uses the first column; the result tables name it.
-        config.preset_control_group = str(df_wide.columns[0])
-    transformed = preset.transform(df_wide, options)
-    if config.y_label == "Value":
-        config.y_label = preset.default_y_label
-    return transformed, preset
+    return preset.transform(df_wide, options), preset
 
 
 def _dose_response_info(
@@ -275,13 +292,17 @@ def _fit_table(preset: BasePreset | None, config: PrismConfig) -> list[list[Any]
 
 def transform_dataframe(
     df_wide: pd.DataFrame, config: PrismConfig
-) -> tuple[pd.DataFrame, BasePreset | None]:
-    """Clean, transform, and validate a wide DataFrame without host access."""
+) -> tuple[pd.DataFrame, BasePreset | None, PrismConfig]:
+    """Clean, transform, and validate a wide DataFrame without host access.
+
+    Also returns the settings to use from here on: a copy of *config* with
+    the preset's defaults filled in (see :func:`preset_config`).
+    """
     cleaned = DataHandler.clean(df_wide.copy())
     DataHandler.validate(cleaned)
     transformed, preset = apply_preset(cleaned, config)
     DataHandler.validate(transformed)
-    return transformed, preset
+    return transformed, preset, preset_config(cleaned, config, preset)
 
 
 def _stats_input_frame(
@@ -348,8 +369,12 @@ def _qpcr_title_suffix(preset: BasePreset | None) -> str:
 
 
 def analyze_dataframe(df_wide: pd.DataFrame, config: PrismConfig) -> AnalysisResult:
-    """Run the shared transform → stats → plot pipeline without host I/O."""
-    transformed, preset = transform_dataframe(df_wide, config)
+    """Run the shared transform → stats → plot pipeline without host I/O.
+
+    *config* is left unchanged; ``result.render_config`` holds the settings
+    the figure was drawn with.
+    """
+    transformed, preset, config = transform_dataframe(df_wide, config)
     curve_info = _dose_response_info(config, preset)
     if isinstance(preset, CCK8Preset):
         # With both figures the group comparison is primary and the curve extra.
@@ -365,6 +390,7 @@ def analyze_dataframe(df_wide: pd.DataFrame, config: PrismConfig) -> AnalysisRes
         transformed_data=transformed,
         stats_result=stats_result,
         figure=figure,
+        render_config=config,
         preset=preset,
     )
     if curve_info is not None and config.ic50_fit_info is None:
@@ -411,7 +437,6 @@ def _append_stats_summary(
 
 def build_analysis_writeback_plan(
     result: AnalysisResult,
-    config: PrismConfig,
     *,
     start_row: int,
     start_column: int,
@@ -420,7 +445,11 @@ def build_analysis_writeback_plan(
     processed_data_title: str = "Processed Data",
     curve_image_name: str = "XSTARS_Plot_Curve_1",
 ) -> WritebackPlan:
-    """Describe existing Excel table spacing, picture anchor, and status text."""
+    """Describe existing Excel table spacing, picture anchor, and status text.
+
+    Uses ``result.render_config``, the settings the analysis ran with.
+    """
+    config = result.render_config
     processed_data_title += processed_data_suffix(config)
     tables: list[TableWriteback] = []
     current_row = start_row
@@ -546,7 +575,7 @@ def _analyze_labeled(
 
     target_frames = cast(Any, preset).transform_labeled(labels, frame, options)
     if config.y_label == "Value":
-        config.y_label = preset.default_y_label
+        config = replace(config, y_label=preset.default_y_label)
 
     targets: list[TargetAnalysisResult] = []
     tables: list[TableWriteback] = []
@@ -680,7 +709,6 @@ def analyze_selection(
     result = analyze_dataframe(frame, config)
     build_analysis_writeback_plan(
         result,
-        config,
         start_row=row,
         start_column=column,
         image_name=image_name,
@@ -873,15 +901,15 @@ def elisa_selections(
     """Fit standards then back-calculate and analyze a second sample selection."""
     standard_frame, conc, od = prepare_elisa_standard(standard_payload)
     fit = fit_result or fit_standard_curve(conc, od, config.preset_elisa_fit_method)
-    config.experiment_preset = ExperimentPreset.ELISA
-    config.elisa_fit_result = fit
+    config = replace(
+        config, experiment_preset=ExperimentPreset.ELISA, elisa_fit_result=fit
+    )
     sample_frame = DataHandler.from_selection_payload(sample_payload)
     result = analyze_dataframe(sample_frame, config)
     row, column = parse_cell(output_start_cell)
     parameter_values = _curve_parameter_values(fit)
     build_analysis_writeback_plan(
         result,
-        config,
         start_row=row + len(parameter_values) + 2,
         start_column=column,
         image_name=image_name,
@@ -1001,7 +1029,7 @@ def transform_selection(
             ),
         )
 
-    transformed, preset = transform_dataframe(frame, config)
+    transformed, preset, config = transform_dataframe(frame, config)
     title += processed_data_suffix(config)
     tables = []
     current_row = row

@@ -296,7 +296,8 @@ class ApplicationAnalysisTests(unittest.TestCase):
                     include_processed_data=True,
                 )
                 self.assertGreaterEqual(len(result.writeback_plan.tables), 2)
-                self.assertIn(expected_label, config.y_label)
+                self.assertIn(expected_label, result.render_config.y_label)
+                self.assertEqual(config.y_label, "Value")
                 self.assertIsNotNone(result.preset)
 
     def test_elisa_rejects_standard_headers_without_od_rows_with_context(self):
@@ -437,7 +438,8 @@ class ApplicationAnalysisTests(unittest.TestCase):
         self.assertEqual(curve.writeback_plan.images[0].source_key, "primary_figure")
 
         elisa = elisa_selections(standard, samples, config, output_start_cell="A8")
-        self.assertEqual(config.experiment_preset, ExperimentPreset.ELISA)
+        self.assertEqual(config.experiment_preset, ExperimentPreset.NONE)
+        self.assertEqual(elisa.render_config.experiment_preset, ExperimentPreset.ELISA)
         self.assertEqual(list(elisa.transformed_data.columns), ["Control", "Treatment"])
         self.assertEqual(
             elisa.writeback_plan.tables[0].values, [["Standard Curve Results"]]
@@ -858,3 +860,65 @@ class QPCRLogSpaceExtendedTests(unittest.TestCase):
             msg=f"Expected group name ticks {groups}, got {tick_labels}",
         )
         plt.close(fig)
+
+
+class CallerSettingsUnchangedTests(unittest.TestCase):
+    """Analysis works on a copy: the settings passed in are never changed."""
+
+    def assert_unchanged(self, config: PrismConfig, run) -> object:
+        before = dict(vars(config))
+        result = run(config)
+        self.assertEqual(dict(vars(config)), before)
+        return result
+
+    def test_wb_labeled(self):
+        config = PrismConfig(
+            experiment_preset=ExperimentPreset.WB, preset_has_reference=True,
+            preset_reference_protein="GAPDH", preset_control_group="Control",
+        )
+        result = self.assert_unchanged(config, lambda c: analyze_selection(
+            _wb_labeled_selection(), c, output_start_cell="A13"))
+        self.assertEqual(config.y_label, "Value")
+        self.assertEqual(result.target_results[0].render_config.y_label, "Fold Change")
+
+    def test_wb_unlabeled_twice_with_the_same_settings(self):
+        config = PrismConfig(
+            experiment_preset=ExperimentPreset.WB, preset_control_group="Control")
+        first = self.assert_unchanged(config, lambda c: analyze_selection(
+            _selection(), c, output_start_cell="F8"))
+        self.assertEqual(first.render_config.y_label, "Fold Change")
+        config.experiment_preset = ExperimentPreset.NONE
+        second = analyze_selection(_selection(), config, output_start_cell="F8")
+        self.assertEqual(second.render_config.y_label, "Value")
+
+    def test_cck8_control_and_dose_curve(self):
+        config = PrismConfig(
+            experiment_preset=ExperimentPreset.CCK8, preset_blank_group="Blank")
+        selection = SelectionPayload(
+            values=[["Control", "Blank", "1uM", "10uM", "100uM"],
+                    [1.0, 0.1, 0.8, 0.5, 0.2], [1.1, 0.1, 0.75, 0.45, 0.25],
+                    [0.9, 0.1, 0.7, 0.4, 0.15]],
+            address="A1:E4", sheet="CCK8")
+        result = self.assert_unchanged(config, lambda c: analyze_selection(
+            selection, c, output_start_cell="H1", include_processed_data=True))
+        self.assertEqual(config.preset_control_group, "")
+        self.assertEqual(result.render_config.preset_control_group, "Control")
+
+    def test_elisa(self):
+        standard = SelectionPayload(
+            values=[[1, 10, 100], [0.1, 1.0, 10.0], [0.11, 1.1, 10.1]],
+            address="A1:C3", sheet="ELISA")
+        samples = SelectionPayload(
+            values=[["Control", "Treatment"], [0.2, 0.4], [0.21, 0.42], [0.19, 0.38]],
+            address="E1:F4", sheet="ELISA")
+        config = PrismConfig(preset_elisa_fit_method="linear")
+        result = self.assert_unchanged(config, lambda c: elisa_selections(
+            standard, samples, c, output_start_cell="A8"))
+        self.assertIsNotNone(result.render_config.elisa_fit_result)
+
+    def test_transform_only(self):
+        config = PrismConfig(
+            experiment_preset=ExperimentPreset.WB, preset_control_group="Control")
+        self.assert_unchanged(config, lambda c: transform_selection(
+            _selection(), c, output_start_cell="F1", include_stats=True))
+

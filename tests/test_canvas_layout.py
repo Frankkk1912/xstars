@@ -224,7 +224,7 @@ def test_dense_layout_warns_and_reaches_host_status():
     with pytest.warns(AnnotationLayoutWarning, match="Dense annotations"):
         result = analyze_dataframe(groups(6), config)
     plan = build_analysis_writeback_plan(
-        result, config, start_row=10, start_column=1,
+        result, start_row=10, start_column=1,
         image_name="XSTARS_Plot", include_processed_data=False,
     )
     assert "Dense annotations" in plan.status_message

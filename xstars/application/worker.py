@@ -617,7 +617,10 @@ def _finalize_analysis(
             export_module.persist_render_payload(
                 image_picture_id,
                 payload_frame,
-                render_configs.get(source_key, config),
+                render_configs.get(
+                    source_key,
+                    result.render_config if isinstance(result, AnalysisResult) else config,
+                ),
                 figure,
                 renderer=image_renderer,
             )

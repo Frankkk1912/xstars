@@ -1154,7 +1154,7 @@ def _exercise_generation_entry(tmp_path, entry, *, fail_artifact_writes=False):
             stack.enter_context(
                 patch(
                     "xstars.application.analysis.transform_dataframe",
-                    return_value=(frame, None),
+                    side_effect=lambda _df, cfg: (frame, None, cfg),
                 )
             )
             dialog.return_value.show.return_value = config
@@ -1320,7 +1320,7 @@ def test_full_preset_registration_failure_preserves_outputs_picture_and_status(
         patch("xstars.main.SettingsDialog") as dialog,
         patch(
             "xstars.application.analysis.transform_dataframe",
-            return_value=(frame, None),
+            side_effect=lambda _df, cfg: (frame, None, cfg),
         ),
         patch("xstars.main.DataHandler.validate"),
         patch("xstars.application.analysis.StatsEngine", return_value=analyzer),
