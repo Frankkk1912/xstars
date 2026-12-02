@@ -28,6 +28,12 @@ UninstallDisplayName=XSTARS for WPS
 [Languages]
 Name: "chinesesimp"; MessagesFile: "compiler:Default.isl"
 
+[InstallDelete]
+; Remove the bundled libraries of the previous version, which an update would
+; otherwise leave behind. Only PyInstaller's own folder: settings and add-in
+; data live elsewhere, and a wider path could match a user's folder.
+Type: filesandordirs; Name: "{app}\service\_internal"
+
 [Files]
 ; Frozen service, worker, and helper onedir bundle
 Source: "dist\xstars-wps\*"; DestDir: "{app}\service"; Flags: ignoreversion recursesubdirs createallsubdirs

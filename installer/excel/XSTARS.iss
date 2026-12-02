@@ -45,6 +45,12 @@ MinVersion=10.0
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
+[InstallDelete]
+; Remove the bundled libraries of the previous version, which an update would
+; otherwise leave behind. Only PyInstaller's own folder: settings and add-in
+; data live elsewhere, and a wider path could match a user's folder.
+Type: filesandordirs; Name: "{app}\xstars\_internal"
+
 [Files]
 ; Python backend (PyInstaller one-dir output)
 Source: "{#ProjectRoot}\dist\xstars\*"; DestDir: "{app}\xstars"; \
