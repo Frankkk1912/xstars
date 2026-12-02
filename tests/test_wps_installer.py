@@ -27,3 +27,21 @@ def test_silent_update_restarts_the_service_after_config_sync():
     post = _section(ISS.read_text(encoding="utf-8"), "procedure CurStepChanged")
     assert "WizardSilent" in post
     assert post.index("sync-config") < post.index("'serve'")
+
+
+EXCEL_ISS = ISS.parent.parent / "excel" / "XSTARS.iss"
+
+
+def _deleted_before_install(path: Path) -> list[str]:
+    match = re.search(r"^\[InstallDelete\]\n(.*?)(?=^\[)", path.read_text(encoding="utf-8"),
+                      re.S | re.M)
+    assert match, f"{path.name} has no [InstallDelete] section"
+    entries = [line for line in match[1].splitlines() if line and not line.startswith(";")]
+    assert all(line.startswith("Type: filesandordirs; Name: ") for line in entries)
+    return [line.split('"')[1] for line in entries]
+
+
+def test_update_removes_only_the_bundled_libraries():
+    """A wider path could match a folder of the user's own."""
+    assert _deleted_before_install(EXCEL_ISS) == [r"{app}\xstars\_internal"]
+    assert _deleted_before_install(ISS) == [r"{app}\service\_internal"]
