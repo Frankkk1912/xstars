@@ -73,6 +73,34 @@ class ComparisonMode(Enum):
     VS_CONTROL = "vs_control"  # each group vs ``control_group``
 
 
+POSTHOC_LABELS: dict[PostHoc, str] = {
+    PostHoc.TUKEY: "Tukey",
+    PostHoc.DUNNETT: "Dunnett",
+    PostHoc.GAMES_HOWELL: "Games-Howell",
+    PostHoc.DUNNETT_T3: "Dunnett T3",
+    PostHoc.HOLM_SIDAK: "Holm-Šídák",
+    PostHoc.HOLM: "Holm",
+    PostHoc.BONFERRONI: "Bonferroni",
+    PostHoc.DUNN: "Dunn",
+}
+
+
+def posthoc_choices(
+    method: StatsMethod, paired: bool, vs_control: bool
+) -> list[PostHoc]:
+    """Multiple-comparison tests that fit *method*; the first is recommended."""
+    if method is StatsMethod.NONPARAMETRIC:
+        return [PostHoc.DUNN]
+    if paired:
+        return [PostHoc.HOLM, PostHoc.BONFERRONI]
+    if method is StatsMethod.EQUAL_VARIANCE:
+        first = PostHoc.DUNNETT if vs_control else PostHoc.TUKEY
+        return [first, PostHoc.HOLM_SIDAK, PostHoc.BONFERRONI]
+    if vs_control:
+        return [PostHoc.DUNNETT_T3]
+    return [PostHoc.GAMES_HOWELL, PostHoc.DUNNETT_T3]
+
+
 class JournalPreset(Enum):
     NONE = "none"
     NATURE = "nature"

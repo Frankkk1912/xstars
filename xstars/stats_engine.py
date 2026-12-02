@@ -23,19 +23,24 @@ import numpy as np
 import pandas as pd
 from scipy import integrate, stats
 
-from .config import ComparisonMode, PostHoc, PrismConfig, StatsMethod
+from .config import (
+    POSTHOC_LABELS,
+    ComparisonMode,
+    PostHoc,
+    PrismConfig,
+    StatsMethod,
+    posthoc_choices,
+)
 from .control import find_control_group
 
-POSTHOC_LABELS: dict[PostHoc, str] = {
-    PostHoc.TUKEY: "Tukey",
-    PostHoc.DUNNETT: "Dunnett",
-    PostHoc.GAMES_HOWELL: "Games-Howell",
-    PostHoc.DUNNETT_T3: "Dunnett T3",
-    PostHoc.HOLM_SIDAK: "Holm-Šídák",
-    PostHoc.HOLM: "Holm",
-    PostHoc.BONFERRONI: "Bonferroni",
-    PostHoc.DUNN: "Dunn",
-}
+__all__ = [
+    "POSTHOC_LABELS",
+    "PairResult",
+    "StatsEngine",
+    "StatsResult",
+    "posthoc_choices",
+    "resolve_control",
+]
 
 
 # ------------------------------------------------------------------
@@ -117,22 +122,6 @@ class StatsResult:
 # ------------------------------------------------------------------
 # Choices
 # ------------------------------------------------------------------
-
-def posthoc_choices(
-    method: StatsMethod, paired: bool, vs_control: bool
-) -> list[PostHoc]:
-    """Multiple-comparison tests that fit *method*; the first is recommended."""
-    if method is StatsMethod.NONPARAMETRIC:
-        return [PostHoc.DUNN]
-    if paired:
-        return [PostHoc.HOLM, PostHoc.BONFERRONI]
-    if method is StatsMethod.EQUAL_VARIANCE:
-        first = PostHoc.DUNNETT if vs_control else PostHoc.TUKEY
-        return [first, PostHoc.HOLM_SIDAK, PostHoc.BONFERRONI]
-    if vs_control:
-        return [PostHoc.DUNNETT_T3]
-    return [PostHoc.GAMES_HOWELL, PostHoc.DUNNETT_T3]
-
 
 def resolve_control(config: PrismConfig, groups: Sequence[str]) -> str | None:
     """The group every other group is compared with, or None for all pairs."""

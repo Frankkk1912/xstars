@@ -15,9 +15,12 @@ import pytest
 from xstars.config import (
     BarWidth,
     CanvasMode,
+    ComparisonMode,
     DoseFigure,
     ExperimentPreset,
+    PostHoc,
     PrismConfig,
+    StatsMethod,
     ViabilityReadout,
     YAxisScale,
 )
@@ -69,7 +72,7 @@ def test_empty_selection_then_apply_unlocks_and_refreshes_reselection():
     dialog._wb_ref_var.set.assert_called_with(True)
     dialog._apply_data(SelectionSummary(["New"], {"New": 4}, "Data!C1:C5", False, "new"))
     assert dialog.selected_payload == "new"
-    dialog._paired_check.pack_forget.assert_called_once()
+    dialog._paired_check.grid_remove.assert_called_once()
     dialog._cck8_blank_combo.configure.assert_called_with(values=["(none)", "New"])
 
 
@@ -109,7 +112,7 @@ def test_apply_data_preserves_valid_user_choices_and_reference_flags():
     dialog._control_combo.set.assert_not_called()
     dialog._wb_ref_var.set.assert_not_called()
     dialog._qpcr_ref_var.set.assert_not_called()
-    dialog._paired_check.pack.assert_called_once_with(anchor="w", padx=8, before=dialog._ns_check)
+    dialog._paired_check.grid.assert_called_once_with()
 
 
 def test_unexpected_provider_error_uses_same_parented_messagebox():
@@ -471,3 +474,132 @@ def test_settings_window_has_no_explanatory_text(selection_dialog, preset):
 
     long = [text for text in labels(dialog._root) if len(text) > 25]
     assert long == []
+
+
+# ── Statistics box: test, post-hoc, comparisons, Paired ─────────────────
+
+def posthoc_offer(dialog):
+    return list(dialog._posthoc_combo.cget("values")), dialog._posthoc_var.get()
+
+
+def pick(combo, variable, label, picked):
+    variable.set(label)
+    picked()
+
+
+def test_two_groups_default_to_auto_without_posthoc(selection_dialog):
+    dialog = selection_dialog
+    dialog._apply_data(SelectionSummary(
+        ["Control", "Drug"], {"Control": 3, "Drug": 3}, "A1", False, object()))
+    assert dialog._method_var.get() == "Auto"
+    assert posthoc_offer(dialog) == ([], "")
+    assert str(dialog._posthoc_combo.cget("state")) == "disabled"
+    result = submit(dialog)
+    assert result.stats_method is StatsMethod.AUTO
+    assert result.posthoc is PostHoc.AUTO
+    assert result.comparisons is ComparisonMode.VS_CONTROL
+    assert result.control_group == "Control"
+
+
+def test_posthoc_follows_the_comparisons(selection_dialog):
+    dialog = selection_dialog
+    three_groups(dialog)
+    assert dialog._control_combo.get() == "Control"
+    assert posthoc_offer(dialog) == (["Dunnett T3"], "Dunnett T3")
+    assert str(dialog._posthoc_combo.cget("state")) == "disabled"
+    dialog._control_combo.set("All pairwise")
+    dialog._on_comparison_picked()
+    assert posthoc_offer(dialog) == (["Games-Howell", "Dunnett T3"], "Games-Howell")
+    result = submit(dialog)
+    assert result.comparisons is ComparisonMode.ALL_PAIRS
+    assert result.posthoc is PostHoc.AUTO  # the recommended test is sent as Auto
+
+
+def test_user_choice_of_method_and_posthoc(selection_dialog):
+    dialog = selection_dialog
+    three_groups(dialog)
+    dialog._control_combo.set("All pairwise")
+    dialog._on_comparison_picked()
+    dialog._method_var.set("Parametric, equal SD")
+    dialog._sync_posthoc()
+    assert posthoc_offer(dialog) == (["Tukey", "Holm-Šídák", "Bonferroni"], "Tukey")
+    pick(dialog._posthoc_combo, dialog._posthoc_var, "Bonferroni", dialog._on_posthoc_picked)
+    result = submit(dialog)
+    assert result.stats_method is StatsMethod.EQUAL_VARIANCE
+    assert result.posthoc is PostHoc.BONFERRONI
+
+
+def test_a_picked_posthoc_that_no_longer_fits_falls_back(selection_dialog):
+    dialog = selection_dialog
+    three_groups(dialog)
+    dialog._control_combo.set("All pairwise")
+    dialog._on_comparison_picked()
+    pick(dialog._posthoc_combo, dialog._posthoc_var, "Dunnett T3", dialog._on_posthoc_picked)
+    dialog._method_var.set("Nonparametric")
+    dialog._sync_posthoc()
+    assert posthoc_offer(dialog) == (["Dunn"], "Dunn")
+    dialog._method_var.set("Auto")
+    dialog._sync_posthoc()
+    assert dialog._posthoc_var.get() == "Games-Howell"
+
+
+def test_paired_offers_paired_methods(selection_dialog):
+    dialog = selection_dialog
+    three_groups(dialog)
+    dialog._method_var.set("Parametric, equal SD")
+    dialog._paired_var.set(True)
+    dialog._sync_test_choices()
+    assert list(dialog._method_combo.cget("values")) == ["Auto", "Parametric", "Nonparametric"]
+    assert dialog._method_var.get() == "Parametric"
+    assert posthoc_offer(dialog) == (["Holm", "Bonferroni"], "Holm")
+    dialog._paired_var.set(False)
+    dialog._sync_test_choices()
+    assert dialog._method_var.get() == "Parametric, unequal SD"
+    dialog._paired_var.set(True)
+    dialog._sync_test_choices()
+    result = submit(dialog)
+    assert result.paired is True
+    assert result.stats_method is StatsMethod.WELCH
+
+
+def test_reset_returns_the_test_to_auto(selection_dialog, tmp_path):
+    dialog = selection_dialog
+    three_groups(dialog)
+    dialog._method_var.set("Nonparametric")
+    dialog._paired_var.set(True)
+    dialog._sync_test_choices()
+    with patch("xstars.config.DEFAULT_SETTINGS_PATH", tmp_path / "settings.json"):
+        dialog._on_reset()
+    assert dialog._method_var.get() == "Auto"
+    assert dialog._paired_var.get() is False
+    assert dialog._posthoc_var.get() == "Dunnett T3"
+
+
+@pytest.mark.parametrize("method", ["Auto", "Parametric, unequal SD",
+                                    "Parametric, equal SD", "Nonparametric"])
+@pytest.mark.parametrize("paired", [False, True])
+@pytest.mark.parametrize("compare", ["All pairwise", "Control"])
+def test_every_offered_choice_runs(selection_dialog, method, paired, compare):
+    """Whatever the dialog offers, the engine accepts."""
+    import pandas as pd
+
+    from xstars.stats_engine import StatsEngine
+
+    dialog = selection_dialog
+    three_groups(dialog)
+    dialog._control_combo.set(compare)
+    dialog._on_comparison_picked()
+    dialog._paired_var.set(paired)
+    dialog._method_var.set(method)
+    dialog._sync_test_choices()
+    data = pd.DataFrame({"Control": [1.0, 1.4, 0.9, 1.2], "Drug A": [1.9, 2.3, 1.6, 2.2],
+                         "Drug B": [1.1, 1.8, 1.3, 1.0]})
+    labels = list(dialog._posthoc_combo.cget("values")) or [""]
+    with patch.object(dialog._root, "destroy"):  # OK closes the window
+        for label in labels:
+            if label:
+                dialog._posthoc_var.set(label)
+                dialog._on_posthoc_picked()
+            result = StatsEngine(submit(dialog)).analyze(data)
+            assert result.method.endswith(label)
+

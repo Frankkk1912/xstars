@@ -30,6 +30,7 @@ except ImportError:
 
 from .config import (
     MIN_BOX_WELLS,
+    POSTHOC_LABELS,
     AnnotationFormat,
     BarWidth,
     BaseTheme,
@@ -44,13 +45,43 @@ from .config import (
     JournalPalette,
     JournalPreset,
     PalettePreset,
+    PostHoc,
     PrismConfig,
     QPCRErrorSpace,
+    StatsMethod,
     ViabilityReadout,
     YAxisScale,
+    posthoc_choices,
 )
 from .control import find_control_group, is_control_name
 from .tools.concentration import DoseHeaders, parse_dose_headers
+
+METHOD_LABELS = {
+    StatsMethod.AUTO: "Auto",
+    StatsMethod.WELCH: "Parametric, unequal SD",
+    StatsMethod.EQUAL_VARIANCE: "Parametric, equal SD",
+    StatsMethod.NONPARAMETRIC: "Nonparametric",
+}
+# Paired tests work on the differences, so one parametric choice is enough.
+PAIRED_METHOD_LABELS = {
+    StatsMethod.AUTO: "Auto",
+    StatsMethod.WELCH: "Parametric",
+    StatsMethod.NONPARAMETRIC: "Nonparametric",
+}
+_METHOD_BY_LABEL = {
+    label: method
+    for labels in (METHOD_LABELS, PAIRED_METHOD_LABELS)
+    for method, label in labels.items()
+}
+_POSTHOC_BY_LABEL = {label: posthoc for posthoc, label in POSTHOC_LABELS.items()}
+
+
+def method_label(method: StatsMethod, paired: bool) -> str:
+    """Dialog label for *method*; paired data have one parametric choice."""
+    if paired and method is StatsMethod.EQUAL_VARIANCE:
+        method = StatsMethod.WELCH
+    return (PAIRED_METHOD_LABELS if paired else METHOD_LABELS)[method]
+
 
 READOUT_LABELS = {
     "Viability (%)": ViabilityReadout.VIABILITY,
@@ -299,13 +330,6 @@ class SettingsDialog:
             opts_frame, text="Show data points", variable=self._points_var
         ).pack(anchor="w", padx=8)
 
-        self._paired_var = tk.BooleanVar(value=self.config.paired)
-        self._paired_check = ttk.Checkbutton(
-            opts_frame, text="Paired comparison", variable=self._paired_var
-        )
-        if len(self.group_names) >= 2:
-            self._paired_check.pack(anchor="w", padx=8)
-
         self._ns_var = tk.BooleanVar(value=self.config.show_ns)
         self._ns_check = ttk.Checkbutton(
             opts_frame, text='Show "ns" labels', variable=self._ns_var
@@ -328,17 +352,54 @@ class SettingsDialog:
             value=AnnotationFormat.SCIENTIFIC.value,
         ).pack(side="left", padx=8)
 
-        # -- Comparison Mode --
-        comp_frame = ttk.Labelframe(general_frame, text="Comparison Mode", padding=6)
+        # -- Statistics: test, post-hoc, comparisons, pairing --
+        comp_frame = ttk.Labelframe(general_frame, text="Statistics", padding=6)
         comp_frame.pack(fill="x", **pad)
+        stats_grid = ttk.Frame(comp_frame)
+        stats_grid.pack(fill="x", padx=8, pady=(0, 4))
+        stats_grid.columnconfigure(1, weight=1)
+        for row, text in enumerate(("Test", "Post-hoc", "Compare")):
+            ttk.Label(stats_grid, text=text).grid(row=row, column=0, sticky="w", pady=2)
+
+        self._paired_var = tk.BooleanVar(value=self.config.paired)
+        self._method_var = tk.StringVar(
+            value=method_label(self.config.stats_method, self.config.paired)
+        )
+        self._method_combo = ttk.Combobox(
+            stats_grid, textvariable=self._method_var, state="readonly", width=26,
+        )
+        self._method_combo.grid(row=0, column=1, sticky="ew", padx=(8, 0), pady=2)
+        self._method_combo.bind(
+            "<<ComboboxSelected>>", lambda _event: self._sync_posthoc(), add="+",
+        )
+        # The post-hoc test follows the recommended one until the user picks.
+        self._posthoc_picked = self.config.posthoc is not PostHoc.AUTO
+        self._posthoc_var = tk.StringVar(
+            value=POSTHOC_LABELS.get(self.config.posthoc, "")
+        )
+        self._posthoc_combo = ttk.Combobox(
+            stats_grid, textvariable=self._posthoc_var, state="readonly", width=26,
+        )
+        self._posthoc_combo.grid(row=1, column=1, sticky="ew", padx=(8, 0), pady=2)
+        self._posthoc_combo.bind(
+            "<<ComboboxSelected>>", lambda _event: self._on_posthoc_picked(), add="+",
+        )
+
         control_val = self.config.control_group if self.config.control_group else "all_pairwise"
         self._control_var = tk.StringVar(value=control_val)
         choices = ["All pairwise"] + list(self.group_names)
         self._control_combo = ttk.Combobox(
-            comp_frame, textvariable=self._control_var,
-            values=choices, state="readonly", width=28,
+            stats_grid, textvariable=self._control_var,
+            values=choices, state="readonly", width=26,
         )
-        self._control_combo.pack(fill="x", padx=8, pady=4)
+        self._control_combo.grid(row=2, column=1, sticky="ew", padx=(8, 0), pady=2)
+        self._paired_check = ttk.Checkbutton(
+            stats_grid, text="Paired", variable=self._paired_var,
+            command=self._sync_test_choices,
+        )
+        self._paired_check.grid(row=3, column=0, columnspan=2, sticky="w", pady=2)
+        if len(self.group_names) < 2:
+            self._paired_check.grid_remove()
         # Follows the preset's or a recognised control until the user picks.
         self._comparison_auto = True
         if self.config.control_group and self.config.control_group in self.group_names:
@@ -356,6 +417,7 @@ class SettingsDialog:
             "<<ComboboxSelected>>", lambda _event: self._on_comparison_picked(), add="+",
         )
         self._update_bracket_summary()
+        self._sync_test_choices()
 
         # -- Title --
         title_frame = ttk.Labelframe(general_frame, text="Chart Title (optional)", padding=6)
@@ -860,11 +922,12 @@ class SettingsDialog:
             self._exp_var.set(self._exp_label_map["wb"])
         self._on_qpcr_ref_toggle()
         if len(self.group_names) >= 2:
-            self._paired_check.pack(anchor="w", padx=8, before=self._ns_check)
+            self._paired_check.grid()
         else:
-            self._paired_check.pack_forget()
+            self._paired_check.grid_remove()
             self._paired_var.set(False)
         self._on_preset_change()
+        self._sync_test_choices()
         self._set_data_enabled()
 
     def _make_scrollable(self, parent):
@@ -1003,10 +1066,63 @@ class SettingsDialog:
         if getattr(self, "_comparison_auto", False):
             self._control_combo.set(self._auto_comparison())
         self._update_bracket_summary()
+        self._sync_posthoc()
 
     def _on_comparison_picked(self) -> None:
         self._comparison_auto = False
         self._update_bracket_summary()
+        self._sync_posthoc()
+
+    def _selected_method(self) -> StatsMethod:
+        method = _METHOD_BY_LABEL.get(self._method_var.get(), StatsMethod.AUTO)
+        if self._paired_var.get() and method is StatsMethod.EQUAL_VARIANCE:
+            return StatsMethod.WELCH
+        return method
+
+    def _sync_test_choices(self) -> None:
+        """Offer the methods that fit Paired, then the matching post-hoc tests."""
+        if not hasattr(self, "_method_combo"):
+            return  # widgets not built yet
+        paired = bool(self._paired_var.get())
+        labels = PAIRED_METHOD_LABELS if paired else METHOD_LABELS
+        self._method_combo.configure(values=list(labels.values()))
+        self._method_var.set(method_label(self._selected_method(), paired))
+        self._sync_posthoc()
+
+    def _posthoc_options(self) -> list[PostHoc]:
+        if len(self.group_names) < 3:
+            return []
+        return posthoc_choices(
+            self._selected_method(),
+            bool(self._paired_var.get()),
+            self._control_combo.get() in self.group_names,
+        )
+
+    def _sync_posthoc(self) -> None:
+        if not hasattr(self, "_posthoc_combo"):
+            return  # widgets not built yet
+        options = [POSTHOC_LABELS[p] for p in self._posthoc_options()]
+        if not options:
+            self._posthoc_combo.configure(values=[], state="disabled")
+            self._posthoc_var.set("")
+            return
+        self._posthoc_combo.configure(
+            values=options, state="readonly" if len(options) > 1 else "disabled",
+        )
+        if not self._posthoc_picked or self._posthoc_var.get() not in options:
+            self._posthoc_picked = False
+            self._posthoc_var.set(options[0])
+
+    def _on_posthoc_picked(self) -> None:
+        self._posthoc_picked = True
+
+    def _selected_posthoc(self) -> PostHoc:
+        """The chosen post-hoc test; the recommended one is sent as Auto."""
+        options = self._posthoc_options()
+        chosen = _POSTHOC_BY_LABEL.get(self._posthoc_var.get())
+        if not options or chosen is None or chosen is options[0]:
+            return PostHoc.AUTO
+        return chosen
 
     def _sync_error_space(self, preset_val: str) -> None:
         """Default to geometric space for qPCR and arithmetic space otherwise.
@@ -1129,6 +1245,8 @@ class SettingsDialog:
         self._eb_var.set(defaults.error_bar.value)
         self._points_var.set(defaults.show_points)
         self._paired_var.set(defaults.paired)
+        self._method_var.set(method_label(defaults.stats_method, defaults.paired))
+        self._posthoc_picked = False
         self._ns_var.set(defaults.show_ns)
         self._annot_var.set(defaults.annotation_format.value)
         self._preset_var.set(defaults.journal_preset.value)
@@ -1139,6 +1257,7 @@ class SettingsDialog:
         self._ylabel_var.set(defaults.y_label)
         self._comparison_auto = True
         self._sync_comparison()
+        self._sync_test_choices()
         self._output_stats_var.set(defaults.output_stats)
         self._output_data_var.set(defaults.output_data)
 
@@ -1214,6 +1333,8 @@ class SettingsDialog:
             error_bar=ErrorBarType(self._eb_var.get()),
             show_points=self._points_var.get(),
             paired=self._paired_var.get(),
+            stats_method=self._selected_method(),
+            posthoc=self._selected_posthoc(),
             show_ns=self._ns_var.get(),
             annotation_format=AnnotationFormat(self._annot_var.get()),
             journal_preset=JournalPreset(self._preset_var.get()),
