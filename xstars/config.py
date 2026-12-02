@@ -9,6 +9,24 @@ from pathlib import Path
 
 DEFAULT_SETTINGS_PATH = Path.home() / ".xstars" / "settings.json"
 
+# The Default journal palette (D3 category10). New settings start from it, so
+# the settings window and a program that calls XSTARS draw the same colors.
+DEFAULT_PALETTE: tuple[str, ...] = (
+    "#1F77B4", "#D62728", "#2CA02C", "#FF7F0E",
+    "#9467BD", "#8C564B", "#E377C2", "#7F7F7F",
+    "#BCBD22", "#17BECF",
+)
+
+
+class LookVersion(Enum):
+    """Drawing rules a figure was made with (see ``xstars.look``).
+
+    Saved with each figure so a redraw keeps its original look.
+    """
+
+    V1_5 = "1.5"  # every figure made before XSTARS 1.6
+    V1_6 = "1.6"
+
 
 class BaseTheme(Enum):
     CLASSIC = "classic"  # white bg, no grid, left/bottom spines
@@ -243,19 +261,11 @@ class PrismConfig:
     fig_height: float = 3.5
     dpi: int = 300
 
-    # Colors — default Prism-like palette
-    palette: list[str] = field(
-        default_factory=lambda: [
-            "#1f77b4",
-            "#ff7f0e",
-            "#2ca02c",
-            "#d62728",
-            "#9467bd",
-            "#8c564b",
-            "#e377c2",
-            "#7f7f7f",
-        ]
-    )
+    # Colors
+    palette: list[str] = field(default_factory=lambda: list(DEFAULT_PALETTE))
+
+    # Drawing rules. New figures use the current ones; not a saved setting.
+    look_version: LookVersion = LookVersion.V1_6
 
     # Significance display
     show_ns: bool = True  # show "ns" for non-significant pairs
@@ -322,6 +332,7 @@ class PrismConfig:
         # Drop transient fields that shouldn't persist
         for key in (
             "export_path",
+            "look_version",
             "paired",
             "stats_method",
             "posthoc",
@@ -386,6 +397,7 @@ class PrismConfig:
         for f in cls.__dataclass_fields__:
             if f in (
                 "export_path",
+                "look_version",
                 "paired",
                 "stats_method",
                 "posthoc",

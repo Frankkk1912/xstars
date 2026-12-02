@@ -542,7 +542,6 @@ def _finalize_analysis(
     renderer: str = "plot_engine",
 ) -> dict[str, Any]:
     export_module = import_module("xstars.application.export")
-    from matplotlib import pyplot as plt
 
     if isinstance(result, LabeledAnalysisResult):
         if len(result.writeback_plan.images) != len(result.target_results):
@@ -572,7 +571,6 @@ def _finalize_analysis(
                 dpi=config.export_dpi,
             )
             image.source_key = None
-            plt.close(target.figure)
         return _success(command, result.writeback_plan)
 
     if not artifact_path.is_file():
@@ -631,7 +629,6 @@ def _finalize_analysis(
             dpi=config.export_dpi,
         )
         image.source_key = None
-        plt.close(figure)
     return _success(command, result.writeback_plan)
 
 

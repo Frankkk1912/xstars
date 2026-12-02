@@ -20,6 +20,7 @@ if TYPE_CHECKING:
     from matplotlib.axes import Axes
 
 from .config import AnnotationFormat, PrismConfig
+from .look import look_for
 from .stats_engine import StatsResult
 
 # Vertical geometry, in points.
@@ -158,7 +159,10 @@ def plan_brackets(
         group: i for i, group in enumerate(pd.unique(cast(pd.Series, long_df["Group"])))
     }
     scientific = cfg.annotation_format is AnnotationFormat.SCIENTIFIC
-    font_size = float(rcParams["font.size"]) * (0.9 if scientific else 1.1)
+    look = look_for(cfg)
+    font_size = float(rcParams["font.size"]) * (
+        look.p_value_font_scale if scientific else look.stars_font_scale
+    )
     inset_px = _INSET_PT * px_per_pt
 
     brackets: list[_Bracket] = []

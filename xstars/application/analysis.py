@@ -18,14 +18,21 @@ import pandas as pd
 from ..annotations import layout_notice
 from ..config import DoseFigure, ExperimentPreset, PrismConfig, ViabilityReadout
 from ..data_handler import DataHandler
-from ..plot_engine import PlotEngine, export_figure, fit_canvas, resolve_figsize
+from ..look import look_for
+from ..plot_engine import (
+    PlotEngine,
+    export_figure,
+    fit_canvas,
+    new_figure,
+    resolve_figsize,
+    style_for,
+)
 from ..presets import BasePreset, get_preset
 from ..presets.cck8 import CCK8FitInfo, CCK8Options, CCK8Preset
 from ..presets.elisa import ELISAOptions
 from ..presets.qpcr import QPCROptions, QPCRPreset
 from ..presets.wb import WBOptions
 from ..stats_engine import StatsEngine, StatsResult
-from ..styles import get_prism_context
 from ..tools.standard_curve import (
     CurveFitResult,
     back_calculate,
@@ -741,15 +748,12 @@ def plot_standard_curve(
     conc, od = wide_to_conc_od(numeric)
     fit = fit_result or fit_standard_curve(conc, od, config.preset_elisa_fit_method)
 
-    from matplotlib import pyplot as plt
-
-    with get_prism_context(config.journal_preset, config.base_theme):
-        figure, axis = plt.subplots(
-            figsize=resolve_figsize(config),
-            dpi=config.dpi,
-        )
+    look = look_for(config)
+    with style_for(config):
+        figure, axis = new_figure(resolve_figsize(config), dpi=config.dpi)
         axis.scatter(
-            conc, od, color=config.palette[0], s=30, zorder=5, label="Standards"
+            conc, od, color=config.palette[0], s=look.standard_point_area, zorder=5,
+            label="Standards",
         )
         positive = conc[conc > 0]
         if fit.method == "linear" or len(positive) < 2:
@@ -767,7 +771,7 @@ def plot_standard_curve(
         if fit.r_squared is not None:
             title += f" (R² = {fit.r_squared:.4f})"
         axis.set_title(title)
-        axis.legend(fontsize=8)
+        axis.legend(fontsize=look.legend_font_size)
         fit_canvas(figure, axis, config)
     return fit, figure
 

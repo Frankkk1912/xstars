@@ -16,7 +16,7 @@ from typing import Any
 
 import pandas as pd
 
-from ..config import PrismConfig
+from ..config import LookVersion, PrismConfig
 from ..plot_engine import PlotEngine
 from ..presets.cck8 import CCK8FitInfo
 from ..stats_engine import StatsEngine
@@ -71,6 +71,8 @@ def _config_from_snapshot(raw: Mapping[str, Any]) -> PrismConfig:
     unknown = set(raw) - allowed
     if unknown:
         raise ContractError(ErrorCode.PAYLOAD_CORRUPT, "render payload has unknown config fields")
+    # Figures saved before the look was recorded keep their original look.
+    config.look_version = LookVersion.V1_5
     for name, value in raw.items():
         current = getattr(config, name)
         if isinstance(current, Enum):
@@ -296,10 +298,6 @@ def render_payload_export(
         export_figure(figure, str(output), dpi)
     except (OSError, ValueError) as exc:
         raise ContractError(ErrorCode.EXPORT_PATH, f"cannot write export: {exc}") from exc
-    finally:
-        from matplotlib import pyplot as plt
-
-        plt.close(figure)
     with suppress(OSError):
         output.chmod(0o600)
     return {

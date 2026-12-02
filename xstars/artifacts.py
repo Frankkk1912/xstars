@@ -40,6 +40,7 @@ from .config import (
     FitMethod,
     JournalPalette,
     JournalPreset,
+    LookVersion,
     PalettePreset,
     PostHoc,
     PrismConfig,
@@ -48,7 +49,8 @@ from .config import (
     ViabilityReadout,
     YAxisScale,
 )
-from .plot_engine import PlotEngine, fit_canvas, resolve_figsize
+from .look import look_for
+from .plot_engine import PlotEngine, fit_canvas, new_figure, resolve_figsize, style_for
 from .presets.cck8 import CCK8FitInfo
 from .stats_engine import PairResult, StatsResult
 
@@ -331,10 +333,6 @@ def build_standard_curve_figure(
     config: PrismConfig,
 ):
     """Render the standard-curve figure used by generation and rebuild paths."""
-    import matplotlib.pyplot as plt
-
-    from .styles import get_prism_context
-
     conc = np.asarray(concentrations, dtype=float)
     od_values = np.asarray(od, dtype=float)
     fit = dict(fit_snapshot)
@@ -355,14 +353,15 @@ def build_standard_curve_figure(
     if len(conc) != len(od_values) or len(conc) < 2:
         raise CorruptArtifactError("Standard-curve data arrays are invalid.")
 
-    with get_prism_context(config.journal_preset, config.base_theme):
+    look = look_for(config)
+    with style_for(config):
         size = (4.5, 3.5) if config.canvas_mode is CanvasMode.FIXED else resolve_figsize(config)
-        fig, ax = plt.subplots(figsize=size, dpi=config.dpi)
+        fig, ax = new_figure(size, dpi=config.dpi)
         ax.scatter(
             conc,
             od_values,
             color=config.palette[0],
-            s=30,
+            s=look.standard_point_area,
             zorder=5,
             label="Standards",
         )
@@ -375,7 +374,9 @@ def build_standard_curve_figure(
         else:
             x_fit = np.geomspace(cmin_pos * 0.5, cmax_pos * 1.5, 200)
         y_fit = _predict_standard_curve(method, params, x_fit, conc, od_values)
-        ax.plot(x_fit, y_fit, "-", color=config.palette[1], linewidth=1.5, label=method)
+        ax.plot(
+            x_fit, y_fit, "-", color=config.palette[1], linewidth=look.line_width, label=method
+        )
 
         use_log = len(conc_pos) >= 2 and cmax_pos / cmin_pos > 10
         if use_log:
@@ -387,7 +388,7 @@ def build_standard_curve_figure(
             ax.set_title(f"Standard Curve (R² = {float(r_squared):.4f})")
         else:
             ax.set_title("Standard Curve")
-        ax.legend(fontsize=8)
+        ax.legend(fontsize=look.legend_font_size)
         fit_canvas(fig, ax, config)
     return fig
 
@@ -577,6 +578,7 @@ def _config_from_dict(snapshot: Any) -> PrismConfig:
         "preset_qpcr_error_space", "canvas_mode", "bar_width", "y_axis_scale",
         "hidden_comparisons", "preset_readout", "preset_dose_figure",
         "preset_dose_box", "stats_method", "posthoc", "comparisons",
+        "look_version",
     })
     missing = sorted(expected_fields - snapshot.keys() - optional_fields)
     if missing:
@@ -604,8 +606,10 @@ def _config_from_dict(snapshot: Any) -> PrismConfig:
         "stats_method": StatsMethod,
         "posthoc": PostHoc,
         "comparisons": ComparisonMode,
+        "look_version": LookVersion,
     }
-    kwargs: dict[str, Any] = {}
+    # Figures saved before the look was recorded keep their original look.
+    kwargs: dict[str, Any] = {"look_version": LookVersion.V1_5}
     for name in expected_fields:
         if name not in snapshot:
             continue

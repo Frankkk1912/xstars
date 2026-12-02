@@ -31,16 +31,19 @@ def _use_agg_when_tkinter_is_missing() -> None:
         matplotlib.use("Agg")
 
 
+# seaborn imports pyplot. XSTARS itself does not use it: see ``new_figure``.
 _use_agg_when_tkinter_is_missing()
 
-import matplotlib.pyplot as plt  # noqa: E402
 import seaborn as sns  # noqa: E402
+from matplotlib.backends.backend_agg import FigureCanvasAgg  # noqa: E402
 from matplotlib.cbook import boxplot_stats  # noqa: E402
 from matplotlib.colors import to_rgba  # noqa: E402
+from matplotlib.figure import Figure  # noqa: E402
 
 if TYPE_CHECKING:
+    from contextlib import AbstractContextManager
+
     from matplotlib.axes import Axes
-    from matplotlib.figure import Figure
 
 from . import annotations as ann
 from .config import (
@@ -54,13 +57,39 @@ from .config import (
     QPCRErrorSpace,
     YAxisScale,
 )
+from .look import Look, look_for
 from .stats_engine import StatsResult
-from .styles import get_journal_figsize, get_prism_context
+from .styles import STYLE_LOCK, figure_style, get_journal_figsize
+
+
+def new_figure(
+    figsize: tuple[float, float], dpi: float | None = None
+) -> tuple[Figure, Axes]:
+    """A figure with one plot area, outside pyplot.
+
+    It works in any thread, opens no window and is freed once unused.
+    pyplot would keep every figure until closed and needs the main thread
+    with a screen backend such as macOS's.
+    """
+    fig = Figure(figsize=figsize, dpi=dpi)
+    FigureCanvasAgg(fig)
+    return fig, fig.subplots()
+
+
+def style_for(config: PrismConfig) -> AbstractContextManager[None]:
+    """The theme and fonts *config*'s figure is built under."""
+    return figure_style(
+        config.journal_preset,
+        config.base_theme,
+        named_fonts=look_for(config).named_fonts,
+    )
 
 
 def export_figure(fig: Figure, path: str, dpi: int = 300) -> None:
     """Save the full canvas. Format is inferred from extension by matplotlib."""
-    fig.savefig(path, **canvas_export_options(fig, dpi))
+    # Older figures name no font, so the global settings must hold still.
+    with STYLE_LOCK:
+        fig.savefig(path, **canvas_export_options(fig, dpi))
 
 
 def canvas_export_options(fig: Figure, dpi: int = 200) -> dict[str, Any]:
@@ -241,6 +270,7 @@ class PlotEngine:
 
     def __init__(self, config: PrismConfig | None = None) -> None:
         self.config = config or PrismConfig()
+        self.look = look_for(self.config)
 
     def plot(
         self,
@@ -261,9 +291,8 @@ class PlotEngine:
         }
         builder = chart_builders[cfg.chart_type]
 
-        with get_prism_context(cfg.journal_preset, cfg.base_theme):
-            fw, fh = self._resolve_figsize()
-            fig, ax = plt.subplots(figsize=(fw, fh))
+        with style_for(cfg):
+            fig, ax = new_figure(self._resolve_figsize())
             long_df = df_wide.melt(var_name="Group", value_name="Value").dropna(
                 subset=["Value"]
             )
@@ -276,11 +305,7 @@ class PlotEngine:
                 ax.set_title(cfg.title)
 
             ax.yaxis.set_major_locator(MaxNLocator(nbins=5, integer=False))
-            try:
-                self._layout_with_brackets(fig, ax, long_df, stats_result)
-            except ValueError:
-                plt.close(fig)
-                raise
+            self._layout_with_brackets(fig, ax, long_df, stats_result)
 
         return fig
 
@@ -355,7 +380,7 @@ class PlotEngine:
         long_df: pd.DataFrame,
         df_wide: pd.DataFrame,
     ) -> None:
-        cfg = self.config
+        cfg, look = self.config, self.look
         groups = list(df_wide.columns)
 
         if self._qpcr_log_display():
@@ -369,27 +394,37 @@ class PlotEngine:
                 order=groups,
                 hue_order=groups,
                 palette=cfg.palette[: len(groups)],
+                saturation=look.fill_saturation,
                 errorbar=self._error_interval,
-                capsize=0.15,
-                edgecolor="black",
-                linewidth=0.8,
+                capsize=look.bar_cap_share,
+                err_kws={
+                    "color": look.bar_error_color,
+                    "linewidth": look.bar_error_width_scale
+                    * matplotlib.rcParams["lines.linewidth"],
+                },
+                edgecolor=look.edge_color,
+                linewidth=look.edge_width,
                 ax=ax,
-                alpha=0.7,
+                alpha=look.fill_alpha,
                 legend=False,
             )
 
         if cfg.show_points:
-            sns.stripplot(
-                data=long_df,
-                x="Group",
-                y="Value",
-                order=groups,
-                color="black",
-                size=cfg.point_size,
-                alpha=cfg.point_alpha,
-                jitter=True,
-                ax=ax,
-            )
+            self._strip_points(ax, long_df, groups)
+
+    def _strip_points(self, ax: Axes, long_df: pd.DataFrame, groups: list[str]) -> None:
+        cfg = self.config
+        sns.stripplot(
+            data=long_df,
+            x="Group",
+            y="Value",
+            order=groups,
+            color=self.look.point_color,
+            size=cfg.point_size,
+            alpha=cfg.point_alpha,
+            jitter=True,
+            ax=ax,
+        )
 
     def _qpcr_bars(
         self,
@@ -405,7 +440,7 @@ class PlotEngine:
         error-bar endpoints = 2^(mean log2FC ± err) — visually asymmetric
         on the linear fold-change axis, consistent with the tested space.
         """
-        cfg = self.config
+        cfg, look = self.config, self.look
         x_positions = np.arange(len(groups))
         geo_means: list[float] = []
         lower_errs: list[float] = []
@@ -420,19 +455,19 @@ class PlotEngine:
             x_positions,
             geo_means,
             color=cfg.palette[: len(groups)],
-            edgecolor="black",
-            linewidth=0.8,
-            alpha=0.7,
+            edgecolor=look.edge_color,
+            linewidth=look.edge_width,
+            alpha=look.fill_alpha,
         )
         ax.errorbar(
             x_positions,
             geo_means,
             yerr=[lower_errs, upper_errs],
             fmt="none",
-            ecolor="black",
-            elinewidth=1.0,
-            capsize=4,
-            capthick=1.0,
+            ecolor=look.error_color,
+            elinewidth=look.error_width,
+            capsize=look.cap_size,
+            capthick=look.error_width,
             zorder=6,
         )
         ax.set_xticks(x_positions)
@@ -444,7 +479,7 @@ class PlotEngine:
         long_df: pd.DataFrame,
         df_wide: pd.DataFrame,
     ) -> None:
-        cfg = self.config
+        cfg, look = self.config, self.look
         groups = list(df_wide.columns)
 
         sns.violinplot(
@@ -455,24 +490,15 @@ class PlotEngine:
             order=groups,
             hue_order=groups,
             palette=cfg.palette[: len(groups)],
+            saturation=look.fill_saturation,
             inner="quartile",
-            linewidth=0.8,
+            linewidth=look.edge_width,
             ax=ax,
             legend=False,
         )
 
         if cfg.show_points:
-            sns.stripplot(
-                data=long_df,
-                x="Group",
-                y="Value",
-                order=groups,
-                color="black",
-                size=cfg.point_size,
-                alpha=cfg.point_alpha,
-                jitter=True,
-                ax=ax,
-            )
+            self._strip_points(ax, long_df, groups)
 
     def _line(
         self,
@@ -496,16 +522,17 @@ class PlotEngine:
                 upper_err.append(upper)
             means, errors = geo_means, [lower_err, upper_err]
 
+        look = self.look
         ax.errorbar(
             x_positions,
             means,
             yerr=errors,
             fmt="-o",
             color=cfg.palette[0],
-            capsize=4,
-            capthick=1.2,
-            linewidth=1.5,
-            markersize=6,
+            capsize=look.cap_size,
+            capthick=look.mean_cap_width,
+            linewidth=look.line_width,
+            markersize=look.mean_marker_size,
         )
 
         if cfg.show_points:
@@ -515,7 +542,7 @@ class PlotEngine:
                 ax.scatter(
                     np.full_like(vals, i, dtype=float) + jitter,
                     vals,
-                    color="black",
+                    color=look.point_color,
                     s=cfg.point_size**2,
                     alpha=cfg.point_alpha,
                     zorder=5,
@@ -540,10 +567,10 @@ class PlotEngine:
         midpoint = params.get("midpoint", params.get("ic50"))
         # The fit is on the viability scale; inhibition is its mirror image.
         inhibition = fit_info.readout == "inhibition"
+        look = self.look
 
-        with get_prism_context(cfg.journal_preset, cfg.base_theme):
-            fw, fh = self._resolve_figsize()
-            fig, ax = plt.subplots(figsize=(fw, fh))
+        with style_for(cfg):
+            fig, ax = new_figure(self._resolve_figsize())
 
             # Decide x-axis scale: auto-detect or user override
             scale = cfg.preset_dose_axis_scale
@@ -581,7 +608,7 @@ class PlotEngine:
                     y_fit,
                     "-",
                     color=cfg.palette[0],
-                    linewidth=1.5,
+                    linewidth=look.line_width,
                     label="3PL fit",
                     zorder=4,
                 )
@@ -593,7 +620,7 @@ class PlotEngine:
                     means[sort_idx],
                     "-",
                     color=cfg.palette[0],
-                    linewidth=1.5,
+                    linewidth=look.line_width,
                     label="Interpolation",
                     zorder=4,
                 )
@@ -621,18 +648,19 @@ class PlotEngine:
                     y_fit,
                     "-",
                     color=cfg.palette[0],
-                    linewidth=1.5,
+                    linewidth=look.line_width,
                     label="4PL fit",
                     zorder=4,
                 )
 
             if fit_info.show_ic50:
-                self._mark_ic50(ax, fit_info)
+                self._mark_ic50(ax, fit_info, look)
             if fit_info.style > 1 and cfg.preset_dose_box:
                 # A corner the curve does not pass through.
                 ax.legend(
                     loc="upper left" if inhibition else "lower left",
-                    frameon=True, framealpha=0.85, edgecolor="none", fontsize=8,
+                    frameon=True, framealpha=look.legend_frame_alpha, edgecolor="none",
+                    fontsize=look.legend_font_size,
                 )
 
             if use_log:
@@ -661,7 +689,7 @@ class PlotEngine:
         dose_cols: list[str],
     ) -> None:
         """Points as drawn before 1.4, so saved figures rebuild unchanged."""
-        cfg = self.config
+        cfg, look = self.config, self.look
         for x, col in zip(conc, dose_cols, strict=True):
             vals = df_wide[col].dropna().to_numpy()
             ax.scatter(
@@ -678,9 +706,9 @@ class PlotEngine:
             yerr=self._dose_errors(df_wide, dose_cols),
             fmt="o",
             color=cfg.palette[0],
-            capsize=4,
-            capthick=1.2,
-            markersize=6,
+            capsize=look.cap_size,
+            capthick=look.mean_cap_width,
+            markersize=look.mean_marker_size,
             zorder=6,
             label="Mean",
         )
@@ -695,7 +723,7 @@ class PlotEngine:
         use_log: bool,
     ) -> None:
         """Hollow wells beside a solid mean, optionally over a box plot."""
-        cfg = self.config
+        cfg, look = self.config, self.look
         color = cfg.palette[0]
         # Work in axis units so boxes and jitter look even on a log axis.
         centers = np.log10(conc) if use_log else conc
@@ -716,13 +744,16 @@ class PlotEngine:
                 left, right = to_x([center - half, center + half])
                 ax.fill_between(
                     [left, right], box["q1"], box["q3"],
-                    facecolor=to_rgba(color, 0.25), edgecolor=color, linewidth=1.0,
+                    facecolor=to_rgba(color, look.box_fill_alpha), edgecolor=color,
+                    linewidth=look.box_edge_width,
                     zorder=3, label="Median, IQR" if i == 0 else None,
                 )
-                ax.hlines(box["med"], left, right, color=color, linewidth=1.8, zorder=4)
+                ax.hlines(
+                    box["med"], left, right, color=color, linewidth=look.median_width, zorder=4
+                )
                 ax.vlines(
                     [conc[i]] * 2, [box["whislo"], box["q3"]], [box["q1"], box["whishi"]],
-                    color=color, linewidth=1.0, zorder=3,
+                    color=color, linewidth=look.box_edge_width, zorder=3,
                 )
             if cfg.show_points:
                 shown = vals
@@ -734,8 +765,8 @@ class PlotEngine:
                 to_x(center + jitter),
                 shown,
                 facecolors="none",
-                edgecolors="0.45",
-                linewidths=0.9,
+                edgecolors=look.well_edge_color,
+                linewidths=look.well_edge_width,
                 s=cfg.point_size**2,
                 alpha=cfg.point_alpha,
                 zorder=5,
@@ -748,17 +779,21 @@ class PlotEngine:
             yerr=errors,
             fmt="o",
             color=color,
-            capsize=4,
-            capthick=1.2,
-            markersize=6,
+            capsize=look.cap_size,
+            capthick=look.mean_cap_width,
+            markersize=look.mean_marker_size,
             zorder=6,
             label="Mean",
         )
 
     @staticmethod
-    def _mark_ic50(ax: Axes, fit_info: Any) -> None:
+    def _mark_ic50(ax: Axes, fit_info: Any, look: Look) -> None:
         """Mark the 50 % level and the IC50, or say that it was not reached."""
-        ax.axhline(y=50, linestyle="--", color="gray", linewidth=0.8, zorder=3)
+        line = {
+            "linestyle": "--", "color": look.reference_color,
+            "linewidth": look.reference_width, "zorder": 3,
+        }
+        ax.axhline(y=50, **line)
         unit = f" {fit_info.unit}" if fit_info.unit else ""
         ic50 = fit_info.fit_params.get("ic50")
         if ic50 is None:
@@ -766,11 +801,12 @@ class PlotEngine:
                 sign, value = fit_info.ic50_text[0], fit_info.ic50_text[1:]
                 ax.text(
                     0.97, 0.97, f"IC50 {sign} {value}{unit}",
-                    transform=ax.transAxes, ha="right", va="top", fontsize=9, zorder=7,
+                    transform=ax.transAxes, ha="right", va="top",
+                    fontsize=look.note_font_size, zorder=7,
                 )
             return
         # Vertical dashed line at IC50
-        ax.axvline(x=ic50, linestyle="--", color="gray", linewidth=0.8, zorder=3)
+        ax.axvline(x=ic50, **line)
         # Label on the side the curve does not pass through.
         label_dy = -22 if fit_info.readout == "inhibition" else 15
         ax.annotate(
@@ -778,8 +814,8 @@ class PlotEngine:
             xy=(ic50, 50),
             xytext=(15, label_dy),
             textcoords="offset points",
-            fontsize=9,
-            arrowprops={"arrowstyle": "->", "color": "gray"},
+            fontsize=look.note_font_size,
+            arrowprops={"arrowstyle": "->", "color": look.reference_color},
             zorder=7,
         )
 

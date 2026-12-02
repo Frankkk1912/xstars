@@ -483,14 +483,10 @@ def _write_stats_summary(sheet: Any, row: int, col: int, stats_result: Any) -> i
 
 def _run_elisa_impl(book: Any) -> None:
     """ELISA flow: read std curve selection → fit → dialog → select samples → back-calc → stats → plot."""
-    import matplotlib
     import numpy as np
 
     from .presets.elisa_dialog import ELISADialog
     from .tools.standard_curve import back_calculate, wide_to_conc_od
-
-    matplotlib.use("Agg")
-    plt = import_module("matplotlib.pyplot")
 
     raw_frames: dict[int, pd.DataFrame] = {}
     sel = _read_valid_selection(book)
@@ -632,7 +628,6 @@ def _run_elisa_impl(book: Any) -> None:
             renderer_kind=artifacts.RendererKind.STANDARD_CURVE,
             renderer_params=renderer_params,
         )
-        plt.close(fig_std)
 
     r2_str = f", R²={fit.r_squared:.4f}" if fit.r_squared else ""
     book.app.status_bar = (
@@ -1444,11 +1439,8 @@ def _export_artifact_picture(
     import tempfile
     from pathlib import Path
 
-    import matplotlib.pyplot as plt
-
     target = Path(save_path)
     temp_path: Path | None = None
-    fig = None
     try:
         identity = _artifact_identity_for_picture(book, sheet, picture)
         payload = artifacts.load_artifact(identity)
@@ -1478,8 +1470,6 @@ def _export_artifact_picture(
         if temp_path is not None:
             with suppress(OSError):
                 temp_path.unlink()
-        if fig is not None:
-            plt.close(fig)
 
 
 def _run_export_impl(book: Any) -> None:
@@ -1875,10 +1865,6 @@ def _run_standard_curve_impl(book: Any) -> None:
             )
 
     # 3. Insert standard curve chart
-    import matplotlib
-
-    matplotlib.use("Agg")
-    plt = import_module("matplotlib.pyplot")
     cfg = PrismConfig.load()
     renderer_params = artifacts.standard_curve_renderer_params(conc, od, fit)
     fig = artifacts.build_standard_curve_figure(conc, od, renderer_params["fit"], cfg)
@@ -1900,7 +1886,6 @@ def _run_standard_curve_impl(book: Any) -> None:
         renderer_kind=artifacts.RendererKind.STANDARD_CURVE,
         renderer_params=renderer_params,
     )
-    plt.close(fig)
 
     r2_str = f", R²={fit.r_squared:.4f}" if fit.r_squared else ""
     book.app.status_bar = f"XSTARS: Standard curve fitted ({fit.method}{r2_str})"
