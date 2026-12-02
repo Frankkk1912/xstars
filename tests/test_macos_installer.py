@@ -74,6 +74,17 @@ def test_package_version_matches_pyproject() -> None:
     assert xstars.__version__ == project["project"]["version"]
 
 
+@pytest.mark.parametrize(
+    "doc",
+    ["README.md", "README.zh-CN.md", "docs/macos-installer.md",
+     "macos-pkg-acceptance-runbook.md"],
+)
+def test_docs_name_the_current_macos_package(doc) -> None:
+    text = (REPO_ROOT / doc).read_text(encoding="utf-8")
+    names = set(re.findall(r"XSTARS_MacOS_Setup_v[\w.]+?\.pkg", text))
+    assert names == {f"XSTARS_MacOS_Setup_v{xstars.__version__}.pkg"}
+
+
 def _write_odc_payload(path: Path, names: list[str]) -> None:
     """Write the minimal POSIX odc cpio stream needed by package-cleanup tests."""
 
@@ -935,8 +946,67 @@ def test_postinstall_has_user_domain_deployment_and_fail_closed_runtime_contract
     )
     assert script.index('"$CONF_BACKUP"') < script.index("merge_xlwings_conf || true")
     assert "merge_xlwings_conf || true" in script
-    assert "rm -rf" not in script
+    # The one recursive delete is the bundled runtime, run as the user.
+    assert re.findall(r".*rm -rf.*", script) == [
+        '    if ! run_as_user /bin/rm -rf "$RUNTIME_DIR"; then'
+    ]
+    assert 'RUNTIME_DIR="$INSTALL_ROOT/python"' in script
+    assert script.index("remove_previous_runtime || true") < script.index("tar -xzf")
     assert "~/.xstars" not in script
+
+
+def _run_remove_previous_runtime(install_root: Path) -> subprocess.CompletedProcess:
+    script = POSTINSTALL_SCRIPT.read_text(encoding="utf-8")
+    function = re.search(r"^remove_previous_runtime\(\) \{\n.*?^\}\n", script, re.S | re.M)
+    assert function, "remove_previous_runtime not found in postinstall.sh"
+    program = (
+        'warn() { echo "warning: $*" >&2; }\n'
+        'run_as_user() { "$@"; }\n'
+        f"{function[0]}"
+        'RUNTIME_DIR="$1/python"\n'
+        "remove_previous_runtime\n"
+    )
+    return subprocess.run(
+        ["/bin/bash", "-c", program, "bash", str(install_root)],
+        capture_output=True, text=True, check=False,
+    )
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="runs the postinstall function in bash")
+def test_update_removes_only_the_previous_runtime(tmp_path):
+    root = tmp_path / "XSTARS"
+    stale = root / "python/lib/python3.12/site-packages/xstars-1.2.dist-info"
+    stale.mkdir(parents=True)
+    kept = [root / "preinstall-backup/xlwings.conf", root / "bin/XSTARS.xlam",
+            root / "Templates/XSTARS_mac.xlsm", root / "uninstall.sh"]
+    for path in kept:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("keep", encoding="utf-8")
+
+    result = _run_remove_previous_runtime(root)
+
+    assert result.returncode == 0, result.stderr
+    assert not (root / "python").exists()
+    assert all(path.read_text(encoding="utf-8") == "keep" for path in kept)
+    # A fresh install has no runtime yet.
+    assert _run_remove_previous_runtime(root).returncode == 0
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="runs the postinstall function in bash")
+def test_update_leaves_a_linked_runtime_alone(tmp_path):
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    (elsewhere / "file").write_text("keep", encoding="utf-8")
+    root = tmp_path / "XSTARS"
+    root.mkdir()
+    (root / "python").symlink_to(elsewhere, target_is_directory=True)
+
+    result = _run_remove_previous_runtime(root)
+
+    assert result.returncode == 1
+    assert "is a link" in result.stderr
+    assert (root / "python").is_symlink()
+    assert (elsewhere / "file").read_text(encoding="utf-8") == "keep"
 
 
 def test_stage_package_scripts_includes_executable_postinstall_and_conf(tmp_path):
