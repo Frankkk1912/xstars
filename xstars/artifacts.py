@@ -32,6 +32,7 @@ from .config import (
     BaseTheme,
     CanvasMode,
     ChartType,
+    ComparisonMode,
     DoseAxisScale,
     DoseFigure,
     ErrorBarType,
@@ -40,8 +41,10 @@ from .config import (
     JournalPalette,
     JournalPreset,
     PalettePreset,
+    PostHoc,
     PrismConfig,
     QPCRErrorSpace,
+    StatsMethod,
     ViabilityReadout,
     YAxisScale,
 )
@@ -573,7 +576,7 @@ def _config_from_dict(snapshot: Any) -> PrismConfig:
     optional_fields = frozenset({
         "preset_qpcr_error_space", "canvas_mode", "bar_width", "y_axis_scale",
         "hidden_comparisons", "preset_readout", "preset_dose_figure",
-        "preset_dose_box",
+        "preset_dose_box", "stats_method", "posthoc", "comparisons",
     })
     missing = sorted(expected_fields - snapshot.keys() - optional_fields)
     if missing:
@@ -598,6 +601,9 @@ def _config_from_dict(snapshot: Any) -> PrismConfig:
         "preset_readout": ViabilityReadout,
         "preset_dose_figure": DoseFigure,
         "preset_qpcr_error_space": QPCRErrorSpace,
+        "stats_method": StatsMethod,
+        "posthoc": PostHoc,
+        "comparisons": ComparisonMode,
     }
     kwargs: dict[str, Any] = {}
     for name in expected_fields:
@@ -658,6 +664,17 @@ def _stats_to_dict(stats_result: StatsResult | None) -> dict[str, Any] | None:
             }
             for pair in stats_result.pairs
         ],
+        "selection": stats_result.selection,
+        "method": stats_result.method,
+        "auto_method": stats_result.auto_method,
+        "control_group": stats_result.control_group,
+        "omnibus_df": _json_safe(
+            None if stats_result.omnibus_df is None else list(stats_result.omnibus_df)
+        ),
+        "sphericity_epsilon": _json_safe(stats_result.sphericity_epsilon),
+        "paired_rows": stats_result.paired_rows,
+        "excluded_rows": stats_result.excluded_rows,
+        "summary": _json_safe(stats_result.summary),
     }
 
 
@@ -710,6 +727,19 @@ def _stats_from_dict(snapshot: Any) -> StatsResult | None:
             omnibus_statistic=_json_restore(snapshot["omnibus_statistic"]),
             omnibus_p=_json_restore(snapshot["omnibus_p"]),
             pairs=pairs,
+            # Fields added in 1.5; figures saved earlier lack them.
+            selection=snapshot.get("selection", ""),
+            method=snapshot.get("method", ""),
+            auto_method=snapshot.get("auto_method", ""),
+            control_group=snapshot.get("control_group"),
+            omnibus_df=(
+                None if snapshot.get("omnibus_df") is None
+                else tuple(_json_restore(snapshot["omnibus_df"]))
+            ),
+            sphericity_epsilon=_json_restore(snapshot.get("sphericity_epsilon")),
+            paired_rows=snapshot.get("paired_rows"),
+            excluded_rows=int(snapshot.get("excluded_rows", 0)),
+            summary=_json_restore(snapshot.get("summary", [])),
         )
     except (KeyError, TypeError, ValueError) as exc:
         raise CorruptArtifactError(

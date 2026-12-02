@@ -15,7 +15,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 from xstars.application import ContractError, ErrorCode, SelectionPayload, WritebackPlan
-from xstars.config import ExperimentPreset, PrismConfig
+from xstars.config import ComparisonMode, ExperimentPreset, PrismConfig, StatsMethod
 from xstars.data_handler import DataHandler
 
 _analysis = import_module("xstars.application.analysis")
@@ -142,15 +142,18 @@ class ApplicationAnalysisTests(unittest.TestCase):
             result.writeback_plan.images[0].anchor_cell,
             result.writeback_plan.images[1].anchor_cell,
         )
+        # Per target: name, comparisons, test summary, processed-data title, data.
         self.assertEqual(
             [
                 result.writeback_plan.tables[index].values[0][0]
-                for index in (0, 2, 4, 6)
+                for index in (0, 2, 3, 5, 7, 8)
             ],
             [
                 "Target-A",
+                "Test",
                 "Processed Data — Target-A",
                 "Target-B",
+                "Test",
                 "Processed Data — Target-B",
             ],
         )
@@ -212,7 +215,12 @@ class ApplicationAnalysisTests(unittest.TestCase):
         self.assertEqual(len(result.stats_result.pairs), 1)
         self.assertIsNotNone(result.figure)
         self.assertEqual(result.writeback_plan.tables[0].start_cell, "D10")
-        self.assertEqual(result.writeback_plan.images[0].anchor_cell, "D13")
+        # The test summary sits below the comparisons, then the picture.
+        summary = result.writeback_plan.tables[1]
+        self.assertEqual(summary.start_cell, "D13")
+        self.assertEqual(summary.values[0], ["Test", "Welch's t-test"])
+        self.assertEqual(summary.values[1], ["Chosen by", "Auto"])
+        self.assertEqual(result.writeback_plan.images[0].anchor_cell, "D18")
         self.assertEqual(result.writeback_plan.images[0].name, "XSTARS_Plot_7")
         self.assertEqual(result.writeback_plan.images[0].source_key, "primary_figure")
         self.assertTrue(result.writeback_plan.status_message.startswith("XSTARS: "))
@@ -584,6 +592,9 @@ class QPCRStatsSpaceTests(unittest.TestCase):
             experiment_preset=ExperimentPreset.QPCR,
             preset_input_format="delta_ct",
             preset_control_group="Control",
+            # Pin the method so the manual Tukey check stays comparable.
+            stats_method=StatsMethod.EQUAL_VARIANCE,
+            comparisons=ComparisonMode.ALL_PAIRS,
         )
 
         result = analyze_selection(payload, config, output_start_cell="A10")
@@ -629,6 +640,9 @@ class QPCRStatsSpaceTests(unittest.TestCase):
             preset_has_reference=True,
             preset_reference_gene="GAPDH",
             preset_control_group="Control",
+            # Pin the method so the manual Tukey check stays comparable.
+            stats_method=StatsMethod.EQUAL_VARIANCE,
+            comparisons=ComparisonMode.ALL_PAIRS,
         )
         result = analyze_selection(
             payload,
@@ -698,6 +712,9 @@ class QPCRLogSpaceExtendedTests(unittest.TestCase):
             experiment_preset=ExperimentPreset.QPCR,
             preset_input_format="delta_ct",
             preset_control_group="Control",
+            # Pin the method so the manual Tukey check stays comparable.
+            stats_method=StatsMethod.EQUAL_VARIANCE,
+            comparisons=ComparisonMode.ALL_PAIRS,
         )
         result = transform_selection(
             payload, config, output_start_cell="A10", include_stats=True
@@ -744,6 +761,9 @@ class QPCRLogSpaceExtendedTests(unittest.TestCase):
             preset_has_reference=True,
             preset_reference_gene="GAPDH",
             preset_control_group="Control",
+            # Pin the method so the manual Tukey check stays comparable.
+            stats_method=StatsMethod.EQUAL_VARIANCE,
+            comparisons=ComparisonMode.ALL_PAIRS,
         )
         result = transform_selection(
             payload, config, output_start_cell="A13", include_stats=True
@@ -779,16 +799,12 @@ class QPCRLogSpaceExtendedTests(unittest.TestCase):
     # Fix 3b — constant-ΔCt group legitimately falls back to Kruskal-Wallis
     # ------------------------------------------------------------------
 
-    def test_constant_dct_group_falls_back_to_nonparametric(self):
-        """A group with zero variance in log space (constant ΔCt) has zero
-        variance in log2 fold-change too, triggering the nonparametric
-        fallback.  This is a property of the input data — the log-space
-        migration must not break it.  Three groups are used so the
-        decision tree reaches Kruskal-Wallis rather than Mann-Whitney U.
-        """
+    def test_constant_dct_group_keeps_welch_comparisons(self):
+        """A constant ΔCt group has no spread in log space either. Welch's
+        ANOVA cannot weight it, so it is reported as not computed with a
+        note, while the comparisons against the control still run."""
         payload = SelectionPayload(
             values=[
-                # Control has constant ΔCt → zero variance → Levene p ≈ 0
                 ["Control", "siRNA", "OE"],
                 [5.0, 7.5, 3.0],
                 [5.0, 8.0, 2.5],
@@ -804,7 +820,13 @@ class QPCRLogSpaceExtendedTests(unittest.TestCase):
             preset_control_group="Control",
         )
         result = analyze_selection(payload, config, output_start_cell="A10")
-        self.assertIn("Kruskal", result.stats_result.decision_path)
+        stats = result.stats_result
+        self.assertIn("Welch's ANOVA", stats.decision_path)
+        self.assertIsNone(stats.omnibus_df)
+        self.assertEqual(stats.control_group, "Control")
+        self.assertEqual([p.test_name for p in stats.pairs], ["Dunnett T3"] * 2)
+        self.assertTrue(all(p.p_value < 0.001 for p in stats.pairs))
+        self.assertIn("Note", [row[0] for row in stats.summary])
 
     # ------------------------------------------------------------------
     # Fix 3c — _qpcr_bars sets x tick labels even when show_points=False

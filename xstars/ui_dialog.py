@@ -35,6 +35,7 @@ from .config import (
     BaseTheme,
     CanvasMode,
     ChartType,
+    ComparisonMode,
     DoseAxisScale,
     DoseFigure,
     ErrorBarType,
@@ -48,6 +49,7 @@ from .config import (
     ViabilityReadout,
     YAxisScale,
 )
+from .control import find_control_group, is_control_name
 from .tools.concentration import DoseHeaders, parse_dose_headers
 
 READOUT_LABELS = {
@@ -301,7 +303,7 @@ class SettingsDialog:
         self._paired_check = ttk.Checkbutton(
             opts_frame, text="Paired comparison", variable=self._paired_var
         )
-        if len(self.group_names) == 2:
+        if len(self.group_names) >= 2:
             self._paired_check.pack(anchor="w", padx=8)
 
         self._ns_var = tk.BooleanVar(value=self.config.show_ns)
@@ -337,10 +339,12 @@ class SettingsDialog:
             values=choices, state="readonly", width=28,
         )
         self._control_combo.pack(fill="x", padx=8, pady=4)
+        # Follows the preset's or a recognised control until the user picks.
+        self._comparison_auto = True
         if self.config.control_group and self.config.control_group in self.group_names:
             self._control_combo.set(self.config.control_group)
         else:
-            self._control_combo.set("All pairwise")
+            self._control_combo.set(find_control_group(self.group_names) or "All pairwise")
         bracket_row = ttk.Frame(comp_frame)
         bracket_row.pack(fill="x", padx=8, pady=(0, 4))
         ttk.Button(
@@ -349,7 +353,7 @@ class SettingsDialog:
         self._bracket_summary = tk.StringVar()
         ttk.Label(bracket_row, textvariable=self._bracket_summary).pack(side="left", padx=8)
         self._control_combo.bind(
-            "<<ComboboxSelected>>", lambda _event: self._update_bracket_summary(), add="+",
+            "<<ComboboxSelected>>", lambda _event: self._on_comparison_picked(), add="+",
         )
         self._update_bracket_summary()
 
@@ -656,6 +660,10 @@ class SettingsDialog:
         # variables one by one, and a sync in between would see a stale pair.
         for combo in (self._cck8_control_combo, self._cck8_blank_combo):
             combo.bind("<<ComboboxSelected>>", lambda _: self._sync_cck8())
+        for combo in (
+            self._wb_control_combo, self._qpcr_control_combo, self._cck8_control_combo,
+        ):
+            combo.bind("<<ComboboxSelected>>", lambda _: self._sync_comparison(), add="+")
 
         # -- ELISA sub-frame --
         self._elisa_frame = ttk.Frame(exp_frame)
@@ -843,15 +851,15 @@ class SettingsDialog:
         current_control = self._control_combo.get()
         self._control_combo.configure(values=comparison_choices)
         if current_control not in comparison_choices:
-            self._control_combo.set("All pairwise")
-        self._update_bracket_summary()
+            self._comparison_auto = True
+        self._sync_comparison()
         if not had_data and summary.has_label_column:
             self._wb_ref_var.set(True)
             self._qpcr_ref_var.set(True)
         if summary.has_label_column and self._exp_var.get() == "None":
             self._exp_var.set(self._exp_label_map["wb"])
         self._on_qpcr_ref_toggle()
-        if len(self.group_names) == 2:
+        if len(self.group_names) >= 2:
             self._paired_check.pack(anchor="w", padx=8, before=self._ns_check)
         else:
             self._paired_check.pack_forget()
@@ -943,8 +951,9 @@ class SettingsDialog:
         self._update_bracket_summary()
 
     def _guess_control(self) -> str:
+        """Control for a preset, which always needs one."""
         for g in self.group_names:
-            if g.lower() in ("control", "ctrl", "con", "ctl", "nc", "vehicle"):
+            if is_control_name(g):
                 return g
         if len(self.group_names) >= 2 and self.group_names[0].lower() in (
             "blank", "blk", "bg", "background",
@@ -973,6 +982,31 @@ class SettingsDialog:
             self._elisa_frame.pack(fill="x", pady=4)
         self._sync_error_space(val)
         self._sync_cck8()
+        self._sync_comparison()
+
+    def _auto_comparison(self) -> str:
+        """What new figures compare against: the preset's control, else a
+        recognised control, else all pairs."""
+        exp_var = getattr(self, "_exp_var", None)
+        value_map = getattr(self, "_exp_value_map", {})
+        preset = value_map.get(exp_var.get(), "none") if exp_var is not None else "none"
+        variable = {
+            "wb": getattr(self, "_wb_control_var", None),
+            "qpcr": getattr(self, "_qpcr_control_var", None),
+            "cck8": getattr(self, "_cck8_control_var", None),
+        }.get(preset)
+        if variable is not None and variable.get() in self.group_names:
+            return str(variable.get())
+        return find_control_group(self.group_names) or "All pairwise"
+
+    def _sync_comparison(self) -> None:
+        if getattr(self, "_comparison_auto", False):
+            self._control_combo.set(self._auto_comparison())
+        self._update_bracket_summary()
+
+    def _on_comparison_picked(self) -> None:
+        self._comparison_auto = False
+        self._update_bracket_summary()
 
     def _sync_error_space(self, preset_val: str) -> None:
         """Default to geometric space for qPCR and arithmetic space otherwise.
@@ -1103,7 +1137,8 @@ class SettingsDialog:
         self._jpal_var.set(defaults.journal_palette.value)
         self._title_var.set(defaults.title)
         self._ylabel_var.set(defaults.y_label)
-        self._control_combo.set("All pairwise")
+        self._comparison_auto = True
+        self._sync_comparison()
         self._output_stats_var.set(defaults.output_stats)
         self._output_data_var.set(defaults.output_data)
 
@@ -1112,6 +1147,10 @@ class SettingsDialog:
             return
         control_sel = self._control_combo.get()
         control_group = None if control_sel == "All pairwise" else control_sel
+        comparisons = (
+            ComparisonMode.ALL_PAIRS if control_group is None
+            else ComparisonMode.VS_CONTROL
+        )
 
         # Resolve experiment preset
         exp_label = self._exp_var.get()
@@ -1183,6 +1222,7 @@ class SettingsDialog:
             journal_palette=journal_palette,
             palette=get_palette(palette_preset, journal_palette),
             control_group=control_group,
+            comparisons=comparisons,
             hidden_comparisons=[
                 list(pair) for pair in self._comparison_pairs()
                 if frozenset(pair) in self._hidden_pairs

@@ -395,6 +395,20 @@ def dataframe_values(frame: pd.DataFrame) -> list[list[Any]]:
     ]
 
 
+def _append_stats_summary(
+    tables: list[TableWriteback],
+    stats_result: StatsResult,
+    row: int,
+    column: int,
+) -> int:
+    """Add the test summary below the comparisons table; return the next row."""
+    rows = [list(item) for item in stats_result.summary]
+    if not rows:
+        return row
+    tables.append(TableWriteback(start_cell=cell_to_a1(row, column), values=rows))
+    return row + len(rows) + 1
+
+
 def build_analysis_writeback_plan(
     result: AnalysisResult,
     config: PrismConfig,
@@ -422,6 +436,9 @@ def build_analysis_writeback_plan(
             )
         )
         current_row += len(stats_frame) + 2
+        current_row = _append_stats_summary(
+            tables, result.stats_result, current_row, start_column
+        )
 
     # A fit is only made on request, so it does not follow output_stats.
     fit_rows = _fit_table(result.preset, config)
@@ -577,6 +594,9 @@ def _analyze_labeled(
                 )
             )
             current_row += len(stats_frame) + 2
+            current_row = _append_stats_summary(
+                tables, stats_result, current_row, start_column
+            )
 
         if config.output_data:
             tables.append(

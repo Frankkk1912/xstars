@@ -59,7 +59,8 @@ def test_quick_worker_e2e_returns_plan_and_real_artifact(tmp_path):
     assert output["command"] == "run_quick"
     plan = output["writebackPlan"]
     assert plan["tables"][0]["startCell"] == "A7"
-    assert plan["images"][0]["anchorCell"] == "A10"
+    assert plan["tables"][1]["startCell"] == "A10"  # test summary
+    assert plan["images"][0]["anchorCell"] == "A15"
     artifact = plan["images"][0]["artifact"]
     assert Path(artifact["path"]).is_file()
     assert artifact["format"] == "png"

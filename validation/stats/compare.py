@@ -1,0 +1,68 @@
+"""Compare XSTARS p-values with the R reference values."""
+import sys
+import numpy as np
+import pandas as pd
+import scikit_posthocs as sp
+from xstars.config import PrismConfig, StatsMethod as M, PostHoc as P, ComparisonMode as C
+from xstars.stats_engine import StatsEngine, _max_modulus_p, _welch_anova
+
+data = pd.read_csv(sys.argv[1]); ref = pd.read_csv(sys.argv[2]).fillna("")
+rows = []
+def check(ds, test, a, b, mine, tol):
+    sel = ref[(ref.dataset == ds) & (ref.test == test) & (((ref.a == a) & (ref.b == b)) | ((ref.a == b) & (ref.b == a)))]
+    assert len(sel) == 1, (ds, test, a, b, len(sel))
+    r = float(sel.value.iloc[0])
+    rows.append((ds, test, f"{a} vs {b}".strip(" vs"), mine, r, abs(mine - r), abs(mine - r) <= tol))
+
+def run(wide, **kw):
+    return {frozenset((p.group_a, p.group_b)): p for p in StatsEngine(PrismConfig(**kw)).analyze(wide).pairs}
+
+for ds, x in data.groupby("dataset", sort=False):
+    groups = list(dict.fromkeys(x.group)); ctrl = groups[0]
+    wide = pd.DataFrame({g: pd.Series(x.value[x.group == g].to_numpy()) for g in groups})
+    if not x.paired.iloc[0]:
+        f, df1, df2, p = _welch_anova([wide[g].dropna().to_numpy() for g in groups])
+        check(ds, "welch_anova_F", "", "", f, 1e-9); check(ds, "welch_anova_df2", "", "", df2, 1e-9); check(ds, "welch_anova_p", "", "", p, 1e-12)
+        r = StatsEngine(PrismConfig(comparisons=C.ALL_PAIRS)).analyze(wide)
+        assert r.method == "Welch's ANOVA + Games-Howell"
+        for pr in r.pairs: check(ds, "games_howell", pr.group_a, pr.group_b, pr.p_value, 1e-6)
+        r = StatsEngine(PrismConfig(stats_method=M.EQUAL_VARIANCE, comparisons=C.ALL_PAIRS)).analyze(wide)
+        check(ds, "anova_p", "", "", r.omnibus_p, 1e-12)
+        for pr in r.pairs: check(ds, "tukey", pr.group_a, pr.group_b, pr.p_value, 1e-6)
+        for pr in run(wide, stats_method=M.EQUAL_VARIANCE).values(): check(ds, "dunnett", pr.group_a, pr.group_b, pr.p_value, 2e-4)
+        for pr in run(wide, stats_method=M.EQUAL_VARIANCE, comparisons=C.ALL_PAIRS, posthoc=P.BONFERRONI).values():
+            check(ds, "bonferroni_all", pr.group_a, pr.group_b, pr.p_value, 1e-9)
+        for pr in run(wide, stats_method=M.EQUAL_VARIANCE, posthoc=P.HOLM_SIDAK).values():
+            check(ds, "holm_sidak_ctrl", pr.group_a, pr.group_b, pr.p_value, 1e-9)
+        r = StatsEngine(PrismConfig(stats_method=M.NONPARAMETRIC, comparisons=C.ALL_PAIRS)).analyze(wide)
+        check(ds, "kruskal_p", "", "", r.omnibus_p, 1e-12)
+        for pr in r.pairs: check(ds, "dunn_all", pr.group_a, pr.group_b, pr.p_value, 1e-9)
+        for pr in run(wide, stats_method=M.NONPARAMETRIC).values(): check(ds, "dunn_ctrl", pr.group_a, pr.group_b, pr.p_value, 1e-9)
+        t3 = StatsEngine(PrismConfig()).analyze(wide)
+        assert t3.method == "Welch's ANOVA + Dunnett T3" and t3.control_group == ctrl, (t3.method, t3.control_group)
+        for pr in t3.pairs:
+            sel = ref[(ref.dataset == ds) & (ref.b == pr.group_b)]
+            t = float(sel[sel.test == "t3_t"].value.iloc[0]); df = float(sel[sel.test == "t3_df"].value.iloc[0])
+            check(ds, "t3_t", pr.group_a, pr.group_b, pr.statistic, 1e-9)
+            check(ds, "smm_rounded_df", pr.group_a, pr.group_b, _max_modulus_p(t, len(groups) - 1, round(df)), 2e-5)
+    else:
+        r = StatsEngine(PrismConfig(paired=True, comparisons=C.ALL_PAIRS)).analyze(wide)
+        check(ds, "rm_F", "", "", r.omnibus_statistic, 1e-9); check(ds, "rm_gge", "", "", r.sphericity_epsilon, 1e-9)
+        check(ds, "rm_p_gg", "", "", r.omnibus_p, 1e-12)
+        for pr in r.pairs: check(ds, "paired_holm_all", pr.group_a, pr.group_b, pr.p_value, 1e-9)
+        for pr in run(wide, paired=True).values(): check(ds, "paired_holm_ctrl", pr.group_a, pr.group_b, pr.p_value, 1e-9)
+        r = StatsEngine(PrismConfig(paired=True, stats_method=M.NONPARAMETRIC, comparisons=C.ALL_PAIRS)).analyze(wide)
+        check(ds, "friedman_p", "", "", r.omnibus_p, 1e-12)
+        # Dunn after Friedman: scikit-posthocs Siegel-Friedman, Bonferroni
+        sf = sp.posthoc_siegel_friedman(wide.to_numpy(), p_adjust="bonferroni")
+        for pr in r.pairs:
+            i, j = groups.index(pr.group_a), groups.index(pr.group_b)
+            rows.append((ds, "dunn_friedman(sp)", f"{pr.group_a} vs {pr.group_b}", pr.p_value, float(sf.iloc[i, j]),
+                         abs(pr.p_value - float(sf.iloc[i, j])),
+                         abs(pr.p_value - float(sf.iloc[i, j])) <= 1e-9))
+
+out = pd.DataFrame(rows, columns=["dataset", "test", "comparison", "xstars", "reference", "abs_diff", "ok"])
+out.to_csv(sys.argv[3], index=False)
+summary = out.groupby("test", sort=False).agg(n=("ok", "size"), all_ok=("ok", "all"), max_abs_diff=("abs_diff", "max"))
+print(summary.to_string()); print("TOTAL", len(out), "checks,", int((~out.ok).sum()), "failed")
+if (~out.ok).any(): print(out[~out.ok].to_string())

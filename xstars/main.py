@@ -471,6 +471,15 @@ def _entry_selection_or_error(book: Any):
     return sel
 
 
+def _write_stats_summary(sheet: Any, row: int, col: int, stats_result: Any) -> int:
+    """Write the test summary below a comparisons table; return the next row."""
+    rows = [list(item) for item in getattr(stats_result, "summary", [])]
+    if not rows:
+        return row
+    sheet.range((row, col)).value = rows
+    return row + len(rows) + 1
+
+
 def _run_elisa_impl(book: Any) -> None:
     """ELISA flow: read std curve selection → fit → dialog → select samples → back-calc → stats → plot."""
     import matplotlib
@@ -574,6 +583,7 @@ def _run_elisa_impl(book: Any) -> None:
         dest = sheet.range((out_row, out_col))
         dest.value = [stats_df.columns.tolist()] + stats_df.values.tolist()
         out_row += len(stats_df) + 2
+        out_row = _write_stats_summary(sheet, out_row, out_col, stats_result)
 
     # Concentration data
     if config.output_data:
@@ -913,6 +923,9 @@ def _run_wb_labeled(
             dest = sheet.range((stats_start_row, stats_col))
             dest.value = [stats_df.columns.tolist()] + stats_df.values.tolist()
             stats_start_row += len(stats_df) + 2
+            stats_start_row = _write_stats_summary(
+                sheet, stats_start_row, stats_col, stats_result
+            )
 
         # Write processed data
         if config.output_data:
@@ -1016,6 +1029,9 @@ def _run_qpcr_labeled(
             dest = sheet.range((stats_start_row, stats_col))
             dest.value = [stats_df.columns.tolist()] + stats_df.values.tolist()
             stats_start_row += len(stats_df) + 2
+            stats_start_row = _write_stats_summary(
+                sheet, stats_start_row, stats_col, stats_result
+            )
 
         # Write processed data
         if config.output_data:
@@ -2126,6 +2142,9 @@ def _run_transform_only_impl(book: Any) -> None:
                 dest = sheet.range((current_row, start_col))
                 dest.value = [stats_df.columns.tolist()] + stats_df.values.tolist()
                 current_row += len(stats_df) + 2
+                current_row = _write_stats_summary(
+                    sheet, current_row, start_col, stats_result
+                )
             title = f"Processed Data — {target_name}"
             if preset_type is ExperimentPreset.QPCR:
                 title += _application_analysis.PROCESSED_DATA_SUFFIX
@@ -2151,6 +2170,7 @@ def _run_transform_only_impl(book: Any) -> None:
         dest = sheet.range((current_row, start_col))
         dest.value = [stats_df.columns.tolist()] + stats_df.values.tolist()
         current_row += len(stats_df) + 2
+        current_row = _write_stats_summary(sheet, current_row, start_col, stats_result)
 
     title = "Processed Data" + _application_analysis.processed_data_suffix(config)
     _write_transformed_data(sheet, current_row, start_col, df_wide, title)

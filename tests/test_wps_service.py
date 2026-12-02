@@ -1382,7 +1382,8 @@ raise SystemExit(run_worker(sys.argv[1], sys.argv[2], executor=execute))
         assert results[0][0] == 200
         plan = results[0][2]["writebackPlan"]
         assert plan["tables"][0]["startCell"] == "A7"
-        assert plan["images"][0]["anchorCell"] == "A10"
+        assert plan["tables"][1]["startCell"] == "A10"  # test summary
+        assert plan["images"][0]["anchorCell"] == "A15"
         assert Path(plan["images"][0]["artifact"]["path"]).is_file()
         assert runner._pending_interaction is None
         assert not list((tmp_path / "jobs").glob("*/interaction_*.json"))

@@ -11,11 +11,13 @@ matplotlib.use("Agg")
 
 from xstars.config import (
     ChartType,
+    ComparisonMode,
     DoseAxisScale,
     DoseFigure,
     ExperimentPreset,
     FitMethod,
     PrismConfig,
+    StatsMethod,
     ViabilityReadout,
 )
 from xstars.presets import _REGISTRY, BasePreset, get_preset
@@ -976,6 +978,11 @@ class TestQPCRStatsSpace:
         assert PVALUE_LABEL == "p-value(−ΔΔCt)"
         assert PROCESSED_DATA_SUFFIX == " (2^-ΔΔCt)"
 
+    # The method is pinned so the manual Tukey check stays comparable.
+    _TUKEY_ALL_PAIRS = PrismConfig(
+        stats_method=StatsMethod.EQUAL_VARIANCE, comparisons=ComparisonMode.ALL_PAIRS
+    )
+
     @staticmethod
     def _assert_tukey_matches_log2(result, transformed):
         from scipy import stats as scipy_stats
@@ -1007,7 +1014,9 @@ class TestQPCRStatsSpace:
 
         from xstars.stats_engine import StatsEngine
 
-        result = StatsEngine().analyze(stats_input_frame(transformed, preset))
+        result = StatsEngine(self._TUKEY_ALL_PAIRS).analyze(
+            stats_input_frame(transformed, preset)
+        )
         assert "ANOVA" in result.decision_path
         self._assert_tukey_matches_log2(result, transformed)
 
@@ -1032,7 +1041,9 @@ class TestQPCRStatsSpace:
 
         for _name, transformed in targets:
             assert (transformed > 0).all().all()
-            result = StatsEngine().analyze(stats_input_frame(transformed, preset))
+            result = StatsEngine(self._TUKEY_ALL_PAIRS).analyze(
+                stats_input_frame(transformed, preset)
+            )
             assert "ANOVA" in result.decision_path
             self._assert_tukey_matches_log2(result, transformed)
 
