@@ -99,10 +99,11 @@ class TestAutoUnpaired:
             "Auto: 4 groups → Welch's ANOVA → Dunnett T3 vs Control"
         )
         # Regression values from XSTARS (exact studentized maximum modulus with
-        # Welch df). The distribution is checked against R's mvtnorm in
-        # validation/stats, and reduces to the t-test for one comparison below.
+        # the Welch df rounded to a whole number). The distribution is checked
+        # against R's mvtnorm and GraphPad Prism in validation/stats, and
+        # reduces to the t-test for one comparison below.
         assert _ps(result) == pytest.approx(
-            [0.0174765, 0.0392172, 0.0054257], abs=1e-7
+            [0.0184304, 0.0364299, 0.0065928], abs=1e-7
         )
 
     def test_vs_control_corrects_for_fewer_comparisons(self):
