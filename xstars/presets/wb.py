@@ -8,7 +8,18 @@ import numpy as np
 import pandas as pd
 
 from ..config import ExperimentPreset
-from . import BasePreset, PresetOptions, register_preset
+from . import BasePreset, PresetOptions, register_preset, split_target_reference
+from .reference import resolve_reference
+
+
+def _check_reference(refs: np.ndarray, where: str) -> None:
+    """A reference band of 0 or less cannot be divided by."""
+    bad = np.flatnonzero(refs <= 0)
+    if bad.size:
+        raise ValueError(
+            f"Reference values must be greater than 0, but reference "
+            f"{bad[0] + 1} in {where} is {refs[bad[0]]:g}."
+        )
 
 
 @dataclass
@@ -36,15 +47,6 @@ class WBPreset(BasePreset):
                 f"Control group '{opts.control_group}' not found in data columns: "
                 f"{list(df.columns)}"
             )
-        if opts.has_reference:
-            for col in df.columns:
-                n_valid = df[col].dropna().shape[0]
-                if n_valid % 2 != 0:
-                    raise ValueError(
-                        f"Reference mode requires even number of valid values "
-                        f"per group (top half=target, bottom half=reference), "
-                        f"but '{col}' has {n_valid}."
-                    )
 
     def transform(self, df: pd.DataFrame, options: PresetOptions) -> pd.DataFrame:
         opts = options if isinstance(options, WBOptions) else WBOptions(**vars(options))
@@ -57,12 +59,11 @@ class WBPreset(BasePreset):
         if opts.has_reference:
             new_data: dict[str, list[float]] = {}
             for col in result.columns:
-                vals = result[col].dropna().to_numpy()
-                half = len(vals) // 2
-                targets = vals[:half]
-                refs = vals[half:]
-                ratios = targets / refs
-                new_data[col] = list(ratios)
+                targets, refs = split_target_reference(
+                    result[col], len(result), "Reference mode"
+                )
+                _check_reference(refs, f"'{col}'")
+                new_data[col] = list(targets / refs)
             max_len = max(len(v) for v in new_data.values())
             for col in new_data:
                 while len(new_data[col]) < max_len:
@@ -103,7 +104,7 @@ class WBPreset(BasePreset):
         opts = options if isinstance(options, WBOptions) else WBOptions(**vars(options))
 
         proteins = list(dict.fromkeys(labels))  # unique, preserving order
-        ref_name = opts.reference_protein or proteins[-1]
+        ref_name = resolve_reference(proteins, opts.reference_protein)
 
         if ref_name not in proteins:
             raise ValueError(
@@ -117,6 +118,11 @@ class WBPreset(BasePreset):
 
         ref_mask = labels.values == ref_name
         ref_rows = df_numeric.loc[ref_mask].reset_index(drop=True)
+        for col in ref_rows.columns:
+            _check_reference(
+                pd.to_numeric(ref_rows[col], errors="coerce").to_numpy(dtype=float),
+                f"'{col}' ({ref_name})",
+            )
 
         control = opts.control_group or df_numeric.columns[0]
         if control not in df_numeric.columns:

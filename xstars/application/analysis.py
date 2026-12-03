@@ -17,18 +17,21 @@ import pandas as pd
 
 from ..annotations import layout_notice
 from ..config import DoseFigure, ExperimentPreset, PrismConfig, ViabilityReadout
+from ..control import is_control_name
 from ..data_handler import DataHandler
 from ..plot_engine import PlotEngine, export_figure, fit_canvas, resolve_figsize
 from ..presets import BasePreset, get_preset
 from ..presets.cck8 import CCK8FitInfo, CCK8Options, CCK8Preset
-from ..presets.elisa import ELISAOptions
+from ..presets.elisa import ELISAOptions, ELISAPreset
 from ..presets.qpcr import QPCROptions, QPCRPreset
+from ..presets.reference import is_reference_name, resolve_reference
 from ..presets.wb import WBOptions
 from ..stats_engine import StatsEngine, StatsResult
 from ..styles import get_prism_context
 from ..tools.standard_curve import (
+    BackCalculation,
     CurveFitResult,
-    back_calculate,
+    back_calculate_frame,
     fit_standard_curve,
     wide_to_conc_od,
 )
@@ -123,13 +126,51 @@ class StandardCurveResult:
 
 
 def guess_control(groups: list[str]) -> str:
-    """Pick the most likely control group from column names."""
+    """Pick the most likely control group from column names.
+
+    Presets always need a control: without a control-like name (Control,
+    DMSO, siNC, 对照组, ...) the first group that is not a blank is used.
+    """
     for group in groups:
-        if group.lower() in ("control", "ctrl", "con", "ctl", "nc", "vehicle"):
+        if is_control_name(group):
             return group
     if len(groups) >= 2 and groups[0].lower() in ("blank", "blk", "bg", "background"):
         return groups[1]
     return groups[0]
+
+
+def uses_labeled_rows(labels: pd.Series | None, config: PrismConfig) -> bool:
+    """Whether a selection gets the per-target WB/qPCR analysis.
+
+    That needs row labels (protein or gene names) and "Has reference". Labels
+    that name a reference with the box unticked would otherwise be dropped
+    and the target and reference rows analysed as one group, so that stops.
+    """
+    if labels is None or config.experiment_preset not in (
+        ExperimentPreset.WB, ExperimentPreset.QPCR,
+    ):
+        return False
+    if config.preset_has_reference:
+        return True
+    names = list(dict.fromkeys(str(label) for label in labels))
+    references = [name for name in names if is_reference_name(name)]
+    if references and len(names) > 1:
+        kind = "protein" if config.experiment_preset is ExperimentPreset.WB else "gene"
+        raise ValueError(
+            f"The rows are labeled {', '.join(names)}. Tick \"Has reference "
+            f"{kind}\" to analyze each target against {references[-1]}."
+        )
+    return False
+
+
+def labeled_reference(labels: pd.Series, config: PrismConfig) -> str:
+    """The reference protein or gene a labeled analysis divides by."""
+    chosen = (
+        config.preset_reference_protein
+        if config.experiment_preset is ExperimentPreset.WB
+        else config.preset_reference_gene
+    )
+    return resolve_reference(list(dict.fromkeys(str(label) for label in labels)), chosen)
 
 
 def guess_blank(groups: list[str]) -> str:
@@ -154,7 +195,11 @@ def build_preset_options(
     if preset_type == ExperimentPreset.QPCR:
         return QPCROptions(
             control_group=config.preset_control_group,
-            input_format=config.preset_input_format,
+            # Without row labels, "Has reference gene" is the raw Ct layout:
+            # target rows on top, reference rows below (as for WB).
+            input_format=(
+                "raw_ct" if config.preset_has_reference else config.preset_input_format
+            ),
             reference_gene=config.preset_reference_gene,
         )
     if preset_type == ExperimentPreset.CCK8:
@@ -405,8 +450,14 @@ def build_analysis_writeback_plan(
     include_processed_data: bool,
     processed_data_title: str = "Processed Data",
     curve_image_name: str = "XSTARS_Plot_Curve_1",
+    processed_data: pd.DataFrame | None = None,
 ) -> WritebackPlan:
-    """Describe existing Excel table spacing, picture anchor, and status text."""
+    """Describe existing Excel table spacing, picture anchor, and status text.
+
+    *processed_data* replaces the transformed values in the processed table,
+    e.g. ELISA concentrations with the values outside the standards marked.
+    """
+    shown = result.transformed_data if processed_data is None else processed_data
     processed_data_title += processed_data_suffix(config)
     tables: list[TableWriteback] = []
     current_row = start_row
@@ -445,10 +496,10 @@ def build_analysis_writeback_plan(
         tables.append(
             TableWriteback(
                 start_cell=cell_to_a1(current_row, start_column),
-                values=dataframe_values(result.transformed_data),
+                values=dataframe_values(shown),
             )
         )
-        current_row += len(result.transformed_data) + 2
+        current_row += len(shown) + 2
 
     plan = WritebackPlan(
         tables=tables,
@@ -625,6 +676,7 @@ def _analyze_labeled(
         images=images,
         status_message=(
             f"XSTARS: {preset_label} labeled mode — {len(targets)} {kind}(s) analyzed"
+            f" · reference {labeled_reference(labels, config)}"
         ),
     )
     notices = list(dict.fromkeys(layout_notice(target.figure) for target in targets))
@@ -644,11 +696,7 @@ def analyze_selection(
     """Analyze a serialized selection and return a host-neutral result."""
     labels, frame = split_selection_labels(payload)
     row, column = parse_cell(output_start_cell)
-    if (
-        labels is not None
-        and config.preset_has_reference
-        and config.experiment_preset in (ExperimentPreset.WB, ExperimentPreset.QPCR)
-    ):
+    if uses_labeled_rows(labels, config):
         return _analyze_labeled(
             labels,
             frame,
@@ -747,17 +795,11 @@ def standard_curve_selection(
         TableWriteback(start_cell=cell_to_a1(row + 1, column), values=parameter_values),
     ]
     current_row = row + len(parameter_values) + 2
+    calculation: BackCalculation | None = None
     if sample_payload is not None:
         samples = DataHandler.from_selection_payload(sample_payload)
-        calculated = samples.copy()
-        for sample_column in calculated.columns:
-            od_values = pd.Series(
-                pd.to_numeric(calculated[sample_column], errors="coerce"),
-                dtype=float,
-            )
-            calculated[sample_column] = back_calculate(
-                fit, od_values.to_numpy(dtype=float)
-            )
+        calculation = back_calculate_frame(fit, samples)
+        calculated = calculation.shown
         tables.extend(
             [
                 TableWriteback(
@@ -783,6 +825,7 @@ def standard_curve_selection(
         status_message=(
             f"XSTARS: Standard curve fitted ({fit.method})"
             + ("; samples back-calculated" if sample_payload is not None else "")
+            + (f" | {calculation.note(statistics=False)}" if calculation and calculation.outside else "")
         ),
     )
     return StandardCurveResult(frame, fit, figure, plan)
@@ -856,9 +899,17 @@ def elisa_selections(
     config.experiment_preset = ExperimentPreset.ELISA
     config.elisa_fit_result = fit
     sample_frame = DataHandler.from_selection_payload(sample_payload)
-    result = analyze_dataframe(sample_frame, config)
+    preset = cast(ELISAPreset, get_preset(ExperimentPreset.ELISA))
+    preset.last_result = None
+    try:
+        result = analyze_dataframe(sample_frame, config)
+    except ValueError as exc:
+        raise ValueError(_with_range_note(exc, preset)) from exc
+    calculation = preset.last_result.back_calculation if preset.last_result else None
     row, column = parse_cell(output_start_cell)
     parameter_values = _curve_parameter_values(fit)
+    if calculation is not None:
+        parameter_values += calculation.range_rows()
     build_analysis_writeback_plan(
         result,
         config,
@@ -867,6 +918,7 @@ def elisa_selections(
         image_name=image_name,
         include_processed_data=True,
         processed_data_title="Back-Calculated Concentrations",
+        processed_data=calculation.shown if calculation is not None else None,
     )
     result.writeback_plan.tables[0:0] = [
         TableWriteback(
@@ -897,7 +949,17 @@ def elisa_selections(
     result.writeback_plan.status_message = (
         f"XSTARS: ELISA ({fit.method}{r2}) — {result.stats_result.decision_path}"
     )
+    if calculation is not None and calculation.note():
+        result.writeback_plan.status_message += f" | {calculation.note()}"
     return result
+
+
+def _with_range_note(exc: ValueError, preset: ELISAPreset) -> str:
+    """Say when too few values are left because samples fell outside the standards."""
+    calculation = preset.last_result.back_calculation if preset.last_result else None
+    if calculation is None or not calculation.outside:
+        return str(exc)
+    return f"{exc} {calculation.note().capitalize()}."
 
 
 def transform_selection(
@@ -911,11 +973,7 @@ def transform_selection(
     """Apply a preset only, including Excel-equivalent labeled/stat outputs."""
     labels, frame = split_selection_labels(payload)
     row, column = parse_cell(output_start_cell)
-    if (
-        labels is not None
-        and config.preset_has_reference
-        and config.experiment_preset in (ExperimentPreset.WB, ExperimentPreset.QPCR)
-    ):
+    if uses_labeled_rows(labels, config):
         DataHandler.validate(frame)
         preset = get_preset(config.experiment_preset)
         options = build_preset_options(config)

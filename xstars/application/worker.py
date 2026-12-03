@@ -32,6 +32,7 @@ from ..config import (
 )
 from ..data_handler import DataHandler
 from ..error_log import log_error
+from ..last_run import clear_last_run, quick_run_config, quick_status
 from ..plot_engine import export_figure
 from ..styles import get_palette
 from .analysis import (
@@ -269,7 +270,8 @@ def _dialog_config(
         return SelectionSummary(DataHandler.group_names(frame),
                                 DataHandler.group_sizes(frame),
                                 f"{payload.sheet}!{payload.address}",
-                                labels is not None, payload)
+                                labels is not None, payload,
+                                row_labels=[] if labels is None else list(labels))
 
     initial = summary(selection) if selection is not None else None
 
@@ -289,6 +291,7 @@ def _dialog_config(
         base_config=base_config, hide_file_export=True,
         selection_label=initial.label if initial else None,
         request_selection=provider if interaction_enabled or selection is None else None,
+        row_labels=initial.row_labels if initial else None,
     )
     dialog.selected_payload = selection
     chosen = dialog.show()
@@ -494,6 +497,7 @@ def _execute_setting(command: Command, config: PrismConfig) -> dict[str, Any]:
         from ..config import DEFAULT_SETTINGS_PATH
 
         DEFAULT_SETTINGS_PATH.unlink(missing_ok=True)
+        clear_last_run()
         return _success(
             command, WritebackPlan(status_message="XSTARS: Settings reset to defaults")
         )
@@ -738,6 +742,7 @@ def execute_request(
         raise ContractError(
             ErrorCode.INVALID_COMMAND, f"command is not implemented: {command.value}"
         )
+    quick_summary = ""
     selection_data = request.get("selection")
     if selection_data is None and command in _DIALOG_COMMANDS and "selection" not in request:
         selection = None
@@ -748,6 +753,10 @@ def execute_request(
             raise ContractError(ErrorCode.INVALID_SELECTION, "selection must be an object")
         selection = SelectionPayload.from_dict(selection_data)
         _configure_preset(command, selection, config)
+        if command is Command.QUICK:
+            labels, frame = split_selection_labels(selection)
+            config, quick_summary = quick_run_config(DataHandler.group_names(frame), labels)
+            config = _apply_config_overrides(config, request.get("config"))
     transform_options = TransformOptions()
     selected_fit = None
     back_calculate_samples = False
@@ -873,6 +882,10 @@ def execute_request(
             output_start_cell=output_start,
             include_processed_data=command in _PRESET_COMMANDS,
         )
+        if command is Command.QUICK:
+            result.writeback_plan.status_message = quick_status(
+                result.writeback_plan.status_message, quick_summary
+            )
     if command in _DIALOG_COMMANDS or command is Command.ELISA:
         result.writeback_plan.status_message += (
             "；高分辨率图片请使用 Ribbon 的 Export 按钮"

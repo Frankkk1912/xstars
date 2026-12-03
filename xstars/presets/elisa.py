@@ -2,14 +2,12 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
-from typing import Optional
+from dataclasses import dataclass
 
-import numpy as np
 import pandas as pd
 
 from ..config import ExperimentPreset
-from ..tools.standard_curve import CurveFitResult, back_calculate
+from ..tools.standard_curve import BackCalculation, CurveFitResult, back_calculate_frame
 from . import BasePreset, PresetOptions, register_preset
 
 
@@ -24,6 +22,7 @@ class ELISAResult:
     """Stores ELISA processing results."""
     concentration_df: pd.DataFrame
     fit_result: CurveFitResult | None = None
+    back_calculation: BackCalculation | None = None
 
 
 @register_preset(ExperimentPreset.ELISA)
@@ -57,19 +56,17 @@ class ELISAPreset(BasePreset):
         The fit_result must be provided in options (pre-fitted by main.py).
         """
         opts = options if isinstance(options, ELISAOptions) else ELISAOptions(**vars(options))
+        self.last_result = None
         self.validate_input(df, opts)
 
         if opts.fit_result is None:
             raise ValueError("No standard curve fit result provided for ELISA back-calculation.")
 
         fit = opts.fit_result
-        result_df = df.copy()
-        for col in result_df.columns:
-            od_vals = pd.to_numeric(result_df[col], errors="coerce").to_numpy()
-            result_df[col] = back_calculate(fit, od_vals)
-
+        calculation = back_calculate_frame(fit, df)
         self.last_result = ELISAResult(
-            concentration_df=result_df,
+            concentration_df=calculation.values,
             fit_result=fit,
+            back_calculation=calculation,
         )
-        return result_df
+        return calculation.values
