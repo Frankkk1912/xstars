@@ -49,7 +49,7 @@
 
 ### ⚡ 快速出图 — 一键生成统计图表
 
-快速出图会重复上一次在设置窗口中运行的分析，预设、Control、Blank 和内参都相同。同一系列实验只需设置第一块板，其余每块点一次即可。
+快速出图会重复上一次在设置窗口中运行的分析，预设、Control、Blank、内参和统计检验都相同。同一系列实验只需设置第一块板，其余每块点一次即可。
 
 ![快速出图演示](assets/quick_run.gif)
 
@@ -70,6 +70,23 @@
 | **⏱️ 上手时间** | 🟢 几分钟 | 🟡 几小时 | 🔴 几周 |
 
 > 💬 XSTARS 并非要在所有场景下取代 Prism。它聚焦于**最常见的实验室场景**：你做完实验，数据在 Excel 里，你需要一张带有正确统计的发表级图表 —— 越快越好。
+
+---
+
+## ✅ 验证 — 与 R 和 GraphPad Prism 对照
+
+三组及以上的统计检验，用同样五组数据分别在 XSTARS、R 和 GraphPad Prism 11.2 中计算，逐项比较：
+
+| 参照 | 比较项 | 结果 |
+| --- | --- | --- |
+| R 4.5（rstatix、multcomp、car、mvtnorm） | 167 项 p 值和统计量 | 全部一致 |
+| GraphPad Prism 11.2 | 216 项 p 值、统计量和 epsilon | 全部一致 |
+
+- **对照范围：** Welch ANOVA 加 Games-Howell 或 Dunnett T3；单因素 ANOVA 加 Tukey、Dunnett、Holm-Šídák 或 Bonferroni；Kruskal-Wallis 加 Dunn；重复测量 ANOVA（Geisser-Greenhouse）加配对 t 检验；Friedman 加 Dunn。
+- **唯一差异：** 小样本且无结的 Kruskal-Wallis 和 Friedman 检验，Prism 给精确 p 值，XSTARS 与 R 一样用卡方近似；检验统计量一致。
+- **两组检验：** t 检验、Mann-Whitney 和 Wilcoxon 直接调用 SciPy。
+- **实验预设：** 倍数变化、ΔΔCt、IC50 和标准曲线的计算有测试覆盖，但尚未与其他软件对照。
+- **自行复核：** 数据、脚本、R 和 Prism 的输出以及容差见 [validation/stats](validation/stats/README.md)；测试套件会重新运行这两项对照。
 
 ---
 
@@ -99,7 +116,7 @@ Shapiro-Wilk 和 Brown-Forsythe 仍会计算并写进结果，但不再用来选
 - **Compare：** 与对照组比较或两两比较。能认出唯一的对照组（Control、Vehicle、NC、siNC、DMSO、Mock、对照组等）或预设里选了对照组时，新图默认只比对照组，否则两两比较。只比对照组时只按这几次比较校正。
 - **Paired：** 每行是一个受试对象或一次实验，任意组数都可以；有缺失值的行会剔除并在结果里注明。
 
-结果表下方写明所用检验、是自动还是用户选择、总体检验以及正态和方差齐性检验。检验选择随图保存，但不作为默认设置。
+结果表下方写明所用检验、是自动还是用户选择、总体检验以及正态和方差齐性检验。检验选择随图保存，但不作为默认设置；快速出图会连同上一次分析的其他设置一起重复。
 
 显著性标注（`*`、`**`、`***`、`****` 或精确 p 值）自动绘制。✨
 
@@ -116,17 +133,6 @@ Shapiro-Wilk 和 Brown-Forsythe 仍会计算并写进结果，但不再用来选
 **Choose brackets…**（位于 Statistics 下）可逐个取消勾选比较。与 *Show "ns" labels* 一样，这只隐藏标注：p 值、多重比较校正和统计表仍包含全部比较。该选择随每张图保存，但不作为全局默认，因为不同数据的组名不同。
 
 标注紧凑分层：跨度短的比较在下层，互不重叠的比较共用一层，所有选中的比较都会绘制。比较很多时会提示加高图片、隐藏 `ns` 或选择与对照组比较。隐藏 `ns` 只改变显示，不改变 p 值及多重比较校正。导出保留完整画布，不做紧密裁边。
-
-### ✅ 与 R 和 GraphPad Prism 对照
-
-三组及以上的检验和事后检验，用同样五组数据分别在 XSTARS、R 和 GraphPad Prism 11.2 中计算，逐项比较：
-
-| 参照 | 比较项 | 结果 |
-| --- | --- | --- |
-| R 4.5（rstatix、multcomp、car、mvtnorm） | 167 项 p 值和统计量 | 全部一致 |
-| GraphPad Prism 11.2 | 216 项 p 值、统计量和 epsilon | 全部一致 |
-
-小样本且无结的 Kruskal-Wallis 和 Friedman 检验，Prism 给精确 p 值，XSTARS 与 R 一样用卡方近似。两组检验直接调用 SciPy。数据、脚本、R 和 Prism 的输出以及容差见 [validation/stats](validation/stats/README.md)；测试套件会重新运行这两项对照。
 
 ### 🧪 实验预设
 

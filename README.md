@@ -48,7 +48,7 @@
 
 ### ⚡ Quick Run — One click, instant figure
 
-Quick Run repeats the last analysis you ran from the settings window, with the same preset, control, blank and reference. Set up the first plate of a series once, then each of the others takes one click.
+Quick Run repeats the last analysis you ran from the settings window, with the same preset, control, blank, reference and statistical test. Set up the first plate of a series once, then each of the others takes one click.
 
 ![Quick Run Demo](assets/quick_run.gif)
 
@@ -69,6 +69,23 @@ Quick Run repeats the last analysis you ran from the settings window, with the s
 | **⏱️ Learning time** | 🟢 Minutes | 🟡 Hours | 🔴 Weeks |
 
 > 💬 XSTARS is not trying to replace Prism for every use case. It focuses on the **most common lab scenario**: you finished an experiment, your data is in Excel, and you need a publication-quality figure with correct statistics — fast.
+
+---
+
+## ✅ Validation — Checked against R and GraphPad Prism
+
+The statistics for three or more groups were run on the same five data sets in XSTARS, R and GraphPad Prism 11.2, and every number was compared:
+
+| Reference | Compared | Result |
+| --- | --- | --- |
+| R 4.5 (rstatix, multcomp, car, mvtnorm) | 167 p-values and statistics | all agree |
+| GraphPad Prism 11.2 | 216 p-values, statistics and epsilons | all agree |
+
+- **Compared:** Welch's ANOVA with Games-Howell or Dunnett T3; one-way ANOVA with Tukey, Dunnett, Holm-Šídák or Bonferroni; Kruskal-Wallis with Dunn; repeated-measures ANOVA (Geisser-Greenhouse) with paired t-tests; Friedman with Dunn.
+- **One difference:** for small Kruskal-Wallis and Friedman tests without ties, Prism gives an exact p-value; XSTARS, like R, uses the chi-square approximation. The test statistics agree.
+- **Two groups:** the t-tests, Mann-Whitney and Wilcoxon call SciPy directly.
+- **Presets:** the fold change, ΔΔCt, IC50 and standard-curve calculations are covered by the test suite but have not been compared with another program.
+- **Check it yourself:** the data, scripts, R and Prism output and the tolerances are in [validation/stats](validation/stats/README.md). The test suite reruns both comparisons.
 
 ---
 
@@ -98,7 +115,7 @@ Shapiro-Wilk and Brown-Forsythe are reported in the results but do not pick the 
 - **Compare:** each group vs the control, or all pairs. When exactly one group is named like a control (Control, Vehicle, NC, siNC, DMSO, Mock, 对照组, …), or a preset names one, new figures compare with it; otherwise all pairs. Comparisons with a control are corrected for those comparisons only.
 - **Paired:** each row is one subject or experiment, for any number of groups. Rows with a missing value are left out and counted.
 
-Below each comparisons table, the results sheet lists the test, whether Auto or you chose it, the overall test, and the normality and equal-variance tests. The test choice is kept with each figure but not saved as a default.
+Below each comparisons table, the results sheet lists the test, whether Auto or you chose it, the overall test, and the normality and equal-variance tests. The test choice is kept with each figure but not saved as a default; Quick Run repeats it with the rest of the last analysis.
 
 Significance brackets (`*`, `**`, `***`, `****`, or exact p-values) are drawn automatically. ✨
 
@@ -115,17 +132,6 @@ Significance brackets (`*`, `**`, `***`, `****`, or exact p-values) are drawn au
 **Choose brackets…** (under Statistics) lets you untick individual comparisons. Like *Show "ns" labels*, this only hides brackets: p-values, multiple-comparison correction and the statistics table still include every comparison. The choice is kept with each figure but not saved as a global default, because group names change between datasets.
 
 Brackets are stacked compactly: shorter comparisons sit lower, and comparisons that don't overlap share a row. Every selected comparison is always drawn. With many comparisons XSTARS shows a notice suggesting a taller figure, hiding `ns`, or comparing against a control. Hiding `ns` changes display only, not p-values or multiple-comparison correction. Exports keep the full canvas instead of tightly cropping it.
-
-### ✅ Checked against R and GraphPad Prism
-
-The tests for three or more groups and their post-hoc tests were run on the same five data sets in XSTARS, R and GraphPad Prism 11.2, and every number was compared:
-
-| Reference | Compared | Result |
-| --- | --- | --- |
-| R 4.5 (rstatix, multcomp, car, mvtnorm) | 167 p-values and statistics | all agree |
-| GraphPad Prism 11.2 | 216 p-values, statistics and epsilons | all agree |
-
-For small Kruskal-Wallis and Friedman tests without ties Prism gives an exact p-value; XSTARS, like R, uses the chi-square approximation. The two-group tests call SciPy directly. Data, scripts, the R and Prism output and the tolerances are in [validation/stats](validation/stats/README.md); the test suite reruns both comparisons.
 
 ### 🧪 Experiment Presets
 
