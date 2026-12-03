@@ -136,14 +136,50 @@ def test_apply_data_reselects_visible_tab_and_flushes_idle_redraw(visible_tab):
         dialog._notebook.tab.assert_any_call(tab, state="normal")
 
 
+def is_alive(root) -> bool:
+    try:
+        return bool(root.winfo_exists())
+    except tk.TclError:
+        return False
+
+
+def discard_failed_root(ui_dialog) -> None:
+    """Destroy the root a failed window build left behind.
+
+    ttkbootstrap binds its Style singleton to the new root before it builds the
+    theme. A TclError after that leaves the root alive and bound, and from 2.2
+    on every later Window then raises RuntimeError (one root per process).
+    """
+    style = ui_dialog.ttkb.Style.get_instance() if ui_dialog.HAS_TTKB else None
+    for root in (getattr(style, "master", None), getattr(tk, "_default_root", None)):
+        if root is not None and is_alive(root):
+            # On macOS, destroying a root that was never withdrawn crashes the next one.
+            with suppress(tk.TclError):
+                root.withdraw()
+            with suppress(tk.TclError):
+                root.destroy()
+    if ui_dialog.HAS_TTKB:
+        ui_dialog.ttkb.Style.instance = None
+    gc.collect()
+
+
+def open_root_or_skip(ui_dialog, attempts=2):
+    """Open a real root window, retrying once; skip the test if Tk cannot."""
+    errors = []
+    for _ in range(attempts):
+        try:
+            return ui_dialog.ttkb.Window(themename="cosmo") if ui_dialog.HAS_TTKB else tk.Tk()
+        except tk.TclError as exc:
+            errors.append(str(exc))
+        discard_failed_root(ui_dialog)
+    pytest.skip("real Tk display unavailable: " + " | retry: ".join(errors))
+
+
 @pytest.fixture
 def selection_dialog(request):
     from xstars import ui_dialog
 
-    try:
-        root = ui_dialog.ttkb.Window(themename="cosmo") if ui_dialog.HAS_TTKB else tk.Tk()
-    except tk.TclError as exc:
-        pytest.skip(f"real Tk display unavailable: {exc}")
+    root = open_root_or_skip(ui_dialog)
     root.withdraw()
     summary = SelectionSummary(["Control", "Drug"], {"Control": 3, "Drug": 3},
                                "Data!A1:B4", False, object())
@@ -158,6 +194,61 @@ def selection_dialog(request):
     del dialog
     # Finalize Tk callback cycles on the main thread before broker tests run.
     gc.collect()
+
+
+@pytest.fixture
+def failing_windows(monkeypatch):
+    """Arm the next n ttkbootstrap windows to build fully, then raise TclError."""
+    from xstars import ui_dialog
+
+    if not ui_dialog.HAS_TTKB:
+        pytest.skip("ttkbootstrap is not installed")
+    real_window = ui_dialog.ttkb.Window
+    failed = []
+
+    def arm(failures):
+        def window(*args, **kwargs):
+            if len(failed) == failures:
+                return real_window(*args, **kwargs)
+            failed.append(real_window(*args, **kwargs))
+            raise tk.TclError("simulated failure after the root was built")
+
+        monkeypatch.setattr(ui_dialog.ttkb, "Window", window)
+        return ui_dialog, failed
+
+    yield arm
+    # Finalize the failed roots on the main thread, as selection_dialog does.
+    failed.clear()
+    gc.collect()
+
+
+def test_window_that_fails_once_is_destroyed_and_retried(failing_windows):
+    ui_dialog, failed = failing_windows(1)
+    root = open_root_or_skip(ui_dialog)
+    try:
+        assert [is_alive(window) for window in failed] == [False]
+        assert is_alive(root)
+        assert ui_dialog.ttkb.Style.get_instance().master is root
+    finally:
+        root.destroy()
+
+
+def test_window_that_keeps_failing_skips_without_blocking_the_next_window(
+        failing_windows, monkeypatch):
+    ui_dialog, failed = failing_windows(2)
+    with pytest.raises(pytest.skip.Exception) as skipped:
+        open_root_or_skip(ui_dialog)
+    if not failed:
+        pytest.skip(str(skipped.value))  # this machine cannot open a Tk window at all
+    assert "simulated failure" in str(skipped.value)
+    assert not any(is_alive(window) for window in failed)
+    monkeypatch.undo()
+    root = open_root_or_skip(ui_dialog)
+    try:
+        assert is_alive(root)
+        assert ui_dialog.ttkb.Style.get_instance().master is root
+    finally:
+        root.destroy()
 
 
 @pytest.mark.parametrize("preset,expected_state", [("qpcr", "readonly"), ("wb", "disabled")])
