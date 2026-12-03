@@ -418,6 +418,21 @@ def _fit_auto(conc, od) -> CurveFitResult:
     return max(candidates, key=lambda r: r.r_squared)
 
 
+def _inverse_in_range(
+    fit_result: CurveFitResult, sample_od: np.ndarray
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Unclipped concentrations, and which lie below / above the standards."""
+    with np.errstate(all="ignore"):
+        concentrations = np.asarray(fit_result.inverse(sample_od), dtype=float)
+    cmin, cmax = fit_result.conc_range
+    if cmin == 0:
+        # Linear inversion can return a tiny negative value for an exact
+        # zero-concentration OD because of floating-point roundoff.
+        zero_tolerance = np.finfo(float).eps * max(1.0, abs(cmax)) * 64
+        concentrations[np.abs(concentrations) <= zero_tolerance] = 0.0
+    return concentrations, concentrations < cmin, concentrations > cmax
+
+
 def back_calculate(
     fit_result: CurveFitResult,
     sample_od: np.ndarray,
@@ -429,24 +444,104 @@ def back_calculate(
     ----------
     fit_result : result from fit_standard_curve
     sample_od : array of OD values to convert
-    clip_to_range : if True, values outside the standard curve range become NaN
+    clip_to_range : if True, values outside the standards' concentration
+        range (lowest to highest standard) become NaN
 
     Returns
     -------
     Array of calculated concentrations (NaN for out-of-range or invalid)
     """
     sample_od = np.asarray(sample_od, dtype=float)
-    concentrations = fit_result.inverse(sample_od)
-    concentrations = np.asarray(concentrations, dtype=float)
-
+    concentrations, below, above = _inverse_in_range(fit_result, sample_od)
     if clip_to_range:
-        cmin, cmax = fit_result.conc_range
-        if cmin == 0:
-            # Linear inversion can return a tiny negative value for an exact
-            # zero-concentration OD because of floating-point roundoff.
-            zero_tolerance = np.finfo(float).eps * max(1.0, abs(cmax)) * 64
-            concentrations[np.abs(concentrations) <= zero_tolerance] = 0.0
-        mask = (concentrations < cmin * 0.1) | (concentrations > cmax * 10)
-        concentrations[mask] = np.nan
-
+        concentrations[below | above] = np.nan
     return concentrations
+
+
+def range_marks(fit_result: CurveFitResult, sample_od: np.ndarray) -> np.ndarray:
+    """"<" or ">" for each OD outside the standards' range, "" otherwise.
+
+    An OD beyond the curve's plateau has no concentration at all; the side of
+    the curve it lies on tells whether it is below or above the standards.
+    """
+    od = np.asarray(sample_od, dtype=float)
+    concentrations, below, above = _inverse_in_range(fit_result, od)
+    marks = np.full(od.shape, "", dtype=object)
+    marks[below] = "<"
+    marks[above] = ">"
+    beyond = np.isnan(concentrations) & np.isfinite(od)
+    if beyond.any():
+        cmin, cmax = fit_result.conc_range
+        with np.errstate(all="ignore"):
+            od_low = float(fit_result.predict(cmin if cmin > 0 else cmax / 1000))
+            od_high = float(fit_result.predict(cmax))
+        rising = od_high >= od_low
+        high_od = od > (od_low + od_high) / 2
+        marks[beyond & (high_od == rising)] = ">"
+        marks[beyond & (high_od != rising)] = "<"
+    return marks
+
+
+@dataclass
+class BackCalculation:
+    """Sample concentrations, with the values outside the standards marked."""
+
+    values: pd.DataFrame  # NaN outside the standards' range
+    shown: pd.DataFrame  # the same, with "<low" / ">high" for those values
+    below: int
+    above: int
+    low: float
+    high: float
+
+    @property
+    def outside(self) -> int:
+        return self.below + self.above
+
+    def range_rows(self) -> list[list]:
+        """Rows for the Standard Curve Results table."""
+        rows: list[list] = [["Standard range", f"{self.low:g} – {self.high:g}"]]
+        if self.outside:
+            rows.append(["Outside the range", f"{self.below} below, {self.above} above"])
+        return rows
+
+    def note(self, statistics: bool = True) -> str:
+        """Status text; empty when every value is inside the range."""
+        if not self.outside:
+            return ""
+        parts = []
+        if self.below:
+            parts.append(f"{self.below} below {self.low:g}")
+        if self.above:
+            parts.append(f"{self.above} above {self.high:g}")
+        text = f"{self.outside} value(s) outside the standards ({', '.join(parts)})"
+        return f"{text} left out of the statistics" if statistics else text
+
+
+def back_calculate_frame(
+    fit_result: CurveFitResult, sample_od: pd.DataFrame
+) -> BackCalculation:
+    """Back-calculate every column of a wide sample table.
+
+    Only concentrations within the standards are reported; the others are
+    shown as "<lowest" or ">highest" and are missing from ``values``.
+    """
+    low, high = fit_result.conc_range
+    values = pd.DataFrame(index=sample_od.index)
+    shown = pd.DataFrame(index=sample_od.index)
+    below = above = 0
+    for column in sample_od.columns:
+        od = pd.to_numeric(sample_od[column], errors="coerce").to_numpy(dtype=float)
+        concentrations = back_calculate(fit_result, od)
+        marks = range_marks(fit_result, od)
+        below += int(np.sum(marks == "<"))
+        above += int(np.sum(marks == ">"))
+        values[column] = concentrations
+        shown[column] = pd.Series(
+            [
+                f"<{low:g}" if mark == "<" else f">{high:g}" if mark == ">" else value
+                for mark, value in zip(marks, concentrations)
+            ],
+            index=sample_od.index,
+            dtype=object,
+        )
+    return BackCalculation(values, shown, below, above, low, high)

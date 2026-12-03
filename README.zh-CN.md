@@ -49,6 +49,8 @@
 
 ### ⚡ 快速出图 — 一键生成统计图表
 
+快速出图会重复上一次在设置窗口中运行的分析，预设、Control、Blank 和内参都相同。同一系列实验只需设置第一块板，其余每块点一次即可。
+
 ![快速出图演示](assets/quick_run.gif)
 
 ---
@@ -125,13 +127,13 @@
 
 - 条带灰度值 → 倍数变化归一化
 - 内参蛋白校正（如 GAPDH），逐泳道计算
-- 多目标标签模式：每个蛋白独立出图，自动内参归一化
+- 多目标标签模式：每个蛋白独立出图，自动内参归一化。内参蛋白（GAPDH、β-actin、tubulin 等）按名称识别，也可在设置窗口中更改
 
 🧬 **qPCR (ΔΔCt)**
 
 - 支持 ΔCt 或 Raw Ct 输入
 - 自动计算 ΔΔCt → 2^(−ΔΔCt) 倍数变化
-- 多基因标签模式，自动内参基因归一化
+- 多基因标签模式，自动内参基因归一化。内参基因（GAPDH、ACTB、18S、U6 等）按名称识别，也可在设置窗口中更改
 
 💊 **CCK-8 — 存活率 / 抑制率**（也适用于 MTT、CellTiter-Glo 等）
 
@@ -144,7 +146,7 @@
 🧫 **ELISA**
 
 - 标准曲线拟合（4PL/线性）
-- 样本浓度反算
+- 样本浓度反算。超出标准品范围的样本显示为 `<下限` 或 `>上限`，不做外推，也不计入统计
 - 支持手动输入已有拟合参数
 
 ### 🔬 Western Blot — 条带定量到倍数变化
@@ -202,7 +204,7 @@ XSTARS 现已提供面向 **WPS 电子表格** 的独立发行版本：
 
 ### macOS：📦 安装包（推荐 —— 无需 Python）
 
-在 Apple Silicon Mac 上下载 `XSTARS_MacOS_Setup_v1.4.0.pkg`，双击后按安装向导操作。用户级安装包已内置 Python 3.12、全部依赖、Excel 启动加载项和 xlwings 桥接，无需准备 Python 环境或手工导入 VBA。系统要求、未签名包放行方式和卸载说明见 [macOS 安装器指南](docs/macos-installer.md)。不支持 WPS for Mac。
+在 Apple Silicon Mac 上下载 `XSTARS_MacOS_Setup_v1.4.5.pkg`，双击后按安装向导操作。用户级安装包已内置 Python 3.12、全部依赖、Excel 启动加载项和 xlwings 桥接，无需准备 Python 环境或手工导入 VBA。系统要求、未签名包放行方式和卸载说明见 [macOS 安装器指南](docs/macos-installer.md)。不支持 WPS for Mac。
 
 #### macOS 开发者模式（源码调试备选）
 

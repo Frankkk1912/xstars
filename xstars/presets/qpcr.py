@@ -9,7 +9,8 @@ import numpy as np
 import pandas as pd
 
 from ..config import ExperimentPreset
-from . import BasePreset, PresetOptions, register_preset
+from . import BasePreset, PresetOptions, register_preset, split_target_reference
+from .reference import resolve_reference
 
 if TYPE_CHECKING:
     from ..config import PrismConfig
@@ -44,16 +45,7 @@ class QPCRPreset(BasePreset):
                 f"Control group '{opts.control_group}' not found in data columns: "
                 f"{list(df.columns)}"
             )
-        if opts.input_format == "raw_ct":
-            for col in df.columns:
-                n_valid = df[col].dropna().shape[0]
-                if n_valid % 2 != 0:
-                    raise ValueError(
-                        f"Raw Ct mode requires even number of valid values per group "
-                        f"(top half=target, bottom half=reference), "
-                        f"but '{col}' has {n_valid}."
-                    )
-        elif opts.input_format != "delta_ct":
+        if opts.input_format not in ("raw_ct", "delta_ct"):
             raise ValueError(
                 f"Unknown input_format '{opts.input_format}'. "
                 f"Use 'delta_ct' or 'raw_ct'."
@@ -67,10 +59,9 @@ class QPCRPreset(BasePreset):
         if opts.input_format == "raw_ct":
             delta_ct_data: dict[str, list[float]] = {}
             for col in df.columns:
-                vals = df[col].dropna().to_numpy()
-                half = len(vals) // 2
-                target_ct = vals[:half]
-                ref_ct = vals[half:]
+                target_ct, ref_ct = split_target_reference(
+                    df[col], len(df), "Raw Ct mode"
+                )
                 delta_ct_data[col] = list(target_ct - ref_ct)
             max_len = max(len(v) for v in delta_ct_data.values())
             for col in delta_ct_data:
@@ -116,7 +107,7 @@ class QPCRPreset(BasePreset):
         opts = options if isinstance(options, QPCROptions) else QPCROptions(**vars(options))
 
         genes = list(dict.fromkeys(labels))  # unique, preserving order
-        ref_name = opts.reference_gene or genes[-1]
+        ref_name = resolve_reference(genes, opts.reference_gene)
 
         if ref_name not in genes:
             raise ValueError(

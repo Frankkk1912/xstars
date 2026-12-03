@@ -35,7 +35,9 @@ def dialog_with_widgets(provider=None) -> Any:
                  "wb_control_combo", "qpcr_control_combo", "cck8_control_combo",
                  "wb_control_var", "qpcr_control_var", "cck8_control_var",
                  "cck8_blank_combo", "cck8_blank_var", "control_combo", "wb_ref_var",
-                 "qpcr_ref_var", "paired_check", "paired_var", "exp_var", "ns_check"):
+                 "qpcr_ref_var", "paired_check", "paired_var", "exp_var", "ns_check",
+                 "wb_reference_var", "wb_reference_combo",
+                 "qpcr_reference_var", "qpcr_reference_combo"):
         setattr(dialog, "_" + name, MagicMock())
     dialog._data_tabs = ["preset", "figure", "theme", "export"]
     dialog._notebook.select.return_value = "preset"
@@ -471,3 +473,41 @@ def test_settings_window_has_no_explanatory_text(selection_dialog, preset):
 
     long = [text for text in labels(dialog._root) if len(text) > 25]
     assert long == []
+
+
+def test_labeled_rows_choose_the_reference_and_record_the_run(selection_dialog):
+    from xstars.last_run import load_last_run
+
+    dialog = selection_dialog
+    dialog._apply_data(SelectionSummary(
+        ["Control", "Drug"], {"Control": 2, "Drug": 2}, "A1", True, object(),
+        row_labels=["GAPDH", "p-AKT", "Vinculin", "GAPDH"],
+    ))
+    dialog._exp_var.set(dialog._exp_label_map["wb"])
+    dialog._on_preset_change()
+    assert dialog._wb_reference_row.winfo_manager() == "pack"
+    assert list(dialog._wb_reference_combo.cget("values")) == ["GAPDH", "p-AKT", "Vinculin"]
+    assert dialog._wb_reference_var.get() == "Vinculin"  # last recognised name
+    dialog._wb_reference_var.set("GAPDH")
+    result = submit(dialog)
+    assert result.preset_has_reference is True
+    assert result.preset_reference_protein == "GAPDH"
+    last = load_last_run()
+    assert last is not None and last.labeled is True
+    assert last.groups == ["Control", "Drug"]
+    assert last.config.preset_reference_protein == "GAPDH"
+
+
+def test_unlabeled_rows_hide_the_reference_choice(selection_dialog):
+    from xstars.last_run import load_last_run
+
+    dialog = selection_dialog
+    select_groups(dialog, ["Control", "Drug"], wells=4)
+    dialog._exp_var.set(dialog._exp_label_map["qpcr"])
+    dialog._on_preset_change()
+    dialog._qpcr_ref_var.set(True)
+    dialog._on_qpcr_ref_toggle()
+    assert dialog._qpcr_reference_row.winfo_manager() == ""
+    result = submit(dialog)
+    assert result.preset_reference_gene == ""
+    assert load_last_run().labeled is False
