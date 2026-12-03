@@ -48,6 +48,8 @@
 
 ### ⚡ Quick Run — One click, instant figure
 
+Quick Run repeats the last analysis you ran from the settings window, with the same preset, control, blank and reference. Set up the first plate of a series once, then each of the others takes one click.
+
 ![Quick Run Demo](assets/quick_run.gif)
 
 ---
@@ -133,13 +135,13 @@ Built-in workflows for common lab assays — no manual calculation needed:
 
 - Normalize band intensities → fold change
 - Reference protein correction (e.g., GAPDH) per lane
-- Multi-target labeled mode: one figure per protein, automatic reference normalization
+- Multi-target labeled mode: one figure per protein, automatic reference normalization. The reference protein (GAPDH, β-actin, tubulin, …) is recognised by name and can be changed in the settings window
 
 🧬 **qPCR (ΔΔCt)**
 
 - Accepts ΔCt or raw Ct input
 - Automatic ΔΔCt → 2^(−ΔΔCt) fold change calculation
-- Multi-gene labeled mode with reference gene normalization
+- Multi-gene labeled mode with reference gene normalization. The reference gene (GAPDH, ACTB, 18S, U6, …) is recognised by name and can be changed in the settings window
 
 💊 **CCK-8 — Viability / Inhibition** (also MTT, CellTiter-Glo and similar)
 
@@ -152,7 +154,7 @@ Built-in workflows for common lab assays — no manual calculation needed:
 🧫 **ELISA**
 
 - Standard curve fitting (4PL/linear)
-- Sample concentration back-calculation
+- Sample concentration back-calculation. Samples outside the standards are shown as `<low` or `>high` instead of being extrapolated, and are left out of the statistics
 - Supports manual parameter input for existing curves
 
 ### 🔬 Western Blot — Band quantification to fold change

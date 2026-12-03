@@ -21,6 +21,7 @@ from . import artifacts
 from .annotations import layout_notice
 from .config import ExperimentPreset, PrismConfig
 from .error_log import log_error
+from .last_run import clear_last_run, quick_run_config, quick_status
 from .data_handler import DataHandler
 from .plot_engine import PlotEngine, canvas_export_options, export_figure
 from .stats_engine import StatsEngine
@@ -484,10 +485,9 @@ def _write_stats_summary(sheet: Any, row: int, col: int, stats_result: Any) -> i
 def _run_elisa_impl(book: Any) -> None:
     """ELISA flow: read std curve selection → fit → dialog → select samples → back-calc → stats → plot."""
     import matplotlib
-    import numpy as np
 
     from .presets.elisa_dialog import ELISADialog
-    from .tools.standard_curve import back_calculate, wide_to_conc_od
+    from .tools.standard_curve import back_calculate_frame, wide_to_conc_od
 
     matplotlib.use("Agg")
     plt = import_module("matplotlib.pyplot")
@@ -543,14 +543,17 @@ def _run_elisa_impl(book: Any) -> None:
     if sample_df is None:
         return
 
-    # 4. Back-calculate: sample OD → concentration
-    conc_df = sample_df.copy()
-    for col in conc_df.columns:
-        od_vals = np.asarray(pd.to_numeric(conc_df[col], errors="coerce"), dtype=float)
-        conc_df[col] = back_calculate(fit, od_vals)
+    # 4. Back-calculate: sample OD → concentration within the standards
+    calculation = back_calculate_frame(fit, sample_df)
+    conc_df = calculation.values
 
     # 5. Stats + plot
-    handler.validate(conc_df)
+    try:
+        handler.validate(conc_df)
+    except ValueError as exc:
+        if not calculation.outside:
+            raise
+        raise ValueError(f"{exc} {calculation.note().capitalize()}.") from exc
 
     engine = StatsEngine(config)
     stats_result = engine.analyze(conc_df)
@@ -575,6 +578,7 @@ def _run_elisa_impl(book: Any) -> None:
     ]
     for k, v in fit.params.items():
         param_data.append([k, v])
+    param_data += calculation.range_rows()
     sheet.range((out_row, out_col)).value = param_data
     out_row += len(param_data) + 1
 
@@ -589,7 +593,7 @@ def _run_elisa_impl(book: Any) -> None:
     # Concentration data
     if config.output_data:
         out_row = _write_transformed_data(
-            sheet, out_row, out_col, conc_df, "Back-Calculated Concentrations"
+            sheet, out_row, out_col, calculation.shown, "Back-Calculated Concentrations"
         )
 
     # 7. Insert analysis chart below tables
@@ -637,6 +641,7 @@ def _run_elisa_impl(book: Any) -> None:
     r2_str = f", R²={fit.r_squared:.4f}" if fit.r_squared else ""
     book.app.status_bar = (
         f"XSTARS: ELISA ({fit.method}{r2_str}) — {stats_result.decision_path}"
+        + (f" | {calculation.note()}" if calculation.note() else "")
         + (f" | {layout_notice(fig)}" if layout_notice(fig) else "")
     )
 
@@ -760,7 +765,8 @@ def _analysis_settings(book: Any, preset_type: ExperimentPreset | None = None):
         groups = handler.group_names(frame)
         label = f"{sel.sheet.name}!{sel.address}"
         return SelectionSummary(groups, handler.group_sizes(frame), label,
-                                labels is not None, (labels, frame, sel.sheet, sel))
+                                labels is not None, (labels, frame, sel.sheet, sel),
+                                row_labels=[] if labels is None else list(labels))
 
     initial = read_summary(selection) if selection is not None else None
     if initial is not None:
@@ -792,7 +798,7 @@ def _analysis_settings(book: Any, preset_type: ExperimentPreset | None = None):
     dialog = SettingsDialog(
         initial.group_names if initial else [], initial.group_sizes if initial else {},
         base_config=base_config, selection_label=initial.label if initial else None,
-        request_selection=provider,
+        request_selection=provider, row_labels=initial.row_labels if initial else None,
     )
     dialog.selected_payload = initial.payload if initial else None
     config = dialog.show()
@@ -810,22 +816,7 @@ def _run_preset_impl(book: Any, preset_type: ExperimentPreset) -> None:
         return
     config, handler, wb_labels, df_wide, sheet, sel = chosen
 
-    # WB labeled reference mode: multi-target branch
-    if (
-        preset_type == ExperimentPreset.WB
-        and config.preset_has_reference
-        and wb_labels is not None
-    ):
-        _run_wb_labeled(book, sheet, handler, wb_labels, df_wide, config)
-        return
-
-    # qPCR labeled reference mode: multi-gene branch
-    if (
-        preset_type == ExperimentPreset.QPCR
-        and config.preset_has_reference
-        and wb_labels is not None
-    ):
-        _run_qpcr_labeled(book, sheet, handler, wb_labels, df_wide, config)
+    if _run_labeled(book, sheet, handler, wb_labels, df_wide, config):
         return
 
     result = _application_analysis.analyze_dataframe(df_wide, config)
@@ -842,6 +833,19 @@ def _run_preset_impl(book: Any, preset_type: ExperimentPreset) -> None:
     _register_writeback_artifacts(book, sheet, result, inserted_pictures, config)
 
 
+def _run_labeled(
+    book: Any, sheet, handler: DataHandler, labels, df_wide, config, quick: str = ""
+) -> bool:
+    """Run the per-target WB/qPCR analysis when it applies; True if it ran."""
+    if not _application_analysis.uses_labeled_rows(labels, config):
+        return False
+    if config.experiment_preset is ExperimentPreset.WB:
+        _run_wb_labeled(book, sheet, handler, labels, df_wide, config, quick=quick)
+    else:
+        _run_qpcr_labeled(book, sheet, handler, labels, df_wide, config, quick=quick)
+    return True
+
+
 def _run_wb_labeled(
     book: Any,
     sheet,
@@ -849,6 +853,7 @@ def _run_wb_labeled(
     labels: pd.Series,
     df_numeric: pd.DataFrame,
     config: PrismConfig,
+    quick: str = "",
 ) -> None:
     """WB labeled reference mode: produce one figure per target protein."""
     from .presets.wb import WBPreset
@@ -938,9 +943,11 @@ def _run_wb_labeled(
                 f"Processed Data — {protein_name}",
             )
 
-    book.app.status_bar = (
+    book.app.status_bar = quick_status(
         f"XSTARS: WB labeled mode — {len(target_dfs)} target(s) analyzed"
-        + "".join(f" | {notice}" for notice in layout_notices)
+        + f" · reference {_application_analysis.labeled_reference(labels, config)}"
+        + "".join(f" | {notice}" for notice in layout_notices),
+        quick,
     )
 
 
@@ -951,6 +958,7 @@ def _run_qpcr_labeled(
     labels: pd.Series,
     df_numeric: pd.DataFrame,
     config: PrismConfig,
+    quick: str = "",
 ) -> None:
     """qPCR labeled reference mode: produce one figure per target gene."""
     from .presets.qpcr import QPCRPreset
@@ -1044,9 +1052,11 @@ def _run_qpcr_labeled(
                 f"Processed Data — {gene_name}{_application_analysis.PROCESSED_DATA_SUFFIX}",
             )
 
-    book.app.status_bar = (
+    book.app.status_bar = quick_status(
         f"XSTARS: qPCR labeled mode — {len(target_dfs)} gene(s) analyzed"
-        + "".join(f" | {notice}" for notice in layout_notices)
+        + f" · reference {_application_analysis.labeled_reference(labels, config)}"
+        + "".join(f" | {notice}" for notice in layout_notices),
+        quick,
     )
 
 
@@ -1085,13 +1095,7 @@ def _run_impl(book: Any) -> None:
         return
     config, handler, wb_labels, df_wide, sheet, sel = chosen
 
-    # WB labeled reference mode
-    if (
-        config.experiment_preset == ExperimentPreset.WB
-        and config.preset_has_reference
-        and wb_labels is not None
-    ):
-        _run_wb_labeled(book, sheet, handler, wb_labels, df_wide, config)
+    if _run_labeled(book, sheet, handler, wb_labels, df_wide, config):
         return
 
     result = _application_analysis.analyze_dataframe(df_wide, config)
@@ -1118,12 +1122,14 @@ def _run_quick_impl(book: Any) -> None:
         return
     sheet = sel.sheet
 
-    config = PrismConfig.load()
-
-    handler = DataHandler(config)
-    _labels, df_wide = _read_selection_auto(handler, book, selection=sel,
-                                           raw=raw_frames.pop(id(sel), None))
+    handler = DataHandler()
+    labels, df_wide = _read_selection_auto(handler, book, selection=sel,
+                                          raw=raw_frames.pop(id(sel), None))
     handler.validate(df_wide)
+    config, repeated = quick_run_config(handler.group_names(df_wide), labels)
+    handler.config = config
+    if _run_labeled(book, sheet, handler, labels, df_wide, config, quick=repeated):
+        return
 
     result = _application_analysis.analyze_dataframe(df_wide, config)
     config = result.render_config
@@ -1134,6 +1140,10 @@ def _run_quick_impl(book: Any) -> None:
         image_name=_next_plot_name(sheet, book=book),
         curve_image_name=_next_plot_name(sheet, "XSTARS_Plot_Curve", book=book),
         include_processed_data=False,
+    )
+    # After the plan is built: building it replaces the status.
+    result.writeback_plan.status_message = quick_status(
+        result.writeback_plan.status_message, repeated
     )
     inserted_pictures = _execute_analysis_writeback(book, sheet, result)
     _register_writeback_artifacts(book, sheet, result, inserted_pictures, config)
@@ -1561,6 +1571,7 @@ def run_reset_settings() -> None:
 
         if DEFAULT_SETTINGS_PATH.exists():
             DEFAULT_SETTINGS_PATH.unlink()
+        clear_last_run()
         try:
             book.app.macro("MsgBox")(
                 "Settings have been reset to defaults.",
@@ -1791,9 +1802,8 @@ def _run_standard_curve_impl(book: Any) -> None:
     Input: wide DataFrame where column headers are concentration values and
     rows are OD replicates (same format as CCK-8 / other presets).
     """
-    import numpy as np
 
-    from .tools.standard_curve import back_calculate, wide_to_conc_od
+    from .tools.standard_curve import back_calculate_frame, wide_to_conc_od
     from .tools.standard_curve_dialog import StandardCurveDialog
 
     sel = _entry_selection_or_error(book)
@@ -1856,23 +1866,19 @@ def _run_standard_curve_impl(book: Any) -> None:
     out_row += len(param_data) + 1
 
     # 2. Back-calculate from a second selection if requested
+    range_note = ""
     if config.back_calculate:
         sample_df = _select_sample_data(book, sheet)
         if sample_df is not None:
-            result_df = sample_df.copy()
-            for col in result_df.columns:
-                od_vals = np.asarray(
-                    pd.to_numeric(result_df[col], errors="coerce"), dtype=float
-                )
-                result_df[col] = back_calculate(fit, od_vals)
-
+            calculation = back_calculate_frame(fit, sample_df)
             out_row = _write_transformed_data(
                 sheet,
                 out_row,
                 out_col,
-                result_df,
+                calculation.shown,
                 "Back-Calculated Concentrations",
             )
+            range_note = calculation.note(statistics=False)
 
     # 3. Insert standard curve chart
     import matplotlib
@@ -1903,7 +1909,9 @@ def _run_standard_curve_impl(book: Any) -> None:
     plt.close(fig)
 
     r2_str = f", R²={fit.r_squared:.4f}" if fit.r_squared else ""
-    book.app.status_bar = f"XSTARS: Standard curve fitted ({fit.method}{r2_str})"
+    book.app.status_bar = f"XSTARS: Standard curve fitted ({fit.method}{r2_str})" + (
+        f" | {range_note}" if range_note else ""
+    )
 
 
 _A1_RANGE_RE = re.compile(
@@ -2109,11 +2117,7 @@ def _run_transform_only_impl(book: Any) -> None:
     preset_type = config.experiment_preset
 
     # Labeled modes
-    if (
-        preset_type in (ExperimentPreset.WB, ExperimentPreset.QPCR)
-        and config.preset_has_reference
-        and wb_labels is not None
-    ):
+    if _application_analysis.uses_labeled_rows(wb_labels, config):
         if preset_type == ExperimentPreset.WB:
             from .presets.wb import WBPreset
 

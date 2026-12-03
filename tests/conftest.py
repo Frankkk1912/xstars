@@ -80,3 +80,11 @@ def paired_data() -> pd.DataFrame:
 @pytest.fixture
 def default_config() -> PrismConfig:
     return PrismConfig()
+
+
+@pytest.fixture(autouse=True)
+def last_run_path(tmp_path, monkeypatch):
+    """Keep Quick Run's record of the last analysis out of the user's home."""
+    path = tmp_path / "last_run.json"
+    monkeypatch.setattr("xstars.last_run.LAST_RUN_PATH", path)
+    return path

@@ -6,6 +6,7 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+import numpy as np
 import pandas as pd
 
 if TYPE_CHECKING:
@@ -42,6 +43,31 @@ class BasePreset(ABC):
     @abstractmethod
     def transform(self, df: pd.DataFrame, options: PresetOptions) -> pd.DataFrame:
         """Transform raw wide-format data into analysis-ready values."""
+
+
+def split_target_reference(
+    column: pd.Series, table_rows: int, mode: str
+) -> tuple[np.ndarray, np.ndarray]:
+    """Split one column into its target rows (top half) and reference rows.
+
+    Rows pair by position: the k-th target goes with the k-th reference, so
+    an empty cell leaves only its own pair out. A column ends at its last
+    value, which lets groups have different numbers of rows. An odd count
+    there means the last reference is empty, unless the column already
+    fills every row of the table.
+    """
+    values = pd.to_numeric(column, errors="coerce").to_numpy(dtype=float)
+    filled = np.flatnonzero(~np.isnan(values))
+    rows = int(filled[-1]) + 1 if filled.size else 0
+    if rows % 2:
+        if rows + 1 > table_rows:
+            raise ValueError(
+                f"{mode} needs an even number of rows per group (top half = "
+                f"target, bottom half = reference), but '{column.name}' has {rows}."
+            )
+        rows += 1
+    half = rows // 2
+    return values[:half], values[half:rows]
 
 
 # ---------------------------------------------------------------------------
