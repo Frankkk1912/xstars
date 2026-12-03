@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from importlib import import_module
 from pathlib import Path
 from unittest import mock
@@ -49,7 +50,6 @@ def _cck8_run() -> PrismConfig:
         preset_readout=ViabilityReadout.INHIBITION,
         control_group="DMSO",
         hidden_comparisons=[["Drug 1uM", "Drug 10uM"]],
-        export_path="/tmp/plate1.png",
     )
 
 
@@ -61,7 +61,8 @@ def settings_path(tmp_path, monkeypatch):
 
 
 def test_record_keeps_every_preset_setting(settings_path):
-    save_last_run(_cck8_run(), list(PLATE.columns), labeled=False)
+    exported = replace(_cck8_run(), export_path="plate1.png")
+    save_last_run(exported, list(PLATE.columns), labeled=False)
     last = load_last_run()
     assert last is not None
     config = last.config

@@ -425,11 +425,12 @@ def _inverse_in_range(
     with np.errstate(all="ignore"):
         concentrations = np.asarray(fit_result.inverse(sample_od), dtype=float)
     cmin, cmax = fit_result.conc_range
-    if cmin == 0:
-        # Linear inversion can return a tiny negative value for an exact
-        # zero-concentration OD because of floating-point roundoff.
-        zero_tolerance = np.finfo(float).eps * max(1.0, abs(cmax)) * 64
-        concentrations[np.abs(concentrations) <= zero_tolerance] = 0.0
+    # The OD of the lowest or highest standard can invert to a hair outside
+    # the range through floating-point roundoff (1 as 0.9999999999999998, 0 as
+    # -1e-17). Such a value is at the limit, not outside it.
+    tolerance = 1e-9 * (max(abs(cmin), abs(cmax)) or 1.0)
+    for limit in (cmin, cmax):
+        concentrations[np.abs(concentrations - limit) <= tolerance] = limit
     return concentrations, concentrations < cmin, concentrations > cmax
 
 

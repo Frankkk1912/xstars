@@ -4,6 +4,7 @@ standards."""
 
 from __future__ import annotations
 
+from dataclasses import replace
 from importlib import import_module
 from unittest import mock
 
@@ -301,3 +302,14 @@ def test_wps_standard_curve_marks_without_mentioning_statistics():
     assert status.endswith("| 1 value(s) outside the standards (1 above 1000)")
     assert any(">1000" in map(str, row) for table in result.writeback_plan.tables
                for row in table.values)
+
+
+def test_roundoff_at_the_lowest_and_highest_standard_is_inside():
+    """Python 3.12 inverts the lowest standard's OD to 0.9999999999999998."""
+    conc = np.array([1, 2, 3, 4, 5], dtype=float)
+    fit = fit_standard_curve(conc, 0.5 * conc + 0.1, method="linear")
+    off = replace(fit, inverse=lambda od: np.array([1 - 2e-16, 5 + 8e-16, 0.999, 5.01]))
+    calculation = back_calculate_frame(off, pd.DataFrame({"A": [0.6, 2.6, 0.5995, 2.605]}))
+    assert calculation.shown["A"].tolist()[:2] == [1.0, 5.0]
+    assert calculation.shown["A"].tolist()[2:] == ["<1", ">5"]
+    np.testing.assert_allclose(back_calculate(off, np.zeros(4))[:2], [1.0, 5.0])
