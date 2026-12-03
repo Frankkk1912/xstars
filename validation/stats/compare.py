@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 import scikit_posthocs as sp
 from xstars.config import PrismConfig, StatsMethod as M, PostHoc as P, ComparisonMode as C
-from xstars.stats_engine import StatsEngine, _max_modulus_p, _welch_anova
+from xstars.stats_engine import StatsEngine, _welch_anova
 
 data = pd.read_csv(sys.argv[1]); ref = pd.read_csv(sys.argv[2]).fillna("")
 rows = []
@@ -41,10 +41,8 @@ for ds, x in data.groupby("dataset", sort=False):
         t3 = StatsEngine(PrismConfig()).analyze(wide)
         assert t3.method == "Welch's ANOVA + Dunnett T3" and t3.control_group == ctrl, (t3.method, t3.control_group)
         for pr in t3.pairs:
-            sel = ref[(ref.dataset == ds) & (ref.b == pr.group_b)]
-            t = float(sel[sel.test == "t3_t"].value.iloc[0]); df = float(sel[sel.test == "t3_df"].value.iloc[0])
             check(ds, "t3_t", pr.group_a, pr.group_b, pr.statistic, 1e-9)
-            check(ds, "smm_rounded_df", pr.group_a, pr.group_b, _max_modulus_p(t, len(groups) - 1, round(df)), 2e-5)
+            check(ds, "smm_rounded_df", pr.group_a, pr.group_b, pr.p_value, 2e-5)
     else:
         r = StatsEngine(PrismConfig(paired=True, comparisons=C.ALL_PAIRS)).analyze(wide)
         check(ds, "rm_F", "", "", r.omnibus_statistic, 1e-9); check(ds, "rm_gge", "", "", r.sphericity_epsilon, 1e-9)
@@ -66,3 +64,4 @@ out.to_csv(sys.argv[3], index=False)
 summary = out.groupby("test", sort=False).agg(n=("ok", "size"), all_ok=("ok", "all"), max_abs_diff=("abs_diff", "max"))
 print(summary.to_string()); print("TOTAL", len(out), "checks,", int((~out.ok).sum()), "failed")
 if (~out.ok).any(): print(out[~out.ok].to_string())
+sys.exit(int((~out.ok).any()))

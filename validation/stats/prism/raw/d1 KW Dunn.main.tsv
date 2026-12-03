@@ -1,0 +1,15 @@
+	
+"Table Analyzed"	d1
+"Distribution assumption"	"No assumption"
+	
+"Kruskal-Wallis test"	
+"  P value"	0.755231463214657
+"  Exact or approximate P value?"	Exact
+"  P value summary"	ns
+"  Do the medians vary signif. (P < 0.05)?"	No
+"  Number of groups"	3
+"  Kruskal-Wallis statistic"	0.6081871345
+	
+"Data summary"	
+"  Number of treatments (columns)"	3
+"  Number of values (total)"	18

@@ -1,0 +1,30 @@
+					
+"Table Analyzed"	p2				
+"Distribution assumption"	"Normal (Gaussian)"				
+					
+"Repeated measures ANOVA summary"					
+"  Assume sphericity?"	No				
+"  F"	3.030970977				
+"  P value"	0.124229845545386				
+"  P value summary"	ns				
+"  Statistically significant (P < 0.05)?"	No				
+"  Geisser-Greenhouse's epsilon"	0.6617148684				
+"  R squared"	0.3774102765				
+					
+"Was the matching effective?"					
+"  F"	4.501254940				
+"  P value"	0.020752459163257				
+"  P value summary"	*				
+"  Is there significant matching (P < 0.05)?"	Yes				
+"  R squared"	0.5835446036				
+					
+"ANOVA table"	SS	DF	MS	"F (DFn, DFd)"	"P value"
+"  Treatment (between columns)"	4.096059184	2	2.048029592	"F (1.323429737, 6.617148684) = 3.030970977"	P=0.124229845545386
+"  Individual (between rows)"	15.20750840	5	3.041501680	"F (5, 10) = 4.501254940"	P=0.020752459163257
+"  Residual (random)"	6.757008257	10	0.6757008257		
+"  Total"	26.06057584	17			
+					
+"Data summary"					
+"  Number of treatments (columns)"	3				
+"  Number of subjects (rows)"	6				
+"  Number of missing values"	0				

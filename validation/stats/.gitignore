@@ -1,3 +1,5 @@
-data.csv
-r_ref.csv
 comparison.csv
+prism/validation_data.pzfx
+prism/validation_data.xlsx
+prism_comparison.csv
+prism/*.prism

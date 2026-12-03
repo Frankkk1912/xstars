@@ -1,0 +1,16 @@
+						
+"Number of families"	1					
+"Number of comparisons per family"	4					
+Alpha	0.05					
+						
+"Dunn's multiple comparisons test"	"Mean rank diff."	Significant?	Summary	"Adjusted P Value"	A-?	
+"  NC vs. G1"	-2.533333333	No	ns	>0.999999999999999	B	G1
+"  NC vs. G2"	-7.700000000	No	ns	0.524107151569225	C	G2
+"  NC vs. G3"	1.966666667	No	ns	>0.999999999999999	D	G3
+"  NC vs. G4"	-7.200000000	No	ns	0.536884639752291	E	G4
+						
+"Test details"	"Mean rank 1"	"Mean rank 2"	"Mean rank diff."	n1	n2	Z
+"  NC vs. G1"	10.80000000	13.33333333	-2.533333333	5	6	0.5503866023
+"  NC vs. G2"	10.80000000	18.50000000	-7.700000000	5	4	1.510065201
+"  NC vs. G3"	10.80000000	8.833333333	1.966666667	5	6	0.4272738097
+"  NC vs. G4"	10.80000000	18.00000000	-7.200000000	5	5	1.497661729

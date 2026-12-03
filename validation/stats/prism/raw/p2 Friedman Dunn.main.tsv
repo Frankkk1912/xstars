@@ -1,0 +1,15 @@
+	
+"Table Analyzed"	p2
+"Distribution assumption"	"No assumption"
+	
+"Friedman test"	
+"  P value"	0.429655349794239
+"  Exact or approximate P value?"	Exact
+"  P value summary"	ns
+"  Are means signif. different? (P < 0.05)"	No
+"  Number of groups"	3
+"  Friedman statistic"	2.333333333
+	
+"Data summary"	
+"  Number of treatments (columns)"	3
+"  Number of subjects (rows)"	6

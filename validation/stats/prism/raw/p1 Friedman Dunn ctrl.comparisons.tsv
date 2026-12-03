@@ -1,0 +1,14 @@
+						
+"Number of families"	1					
+"Number of comparisons per family"	3					
+Alpha	0.05					
+						
+"Dunn's multiple comparisons test"	"Rank sum diff."	Significant?	Summary	"Adjusted P Value"	A-?	
+"  Control vs. T1"	-3.000000000	No	ns	>0.999999999999999	B	T1
+"  Control vs. T2"	-13.00000000	Yes	*	0.021355084882069	C	T2
+"  Control vs. T3"	-10.00000000	No	ns	0.115301790710471	D	T3
+						
+"Test details"	"Rank sum 1"	"Rank sum 2"	"Rank sum diff."	n1	n2	Z
+"  Control vs. T1"	11.00000000	14.00000000	-3.000000000	7	7	0.6210590034
+"  Control vs. T2"	11.00000000	24.00000000	-13.00000000	7	7	2.691255681
+"  Control vs. T3"	11.00000000	21.00000000	-10.00000000	7	7	2.070196678

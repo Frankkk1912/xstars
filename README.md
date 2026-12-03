@@ -96,7 +96,7 @@ Shapiro-Wilk and Brown-Forsythe are reported in the results but do not pick the 
 - **Compare:** each group vs the control, or all pairs. When exactly one group is named like a control (Control, Vehicle, NC, siNC, DMSO, Mock, 对照组, …), or a preset names one, new figures compare with it; otherwise all pairs. Comparisons with a control are corrected for those comparisons only.
 - **Paired:** each row is one subject or experiment, for any number of groups. Rows with a missing value are left out and counted.
 
-Below each comparisons table, the results sheet lists the test, whether Auto or you chose it, the overall test, and the normality and equal-variance tests. The test choice is kept with each figure but not saved as a default. Every test is checked against R ([validation/stats](validation/stats/README.md)).
+Below each comparisons table, the results sheet lists the test, whether Auto or you chose it, the overall test, and the normality and equal-variance tests. The test choice is kept with each figure but not saved as a default.
 
 Significance brackets (`*`, `**`, `***`, `****`, or exact p-values) are drawn automatically. ✨
 
@@ -113,6 +113,17 @@ Significance brackets (`*`, `**`, `***`, `****`, or exact p-values) are drawn au
 **Choose brackets…** (under Statistics) lets you untick individual comparisons. Like *Show "ns" labels*, this only hides brackets: p-values, multiple-comparison correction and the statistics table still include every comparison. The choice is kept with each figure but not saved as a global default, because group names change between datasets.
 
 Brackets are stacked compactly: shorter comparisons sit lower, and comparisons that don't overlap share a row. Every selected comparison is always drawn. With many comparisons XSTARS shows a notice suggesting a taller figure, hiding `ns`, or comparing against a control. Hiding `ns` changes display only, not p-values or multiple-comparison correction. Exports keep the full canvas instead of tightly cropping it.
+
+### ✅ Checked against R and GraphPad Prism
+
+The tests for three or more groups and their post-hoc tests were run on the same five data sets in XSTARS, R and GraphPad Prism 11.2, and every number was compared:
+
+| Reference | Compared | Result |
+| --- | --- | --- |
+| R 4.5 (rstatix, multcomp, car, mvtnorm) | 167 p-values and statistics | all agree |
+| GraphPad Prism 11.2 | 216 p-values, statistics and epsilons | all agree |
+
+For small Kruskal-Wallis and Friedman tests without ties Prism gives an exact p-value; XSTARS, like R, uses the chi-square approximation. The two-group tests call SciPy directly. Data, scripts, the R and Prism output and the tolerances are in [validation/stats](validation/stats/README.md); the test suite reruns both comparisons.
 
 ### 🧪 Experiment Presets
 

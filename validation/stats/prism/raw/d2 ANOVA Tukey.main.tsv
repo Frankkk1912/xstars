@@ -1,0 +1,32 @@
+					
+"Table Analyzed"	d2				
+"Data sets analyzed"	A-D				
+"Distribution assumption"	"Normal (Gaussian)"				
+					
+"ANOVA summary"					
+"  F"	3.645499810				
+"  P value"	0.028385753251508				
+"  P value summary"	*				
+"  Significant diff. among means (P < 0.05)?"	Yes				
+"  R squared"	0.3320480202				
+					
+"Brown-Forsythe test"					
+"  F (DFn, DFd)"	"2.910892403 (3, 22)"				
+"  P value"	0.057208685009798				
+"  P value summary"	ns				
+"  Are SDs significantly different (P < 0.05)?"	No				
+					
+"Bartlett's test"					
+"  Bartlett's statistic (corrected)"	17.73658668				
+"  P value"	0.000498438706809				
+"  P value summary"	***				
+"  Are SDs significantly different (P < 0.05)?"	Yes				
+					
+"ANOVA table"	SS	DF	MS	"F (DFn, DFd)"	"P value"
+"  Treatment (between columns)"	26.02120275	3	8.673734249	"F (3, 22) = 3.645499810"	P=0.028385753251508
+"  Residual (within columns)"	52.34457919	22	2.379299054		
+"  Total"	78.36578194	25			
+					
+"Data summary"					
+"  Number of treatments (columns)"	4				
+"  Number of values (total)"	26				
