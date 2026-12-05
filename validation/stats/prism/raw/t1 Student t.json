@@ -1,0 +1,51 @@
+{
+ "sheet": "t1 Student t",
+ "data_table": "t1",
+ "prism_analysis": "Unpaired t test of t1",
+ "prism_version": "11.2.0.337",
+ "settings": {
+  "experimental_design": "UNPAIRED_T_TEST",
+  "use_pratt_method": false,
+  "tails": "P_VALUE_TWO_TAILED"
+ },
+ "results": {
+  "status": "VALID",
+  "unpairedTTest": {
+   "status": "VALID",
+   "t": 2.5182868086663106,
+   "df": 9.0,
+   "pValue": {
+    "value": 0.03286089291369506,
+    "level": 0.05,
+    "isSignificant": true,
+    "state": "P_VALUE_EQUAL"
+   }
+  },
+  "differenceOfMeans": {
+   "n1": 5,
+   "mean1": 9.982871450141333,
+   "n2": 6,
+   "mean2": 12.11586210198312,
+   "difference": 2.132990651841787,
+   "stdErrorOfDifference": 0.8470006849503465,
+   "confidenceIntervalOfDifference": {
+    "lower": 0.216941985486375,
+    "upper": 4.049039318197199,
+    "level": 95.0
+   },
+   "rSquared": 0.41336619510850836
+  },
+  "varianceTest": {
+   "status": "VALID",
+   "f": 3.583831602353355,
+   "dfNumerator": 5.0,
+   "dfDenominator": 4.0,
+   "pValue": {
+    "value": 0.2400842249816063,
+    "level": 0.05,
+    "isSignificant": false,
+    "state": "P_VALUE_EQUAL"
+   }
+  }
+ }
+}

@@ -1,0 +1,15 @@
+sheet,data_table,equation_family,equation,constraints,confidence_intervals,save
+c1 relative,c1,Dose-response - Inhibition,log(inhibitor) vs. response -- Variable slope (four parameters),Top = 100,Symmetrical (asymptotic),main
+c1 absolute,c1,"Dose-response - Special, X is log(concentration)","Absolute IC50, X is log(concentration)",Top = 100; Baseline = 0,Symmetrical (asymptotic),main
+c2 relative,c2,Dose-response - Inhibition,log(inhibitor) vs. response -- Variable slope (four parameters),Top = 100,Symmetrical (asymptotic),main
+c2 absolute,c2,"Dose-response - Special, X is log(concentration)","Absolute IC50, X is log(concentration)",Top = 100; Baseline = 0,Symmetrical (asymptotic),main
+c3 relative,c3,Dose-response - Inhibition,log(inhibitor) vs. response -- Variable slope (four parameters),Top = 100,Symmetrical (asymptotic),main
+c3 absolute,c3,"Dose-response - Special, X is log(concentration)","Absolute IC50, X is log(concentration)",Top = 100; Baseline = 0,Symmetrical (asymptotic),main
+e1 4PL,e1,Standard curves to interpolate,"Sigmoidal, 4PL, X is concentration",none,Symmetrical (asymptotic),main; interpolated
+e2 4PL,e2,Standard curves to interpolate,"Sigmoidal, 4PL, X is concentration",none,Symmetrical (asymptotic),main; interpolated
+c1 absolute default CI,c1,"Dose-response - Special, X is log(concentration)","Absolute IC50, X is log(concentration)",Top = 100; Baseline = 0,"Asymmetrical (profile-likelihood), Prism's default",main
+c2 absolute default CI,c2,"Dose-response - Special, X is log(concentration)","Absolute IC50, X is log(concentration)",Top = 100; Baseline = 0,"Asymmetrical (profile-likelihood), Prism's default",main
+c3 absolute default CI,c3,"Dose-response - Special, X is log(concentration)","Absolute IC50, X is log(concentration)",Top = 100; Baseline = 0,"Asymmetrical (profile-likelihood), Prism's default",main
+c1 relative default CI,c1,Dose-response - Inhibition,log(inhibitor) vs. response -- Variable slope (four parameters),Top = 100,"Asymmetrical (profile-likelihood), Prism's default",main
+c2 relative default CI,c2,Dose-response - Inhibition,log(inhibitor) vs. response -- Variable slope (four parameters),Top = 100,"Asymmetrical (profile-likelihood), Prism's default",main
+c3 relative default CI,c3,Dose-response - Inhibition,log(inhibitor) vs. response -- Variable slope (four parameters),Top = 100,"Asymmetrical (profile-likelihood), Prism's default",main

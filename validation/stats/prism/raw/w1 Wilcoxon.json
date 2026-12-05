@@ -1,0 +1,60 @@
+{
+ "sheet": "w1 Wilcoxon",
+ "data_table": "w1",
+ "prism_analysis": "Wilcoxon test of w1",
+ "prism_version": "11.2.0.337",
+ "settings": {
+  "experimental_design": "WILCOXON_TEST",
+  "use_pratt_method": false,
+  "tails": "P_VALUE_TWO_TAILED"
+ },
+ "results": {
+  "status": "VALID",
+  "wilcoxonTest": {
+   "status": "VALID",
+   "zeroesStatus": "NO_ZEROES",
+   "signedRanksSum": 20.0,
+   "positiveRanksSum": 28.0,
+   "negativeRanksSum": -8.0,
+   "n": 8,
+   "tieCount": 0,
+   "pValue": {
+    "value": 0.1953125,
+    "level": 0.05,
+    "isSignificant": false,
+    "state": "P_VALUE_EQUAL"
+   },
+   "pValueExact": {
+    "value": 0.1953125,
+    "level": 0.05,
+    "isSignificant": false,
+    "state": "P_VALUE_EQUAL"
+   },
+   "pValueApproximate": {
+    "value": 0.18343061898219093,
+    "level": 0.05,
+    "isSignificant": false,
+    "state": "P_VALUE_EQUAL"
+   }
+  },
+  "medianOfDifferences": {
+   "median": 0.42573533968952937
+  },
+  "spearmanTest": {
+   "status": "VALID",
+   "r": 0.9285714285714286,
+   "pValue": {
+    "value": 0.0011160714285714285,
+    "level": 0.05,
+    "isSignificant": true,
+    "state": "P_VALUE_EQUAL"
+   },
+   "pValueExact": {
+    "value": 0.0011160714285714285,
+    "level": 0.05,
+    "isSignificant": true,
+    "state": "P_VALUE_EQUAL"
+   }
+  }
+ }
+}

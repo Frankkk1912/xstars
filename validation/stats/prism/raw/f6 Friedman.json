@@ -1,0 +1,40 @@
+{
+ "sheet": "f6 Friedman",
+ "data_table": "f6",
+ "prism_analysis": "Friedman test of f6",
+ "prism_version": "11.2.0.337",
+ "settings": {
+  "experimental_design": "FRIEDMAN_TEST",
+  "multiple_comparisons": "NO_TESTS"
+ },
+ "results": {
+  "status": "VALID",
+  "friedmanTest": {
+   "status": "VALID",
+   "statistic": 7.3999999999999915,
+   "levelCount": 5,
+   "pValue": {
+    "value": 0.11290104166666666,
+    "level": 0.05,
+    "isSignificant": false,
+    "state": "P_VALUE_EQUAL"
+   },
+   "pValueExact": {
+    "value": 0.11290104166666666,
+    "level": 0.05,
+    "isSignificant": false,
+    "state": "P_VALUE_EQUAL"
+   },
+   "pValueApproximate": {
+    "value": 0.11620057441059553,
+    "level": 0.05,
+    "isSignificant": false,
+    "state": "P_VALUE_EQUAL"
+   }
+  },
+  "dataSummary": {
+   "levelCount": 5,
+   "matchedCount": 4
+  }
+ }
+}

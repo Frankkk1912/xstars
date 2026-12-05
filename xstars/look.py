@@ -10,7 +10,7 @@ with, so redrawing an older figure uses its original values.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from types import MappingProxyType
 from typing import Any
 
@@ -38,7 +38,7 @@ class Look:
     ink: str | None = None
     # Type sizes and line widths without a journal preset; empty keeps the
     # theme's.
-    size_rc: MappingProxyType[str, Any] = MappingProxyType({})
+    size_rc: MappingProxyType[str, Any] = field(default_factory=lambda: MappingProxyType({}))
 
     # Bars and violins
     fill_alpha: float = 0.7
@@ -92,7 +92,7 @@ class Look:
     quartile_line_width: float = 1.0  # violins, dashed
     quartile_dashes: tuple[float, float] = (3.0, 2.0)  # in line widths
     # Raw values, by chart: marker diameter and outline, points.
-    point_sizes: MappingProxyType[ChartType, tuple[float, float]] = MappingProxyType({})
+    point_sizes: MappingProxyType[ChartType, tuple[float, float]] = field(default_factory=lambda: MappingProxyType({}))
     swarm_gap: float = 1.05  # beeswarm spacing, times the marker's width
     # Line charts and dose curves: a single color, the palette's first after
     # the control's gray; raw values ``raw_share`` of it, means solid with
@@ -103,7 +103,7 @@ class Look:
     # From 1.6: the plot area has a fixed size and the canvas fits around it.
     sized_plot: bool = False
     plot_height: float = 1.9  # inches, about 48 mm
-    group_width: MappingProxyType[ChartType, float] = MappingProxyType({})  # inches
+    group_width: MappingProxyType[ChartType, float] = field(default_factory=lambda: MappingProxyType({}))  # inches
     curve_plot_width: float = 2.5  # dose curves, inches
     x_pad: float = 0.055  # beyond the outer groups, in group spacings
     group_name_pad: float = 5.6  # spine to group names, points

@@ -1,0 +1,51 @@
+{
+ "sheet": "t4 Welch t",
+ "data_table": "t4",
+ "prism_analysis": "Welch's t test of t4",
+ "prism_version": "11.2.0.337",
+ "settings": {
+  "experimental_design": "WELCH_T_TEST",
+  "use_pratt_method": false,
+  "tails": "P_VALUE_TWO_TAILED"
+ },
+ "results": {
+  "status": "VALID",
+  "welchTTest": {
+   "status": "VALID",
+   "t": 1.2589916426097372,
+   "df": 8.291461078018536,
+   "pValue": {
+    "value": 0.2423214272336498,
+    "level": 0.05,
+    "isSignificant": false,
+    "state": "P_VALUE_EQUAL"
+   }
+  },
+  "differenceOfMeans": {
+   "n1": 4,
+   "mean1": 8.130915314308632,
+   "n2": 8,
+   "mean2": 9.295647481672404,
+   "difference": 1.1647321673637716,
+   "stdErrorOfDifference": 0.9251309762068181,
+   "confidenceIntervalOfDifference": {
+    "lower": -0.9556406080548969,
+    "upper": 3.28510494278244,
+    "level": 95.0
+   },
+   "rSquared": 0.16048768090259147
+  },
+  "varianceTest": {
+   "status": "VALID",
+   "f": 19.744022740845413,
+   "dfNumerator": 7.0,
+   "dfDenominator": 3.0,
+   "pValue": {
+    "value": 0.03258501251540835,
+    "level": 0.05,
+    "isSignificant": true,
+    "state": "P_VALUE_EQUAL"
+   }
+  }
+ }
+}

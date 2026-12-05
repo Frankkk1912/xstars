@@ -184,15 +184,22 @@ class TestZeroConcentration:
         assert result.r_squared is not None
         assert result.r_squared > 0.95
 
-    def test_4pl_with_zero_excludes_zero_points(self):
-        conc = np.array([0, 0.1, 0.5, 1, 5, 10, 50, 100], dtype=float)
-        od_pos = four_param_logistic(conc[1:], bottom=0.05, top=2.0, ec50=5.0, hill=1.2)
-        od = np.concatenate([[0.04], od_pos])  # zero-conc has low OD
+    def test_4pl_fits_the_zero_standards_as_prism_does(self):
+        # OD rises with concentration (hill < 0 in this parameterisation); the
+        # 0 standards sit on the low plateau, slightly off the curve.
+        conc = np.array([0, 0, 0.1, 0.5, 1, 5, 10, 50, 100], dtype=float)
+        od = four_param_logistic(conc, bottom=0.05, top=2.0, ec50=5.0, hill=-1.2)
+        od[:2] += [0.01, -0.006]
         result = fit_standard_curve(conc, od, method="four_pl")
+        without = fit_standard_curve(conc, od, method="four_pl", zero_standards=False)
         assert result.method == "four_pl"
-        assert result.r_squared > 0.9
-        # conc_range should include 0
-        assert result.conc_range[0] == 0.0
+        assert result.r_squared > 0.999
+        assert result.conc_range[0] == 0.0 == without.conc_range[0]
+        # The 0 standards move the low plateau; leaving them out ignores them.
+        assert result.predict(0.0) == pytest.approx(0.05, abs=0.003)
+        refit = fit_standard_curve(conc[2:], od[2:], method="four_pl")
+        assert without.params == pytest.approx(refit.params)
+        assert result.params != pytest.approx(refit.params)
 
     def test_auto_with_only_one_positive_falls_back_to_linear(self):
         conc = np.array([0, 0, 5], dtype=float)
@@ -260,3 +267,23 @@ class TestCCK8StillWorks:
         opts = CCK8Options(control_group="Control", fit_ic50=False)
         result = preset.transform(df, opts)
         assert abs(result["Control"].mean() - 100.0) < 5.0
+
+
+def test_elisa_figures_made_by_1_5_0_keep_leaving_the_zero_standards_out():
+    import matplotlib.pyplot as plt
+
+    from xstars.application.analysis import plot_standard_curve
+    from xstars.config import PrismConfig
+
+    conc = [0, 0.1, 0.5, 1, 5, 10, 50, 100]
+    od = four_param_logistic(np.array(conc, dtype=float), 0.05, 2.0, 5.0, -1.2)
+    frame = pd.DataFrame({f"{c:g}": [v + 0.004, v - 0.003] for c, v in zip(conc, od)})
+    fits = {}
+    for version in ("1.5.0", "1.5.1"):
+        config = PrismConfig(preset_elisa_fit_method="four_pl", analysis_version=version)
+        fits[version], figure = plot_standard_curve(frame, config)
+        plt.close(figure)
+    x, y = wide_to_conc_od(frame)
+    assert fits["1.5.0"].params == pytest.approx(
+        fit_standard_curve(x, y, "four_pl", zero_standards=False).params)
+    assert fits["1.5.1"].params == pytest.approx(fit_standard_curve(x, y, "four_pl").params)

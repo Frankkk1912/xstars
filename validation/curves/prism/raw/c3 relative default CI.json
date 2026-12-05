@@ -1,0 +1,68 @@
+{
+ "sheet": "c3 relative default CI",
+ "data_table": "c3",
+ "prism_analysis": "Copy of Nonlin fit of c3",
+ "prism_version": "11.2.0.337",
+ "settings": {
+  "equation": "log(inhibitor) vs. response -- Variable slope (four parameters)",
+  "constraints": {
+   "Top": 100.0
+  },
+  "ci_method": "PROFILE_LIKELIHOOD",
+  "convergence": "STRICT"
+ },
+ "status": "COMPLETED",
+ "parameters": {
+  "Bottom": {
+   "estimate": 5.714197146331099,
+   "se": 1.9225611154876363,
+   "ci_lower": 1.6800183899404815,
+   "ci_upper": 9.668166500353959,
+   "status": "REGULAR"
+  },
+  "Top": {
+   "estimate": 100.0,
+   "se": "undefined",
+   "ci_lower": "undefined",
+   "ci_upper": "undefined",
+   "status": "CONSTANT"
+  },
+  "LogIC50": {
+   "estimate": 0.6368952922426723,
+   "se": 0.0292344418764369,
+   "ci_lower": "undefined",
+   "ci_upper": 0.6950266750468922,
+   "status": "REGULAR"
+  },
+  "HillSlope": {
+   "estimate": -3.2095053143127013,
+   "se": 0.4782222465765556,
+   "ci_lower": "undefined",
+   "ci_upper": -2.5138685432721886,
+   "status": "REGULAR"
+  },
+  "IC50": {
+   "estimate": 4.334063721545053,
+   "se": null,
+   "ci_lower": "undefined",
+   "ci_upper": 4.954806230656409,
+   "status": "REGULAR"
+  },
+  "Span": {
+   "estimate": 94.2858028536689,
+   "se": 1.9225611154876363,
+   "ci_lower": "undefined",
+   "ci_upper": "undefined",
+   "status": "REGULAR"
+  }
+ },
+ "goodness_of_fit": {
+  "df": 21.0,
+  "r2": 0.9903865562086545,
+  "ss": 440.47770445607745,
+  "syx": 4.579861218816869,
+  "adj_r2": 0.9894709901332882,
+  "rmse": 4.376208923436881,
+  "aicc": 79.94060714764008
+ }
+}

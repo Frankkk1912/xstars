@@ -16,7 +16,13 @@ import numpy as np
 import pandas as pd
 
 from ..annotations import layout_notice
-from ..config import DoseFigure, ExperimentPreset, PrismConfig, ViabilityReadout
+from ..config import (
+    DoseFigure,
+    ExperimentPreset,
+    PrismConfig,
+    ViabilityReadout,
+    keeps_zero_standards,
+)
 from ..control import is_control_name
 from ..data_handler import DataHandler
 from ..look import look_for
@@ -298,6 +304,11 @@ def _dose_response_info(
     )
 
 
+def _interval_text(interval: tuple[float | None, float | None]) -> str:
+    """'1.785 – 2.44'; an end the data do not determine reads 'not determined'."""
+    return " – ".join("not determined" if end is None else f"{end:.4g}" for end in interval)
+
+
 def _fit_table(preset: BasePreset | None, config: PrismConfig) -> list[list[Any]]:
     """Fit results for the sheet; empty unless a curve or IC50 was asked for."""
     if not isinstance(preset, CCK8Preset):
@@ -320,8 +331,14 @@ def _fit_table(preset: BasePreset | None, config: PrismConfig) -> list[list[Any]
             ]
         )
         if result.ic50_95ci:
-            low, high = result.ic50_95ci
-            rows.append([f"IC50 95% CI{unit}", f"{low:.4g} – {high:.4g}"])
+            rows.append([f"IC50 95% CI{unit}", _interval_text(result.ic50_95ci)])
+        # The curve's midpoint: what GraphPad Prism's usual equation calls IC50
+        if three_pl and result.midpoint is not None:
+            rows.append([f"Relative IC50 (midpoint){unit}", _json_cell(result.midpoint)])
+            if result.midpoint_95ci:
+                rows.append(
+                    [f"Relative IC50 95% CI{unit}", _interval_text(result.midpoint_95ci)]
+                )
     # The plateau held fixed is the control's: 100 % viability, 0 % inhibition.
     fixed = "bottom = 0" if inhibition else "top = 100"
     rows.append(
@@ -792,7 +809,10 @@ def plot_standard_curve(
         numeric[column] = pd.to_numeric(numeric[column], errors="coerce")
     numeric = numeric.dropna(how="all").reset_index(drop=True)
     conc, od = wide_to_conc_od(numeric)
-    fit = fit_result or fit_standard_curve(conc, od, config.preset_elisa_fit_method)
+    fit = fit_result or fit_standard_curve(
+        conc, od, config.preset_elisa_fit_method,
+        zero_standards=keeps_zero_standards(config.analysis_version),
+    )
 
     look = look_for(config)
     with style_for(config):
@@ -945,7 +965,10 @@ def elisa_selections(
 ) -> AnalysisResult:
     """Fit standards then back-calculate and analyze a second sample selection."""
     standard_frame, conc, od = prepare_elisa_standard(standard_payload)
-    fit = fit_result or fit_standard_curve(conc, od, config.preset_elisa_fit_method)
+    fit = fit_result or fit_standard_curve(
+        conc, od, config.preset_elisa_fit_method,
+        zero_standards=keeps_zero_standards(config.analysis_version),
+    )
     config = replace(
         config, experiment_preset=ExperimentPreset.ELISA, elisa_fit_result=fit
     )

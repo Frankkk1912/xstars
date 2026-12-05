@@ -1,15 +1,21 @@
 """Group comparisons: choose the tests, run them, and record what ran.
 
 Auto does not test assumptions to choose a method: on a few values a
-normality or variance pre-test mostly adds error. Unpaired data get Welch
-tests (Welch's t-test; Welch's ANOVA followed by Games-Howell, or Dunnett T3
-against a control). Paired data get the paired t-test, or repeated-measures
-ANOVA with the Geisser-Greenhouse correction followed by paired t-tests with
-Holm's correction. Shapiro-Wilk and Brown-Forsythe still run and are
+normality or variance pre-test mostly adds error. Unpaired data get the
+equal-variance tests, as in GraphPad Prism (the unpaired t-test; one-way
+ANOVA followed by Tukey, or Dunnett against a control). Figures made by
+1.5.0, whose Auto ran Welch tests, keep them (config.auto_method). Paired
+data get the paired t-test, or repeated-measures ANOVA with the
+Geisser-Greenhouse correction followed by paired t-tests with Holm's
+correction. Shapiro-Wilk and Brown-Forsythe still run and are
 reported. The method and the multiple-comparison test can also be chosen.
 
 Comparisons against a control are corrected for the k - 1 comparisons made,
 not for every pair.
+
+The rank tests (Mann-Whitney, Wilcoxon, Kruskal-Wallis, Friedman) give an
+exact P value where GraphPad Prism does, ties included (see exact.py), and
+the summary says whether the P value is exact.
 """
 
 from __future__ import annotations
@@ -29,9 +35,17 @@ from .config import (
     PostHoc,
     PrismConfig,
     StatsMethod,
+    auto_method,
+    exact_rank_tests,
     posthoc_choices,
 )
 from .control import find_control_group
+from .exact import (
+    friedman_exact_p,
+    kruskal_exact_p,
+    mann_whitney_exact_p,
+    wilcoxon_exact_p,
+)
 
 __all__ = [
     "POSTHOC_LABELS",
@@ -93,6 +107,8 @@ class StatsResult:
     paired_rows: int | None = None  # complete rows a paired analysis used
     excluded_rows: int = 0  # paired rows left out for a missing value
     summary: list[list[str]] = field(default_factory=list)  # label, value rows
+    # Added in 1.5.1: whether a rank test's P value is exact (None: no rank test)
+    p_exact: bool | None = None
 
     def to_dataframe(self) -> pd.DataFrame:
         """Return a summary DataFrame of pairwise results."""
@@ -279,7 +295,9 @@ class StatsEngine:
 
         control = resolve_control(cfg, names)
         paired = cfg.paired
-        method = cfg.stats_method
+        auto = auto_method(cfg.analysis_version)
+        # What runs: Auto stands for the method of the figure's rules
+        method = auto if cfg.stats_method is StatsMethod.AUTO else cfg.stats_method
         parametric = method is not StatsMethod.NONPARAMETRIC
         posthoc = self._posthoc(method, paired, control is not None) if k > 2 else None
 
@@ -318,7 +336,7 @@ class StatsEngine:
         if k == 2:
             test_name = self._two_groups(data, paired, method, control, result, notes)
             result.method = test_name
-            result.auto_method = _two_group_name(paired, StatsMethod.AUTO)
+            result.auto_method = _two_group_name(paired, auto)
             path = f"2 groups{', paired' if paired else ''} → {test_name}"
         else:
             assert posthoc is not None
@@ -327,15 +345,15 @@ class StatsEngine:
             self._posthocs(data, paired, method, posthoc, comparisons, result)
             label = POSTHOC_LABELS[posthoc]
             result.method = f"{omnibus} + {label}"
-            auto_posthoc = posthoc_choices(StatsMethod.AUTO, paired, control is not None)[0]
+            auto_posthoc = posthoc_choices(auto, paired, control is not None)[0]
             result.auto_method = (
-                f"{_omnibus_name(paired, StatsMethod.AUTO)} + "
+                f"{_omnibus_name(paired, auto)} + "
                 f"{POSTHOC_LABELS[auto_posthoc]}"
             )
             target = f" vs {control}" if control is not None else ""
             path = f"{k} groups{', paired' if paired else ''} → {omnibus} → {label}{target}"
 
-        user = method is not StatsMethod.AUTO or cfg.posthoc is not PostHoc.AUTO
+        user = cfg.stats_method is not StatsMethod.AUTO or cfg.posthoc is not PostHoc.AUTO
         result.selection = "User" if user else "Auto"
         result.decision_path = f"{result.selection}: {path}"
         result.summary = self._summary(result, k, notes)
@@ -414,15 +432,26 @@ class StatsEngine:
                 if np.all(a == b):
                     stat, p = float("nan"), float("nan")
                     notes.append("Every pair is equal, so the test cannot run.")
+                elif exact_rank_tests(self.config.analysis_version):
+                    # Prism's normal approximation has a continuity correction
+                    res = stats.wilcoxon(a, b, correction=True, method="approx")
+                    stat, p = res.statistic, res.pvalue
+                    p = _exact_or(wilcoxon_exact_p(a - b), p, result)
                 else:
-                    res = stats.wilcoxon(a, b)
+                    res = stats.wilcoxon(a, b)  # 1.5.0
                     stat, p = res.statistic, res.pvalue
             elif paired:
                 res = stats.ttest_rel(a, b)
                 stat, p = res.statistic, res.pvalue
             elif method is StatsMethod.NONPARAMETRIC:
-                res = stats.mannwhitneyu(a, b, alternative="two-sided")
-                stat, p = res.statistic, res.pvalue
+                if exact_rank_tests(self.config.analysis_version):
+                    res = stats.mannwhitneyu(a, b, alternative="two-sided",
+                                             method="asymptotic", use_continuity=True)
+                    stat, p = res.statistic, res.pvalue
+                    p = _exact_or(mann_whitney_exact_p(a, b), p, result)
+                else:
+                    res = stats.mannwhitneyu(a, b, alternative="two-sided")  # 1.5.0
+                    stat, p = res.statistic, res.pvalue
             else:
                 res = stats.ttest_ind(
                     a, b, equal_var=method is StatsMethod.EQUAL_VARIANCE
@@ -459,6 +488,8 @@ class StatsEngine:
                 if np.ptp(np.column_stack(arrays), axis=1).any():
                     res = stats.friedmanchisquare(*arrays)
                     stat, p = float(res.statistic), float(res.pvalue)
+                    if exact_rank_tests(self.config.analysis_version):
+                        p = _exact_or(friedman_exact_p(np.column_stack(arrays)), p, result)
                     dfs = (k - 1, float("nan"))
             elif paired:
                 rm = _rm_anova(np.column_stack(arrays))
@@ -470,6 +501,8 @@ class StatsEngine:
                 if np.ptp(np.concatenate(arrays)) > 0:
                     res = stats.kruskal(*arrays)
                     stat, p = float(res.statistic), float(res.pvalue)
+                    if exact_rank_tests(self.config.analysis_version):
+                        p = _exact_or(kruskal_exact_p(arrays), p, result)
                     dfs = (k - 1, float("nan"))
             elif method is StatsMethod.EQUAL_VARIANCE:
                 res = stats.f_oneway(*arrays)
@@ -588,6 +621,8 @@ class StatsEngine:
             ])
         if result.omnibus_test is not None:
             rows.append([result.omnibus_test, _omnibus_text(result)])
+        if result.p_exact is not None:
+            rows.append(["P value", _P_KIND[(k > 2, result.p_exact)]])
         if result.paired_rows is not None:
             used = f"{result.paired_rows} used"
             if result.excluded_rows:
@@ -611,6 +646,21 @@ class StatsEngine:
 # ------------------------------------------------------------------
 # Test helpers
 # ------------------------------------------------------------------
+
+# How a rank test's P value was found, by (3+ groups, exact)
+_P_KIND = {
+    (False, True): "Exact",
+    (True, True): "Exact",
+    (False, False): "Approximate (normal distribution)",
+    (True, False): "Approximate (chi-square distribution)",
+}
+
+
+def _exact_or(exact: float | None, approximate: float, result: StatsResult) -> float:
+    """The exact P when it was computed, else the approximation; records which."""
+    result.p_exact = exact is not None
+    return approximate if exact is None else exact
+
 
 def _two_group_name(paired: bool, method: StatsMethod) -> str:
     if paired:

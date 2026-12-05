@@ -1,8 +1,8 @@
 """XSTARS agrees with R and GraphPad Prism on the validation data sets.
 
-Reruns validation/stats/compare.py and compare_prism.py against the reference
-output kept in git (r_ref.csv, prism/raw). Each script exits non-zero when any
-check fails.
+Reruns validation/stats/compare.py and compare_prism.py, and
+validation/curves/compare_prism.py, against the reference output kept in git
+(r_ref.csv, prism/raw). Each script exits non-zero when any check fails.
 """
 from __future__ import annotations
 
@@ -15,6 +15,20 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 STATS = ROOT / "validation" / "stats"
+CURVES = ROOT / "validation" / "curves"
+
+
+def _run(args: list[str]) -> subprocess.CompletedProcess:
+    path = os.pathsep.join(filter(None, [str(ROOT), os.environ.get("PYTHONPATH")]))
+    return subprocess.run(
+        [sys.executable, *args],
+        cwd=ROOT,
+        env={**os.environ, "PYTHONPATH": path},
+        capture_output=True,
+        text=True,
+        timeout=300,
+        check=False,
+    )
 
 
 @pytest.mark.parametrize(
@@ -23,16 +37,14 @@ STATS = ROOT / "validation" / "stats"
     ids=["R", "Prism"],
 )
 def test_matches_reference(script: str, reference: str, tmp_path: Path) -> None:
-    path = os.pathsep.join(filter(None, [str(ROOT), os.environ.get("PYTHONPATH")]))
-    result = subprocess.run(
-        [sys.executable, str(STATS / script), str(STATS / "data.csv"),
-         str(STATS / reference), str(tmp_path / "comparison.csv")],
-        cwd=ROOT,
-        env={**os.environ, "PYTHONPATH": path},
-        capture_output=True,
-        text=True,
-        timeout=300,
-        check=False,
-    )
+    result = _run([str(STATS / script), str(STATS / "data.csv"),
+                   str(STATS / reference), str(tmp_path / "comparison.csv")])
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert " 0 failed" in result.stdout
+
+
+def test_curve_fits_match_prism(tmp_path: Path) -> None:
+    result = _run([str(CURVES / "compare_prism.py"), str(CURVES),
+                   str(CURVES / "prism" / "raw"), str(tmp_path / "comparison.csv")])
     assert result.returncode == 0, result.stdout + result.stderr
     assert " 0 failed" in result.stdout

@@ -1,0 +1,40 @@
+{
+ "sheet": "k27 KW",
+ "data_table": "k27",
+ "prism_analysis": "Kruskal-Wallis test of k27",
+ "prism_version": "11.2.0.337",
+ "settings": {
+  "experimental_design": "KRUSKAL_WALLIS_TEST",
+  "multiple_comparisons": "NO_TESTS"
+ },
+ "results": {
+  "status": "VALID",
+  "kruskalWallisTest": {
+   "status": "VALID",
+   "statistic": 7.542885375494066,
+   "levelCount": 4,
+   "pValue": {
+    "value": 0.03128024054002101,
+    "level": 0.05,
+    "isSignificant": true,
+    "state": "P_VALUE_EQUAL"
+   },
+   "pValueExact": {
+    "value": 0.03128024054002101,
+    "level": 0.05,
+    "isSignificant": true,
+    "state": "P_VALUE_EQUAL"
+   },
+   "pValueApproximate": {
+    "value": 0.05646672185548704,
+    "level": 0.05,
+    "isSignificant": false,
+    "state": "P_VALUE_EQUAL"
+   }
+  },
+  "dataSummary": {
+   "levelCount": 4,
+   "pointCount": 22
+  }
+ }
+}

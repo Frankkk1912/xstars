@@ -20,8 +20,11 @@ from .config import ExperimentPreset, PrismConfig, ViabilityReadout
 LAST_RUN_PATH = Path.home() / ".xstars" / "last_run.json"
 
 # Not repeated: a file export, objects that only live for one run, and the
-# look, which belongs to a saved figure: a new figure gets the current one.
-_NOT_SAVED = frozenset({"export_path", "ic50_fit_info", "elisa_fit_result", "look_version"})
+# look and analysis rules, which belong to a saved figure: a new figure or
+# Quick Run gets the current ones.
+_NOT_SAVED = frozenset({
+    "export_path", "ic50_fit_info", "elisa_fit_result", "look_version", "analysis_version",
+})
 # Set from the ribbon as well as the settings window; the newest choice wins.
 _THEME_FIELDS = (
     "journal_preset", "base_theme", "palette_preset", "journal_palette", "palette",

@@ -507,11 +507,10 @@ def test_posthoc_follows_the_comparisons(selection_dialog):
     dialog = selection_dialog
     three_groups(dialog)
     assert dialog._control_combo.get() == "Control"
-    assert posthoc_offer(dialog) == (["Dunnett T3"], "Dunnett T3")
-    assert str(dialog._posthoc_combo.cget("state")) == "disabled"
+    assert posthoc_offer(dialog) == (["Dunnett", "Holm-Šídák", "Bonferroni"], "Dunnett")
     dialog._control_combo.set("All pairwise")
     dialog._on_comparison_picked()
-    assert posthoc_offer(dialog) == (["Games-Howell", "Dunnett T3"], "Games-Howell")
+    assert posthoc_offer(dialog) == (["Tukey", "Holm-Šídák", "Bonferroni"], "Tukey")
     result = submit(dialog)
     assert result.comparisons is ComparisonMode.ALL_PAIRS
     assert result.posthoc is PostHoc.AUTO  # the recommended test is sent as Auto
@@ -536,13 +535,13 @@ def test_a_picked_posthoc_that_no_longer_fits_falls_back(selection_dialog):
     three_groups(dialog)
     dialog._control_combo.set("All pairwise")
     dialog._on_comparison_picked()
-    pick(dialog._posthoc_combo, dialog._posthoc_var, "Dunnett T3", dialog._on_posthoc_picked)
+    pick(dialog._posthoc_combo, dialog._posthoc_var, "Holm-Šídák", dialog._on_posthoc_picked)
     dialog._method_var.set("Nonparametric")
     dialog._sync_posthoc()
     assert posthoc_offer(dialog) == (["Dunn"], "Dunn")
     dialog._method_var.set("Auto")
     dialog._sync_posthoc()
-    assert dialog._posthoc_var.get() == "Games-Howell"
+    assert dialog._posthoc_var.get() == "Tukey"
 
 
 def test_paired_offers_paired_methods(selection_dialog):
@@ -574,7 +573,7 @@ def test_reset_returns_the_test_to_auto(selection_dialog, tmp_path):
         dialog._on_reset()
     assert dialog._method_var.get() == "Auto"
     assert dialog._paired_var.get() is False
-    assert dialog._posthoc_var.get() == "Dunnett T3"
+    assert dialog._posthoc_var.get() == "Dunnett"
 
 
 @pytest.mark.parametrize("method", ["Auto", "Parametric, unequal SD",

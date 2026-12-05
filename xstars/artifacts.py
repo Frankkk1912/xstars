@@ -39,6 +39,7 @@ from .config import (
     ExperimentPreset,
     FitMethod,
     JournalPalette,
+    LEGACY_ANALYSIS_VERSION,
     JournalPreset,
     LookVersion,
     PalettePreset,
@@ -579,6 +580,7 @@ def _config_from_dict(snapshot: Any) -> PrismConfig:
         "hidden_comparisons", "preset_readout", "preset_dose_figure",
         "preset_dose_box", "stats_method", "posthoc", "comparisons",
         "look_version",
+        "analysis_version",
     })
     missing = sorted(expected_fields - snapshot.keys() - optional_fields)
     if missing:
@@ -608,8 +610,12 @@ def _config_from_dict(snapshot: Any) -> PrismConfig:
         "comparisons": ComparisonMode,
         "look_version": LookVersion,
     }
-    # Figures saved before the look was recorded keep their original look.
-    kwargs: dict[str, Any] = {"look_version": LookVersion.V1_5}
+    # Figures saved before the look or the analysis rules were recorded keep
+    # their original look (1.5) and rules (1.5.0 or earlier).
+    kwargs: dict[str, Any] = {
+        "look_version": LookVersion.V1_5,
+        "analysis_version": LEGACY_ANALYSIS_VERSION,
+    }
     for name in expected_fields:
         if name not in snapshot:
             continue
@@ -679,6 +685,7 @@ def _stats_to_dict(stats_result: StatsResult | None) -> dict[str, Any] | None:
         "paired_rows": stats_result.paired_rows,
         "excluded_rows": stats_result.excluded_rows,
         "summary": _json_safe(stats_result.summary),
+        "p_exact": stats_result.p_exact,
     }
 
 
@@ -744,6 +751,7 @@ def _stats_from_dict(snapshot: Any) -> StatsResult | None:
             paired_rows=snapshot.get("paired_rows"),
             excluded_rows=int(snapshot.get("excluded_rows", 0)),
             summary=_json_restore(snapshot.get("summary", [])),
+            p_exact=snapshot.get("p_exact"),  # added in 1.5.1
         )
     except (KeyError, TypeError, ValueError) as exc:
         raise CorruptArtifactError(
