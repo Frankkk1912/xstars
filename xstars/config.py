@@ -46,6 +46,7 @@ class PalettePreset(Enum):
 
 class JournalPalette(Enum):
     DEFAULT = "default"  # D3 category10
+    XSTARS = "xstars"  # gray for the control, then muted colors
     NATURE = "nature"  # Nature Publishing Group
     SCIENCE = "science"  # Science (AAAS)
     CELL = "cell"  # Cell Press
@@ -141,6 +142,7 @@ class ExperimentPreset(Enum):
 class ChartType(Enum):
     BAR_SCATTER = "bar_scatter"
     VIOLIN = "violin"
+    BOX = "box"  # from 1.6
     LINE = "line"
 
 

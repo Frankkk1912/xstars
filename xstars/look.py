@@ -11,8 +11,16 @@ with, so redrawing an older figure uses its original values.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from types import MappingProxyType
+from typing import Any
 
-from .config import LookVersion, PrismConfig
+import matplotlib as mpl
+import numpy as np
+from matplotlib.colors import to_rgb
+
+from .config import ChartType, LookVersion, PrismConfig
+
+RGB = tuple[float, float, float]
 
 
 @dataclass(frozen=True)
@@ -25,6 +33,12 @@ class Look:
     note_font_size: float = 9.0  # IC50 labels
     stars_font_scale: float = 1.1  # comparison stars, times font.size
     p_value_font_scale: float = 0.9  # written-out p-values, times font.size
+    # Axes, ticks, text, brackets and stars on a light background. None keeps
+    # the theme's colors; the Dark theme always keeps its own.
+    ink: str | None = None
+    # Type sizes and line widths without a journal preset; empty keeps the
+    # theme's.
+    size_rc: MappingProxyType[str, Any] = MappingProxyType({})
 
     # Bars and violins
     fill_alpha: float = 0.7
@@ -62,12 +76,143 @@ class Look:
     # Standard curve
     standard_point_area: float = 30.0  # points squared
 
+    # ── From 1.6: every group in its own color ──────────────────────────
+    # With ``group_colors``, bars, violins and boxes are filled with
+    # ``fill_share`` of the group's color over the background and outlined
+    # in the color itself; error bars, medians and quartiles are
+    # ``line_shade`` times the color, and raw values are hollow circles
+    # outlined ``point_shade`` times the color, laid out as a beeswarm.
+    group_colors: bool = False
+    fill_share: float = 1.0
+    line_shade: float = 1.0
+    point_shade: float = 1.0
+    group_edge_width: float = 1.3  # outlines, error bars, whiskers; points
+    group_cap_size: float = 4.0  # half the cap length, points
+    median_line_width: float = 2.0  # violins and boxes
+    quartile_line_width: float = 1.0  # violins, dashed
+    quartile_dashes: tuple[float, float] = (3.0, 2.0)  # in line widths
+    # Raw values, by chart: marker diameter and outline, points.
+    point_sizes: MappingProxyType[ChartType, tuple[float, float]] = MappingProxyType({})
+    swarm_gap: float = 1.05  # beeswarm spacing, times the marker's width
+    # Line charts and dose curves: a single color, the palette's first after
+    # the control's gray; raw values ``raw_share`` of it, means solid with
+    # a ring of background.
+    raw_share: float = 1.0
+    mean_ring_width: float = 1.0
+
+    # From 1.6: the plot area has a fixed size and the canvas fits around it.
+    sized_plot: bool = False
+    plot_height: float = 1.9  # inches, about 48 mm
+    group_width: MappingProxyType[ChartType, float] = MappingProxyType({})  # inches
+    curve_plot_width: float = 2.5  # dose curves, inches
+    x_pad: float = 0.055  # beyond the outer groups, in group spacings
+    group_name_pad: float = 5.6  # spine to group names, points
+    # The y-axis grows for brackets while the data fills this much of it.
+    min_data_share: float = 0.75
+    canvas_pad: float = 0.06  # around the drawing, inches
+    box_width: float = 0.6  # boxes, in group spacings
+    whisker_cap: float = 0.25  # box whisker ends, in group spacings
+    bar_width: float = 0.63  # bars, in group spacings
+
+    # From 1.6, dose curves: y from -5 to 115 for percentages, the dose
+    # axis ``dose_pad`` of its span wider on each side, IC50 marked with
+    # dashed lines to the curve and noted in the top right corner.
+    dose_pad: float = 0.084
+    well_spread: float = 6.2  # wells side by side, up to this far each way, points
+    reference_alpha: float = 1.0
+    reference_dashes: tuple[float, float] | None = None  # in line widths
+    note_offset: tuple[float, float] = (8.5, 5.5)  # from the top right, points
+
+    # From 1.6: brackets without feet, each just above the groups it spans.
+    brackets_over_groups: bool = False
+    bracket_gap: float = 6.5  # above the highest value spanned, points
+    bracket_stack_gap: float = 5.3  # above a lower bracket's label, points
+    bracket_inset: float = 0.07  # in group spacings
+    stars_baseline: float = 0.3  # above the line, points
+    text_baseline: float = 3.3  # "ns" and p-values, above the line, points
+    ns_font_scale: float | None = None  # None: as the stars
+    bold_stars: bool = True
+
+    def fill(self, color: str) -> RGB:
+        """Fill for a group drawn in *color*, over the current plot background."""
+        return _rgb(self.fill_share * np.array(to_rgb(color))
+                    + (1.0 - self.fill_share) * _background())
+
+    def shade(self, color: str, share: float) -> RGB:
+        """*color* darkened to *share* of itself."""
+        return _rgb(share * np.array(to_rgb(color)))
+
+    def tint(self, color: str, share: float) -> RGB:
+        """*share* of *color* over the plot background."""
+        return _rgb(share * np.array(to_rgb(color)) + (1.0 - share) * _background())
+
+
+def _background() -> np.ndarray:
+    background = mpl.rcParams["axes.facecolor"]
+    return np.array(to_rgb("white" if background == "none" else background))
+
+
+def _rgb(values: np.ndarray) -> RGB:
+    red, green, blue = (float(v) for v in np.clip(values, 0.0, 1.0))
+    return red, green, blue
+
+
+# Standard size: axis titles 10 pt, group names 9 pt, values 8 pt.
+STANDARD_RC = MappingProxyType({
+    "font.size": 10,
+    "axes.titlesize": 11,
+    "axes.labelsize": 10,
+    "xtick.labelsize": 9,
+    "ytick.labelsize": 8,
+    "legend.fontsize": 8,
+    "axes.linewidth": 1.0,
+    "xtick.major.width": 1.0,
+    "ytick.major.width": 1.0,
+    "xtick.major.size": 3.5,
+    "ytick.major.size": 3.5,
+    "xtick.major.pad": 3.0,
+    "axes.labelpad": 5.0,
+    "ytick.major.pad": 3.0,
+    "lines.linewidth": 1.5,
+})
 
 LOOKS: dict[LookVersion, Look] = {
     LookVersion.V1_5: Look(named_fonts=False),
-    # Same shapes as 1.5; text uses the chosen fonts (with Chinese
-    # fallbacks) and fills use the palette colors unchanged.
-    LookVersion.V1_6: Look(named_fonts=True, fill_saturation=1.0),
+    LookVersion.V1_6: Look(
+        named_fonts=True,
+        ink="#3A3F46",
+        size_rc=STANDARD_RC,
+        fill_alpha=1.0,
+        fill_saturation=1.0,
+        legend_font_size=8.0,
+        line_width=2.0,
+        reference_color="gray",
+        reference_width=0.9,
+        reference_alpha=0.8,
+        reference_dashes=(3.8, 2.8),
+        group_colors=True,
+        fill_share=0.38,
+        line_shade=0.72,
+        point_shade=0.8,
+        point_sizes=MappingProxyType({
+            ChartType.BAR_SCATTER: (4.5, 0.9),
+            ChartType.VIOLIN: (2.55, 0.6),
+            ChartType.BOX: (2.55, 0.6),
+            ChartType.LINE: (3.5, 0.85),
+        }),
+        raw_share=0.6,
+        mean_marker_size=6.5,
+        sized_plot=True,
+        group_width=MappingProxyType({
+            ChartType.BAR_SCATTER: 0.52,
+            ChartType.VIOLIN: 0.6,
+            ChartType.BOX: 0.6,
+            ChartType.LINE: 0.6,
+        }),
+        brackets_over_groups=True,
+        ns_font_scale=0.9,
+        bold_stars=False,
+    ),
 }
 
 

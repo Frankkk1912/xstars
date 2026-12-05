@@ -129,6 +129,7 @@ class ELISADialog:
         chart_labels = {
             ChartType.BAR_SCATTER: "Bar + Scatter",
             ChartType.VIOLIN: "Violin",
+            ChartType.BOX: "Box",
             ChartType.LINE: "Line",
         }
         row = ttk.Frame(chart_frame)
@@ -249,7 +250,8 @@ class ELISADialog:
         jpal_frame.pack(fill="x", **pad)
         self._jpal_var = tk.StringVar(value=self.config.journal_palette.value)
         jpal_labels = {
-            JournalPalette.DEFAULT: "Default", JournalPalette.NATURE: "Nature",
+            JournalPalette.DEFAULT: "Default", JournalPalette.XSTARS: "XSTARS",
+            JournalPalette.NATURE: "Nature",
             JournalPalette.SCIENCE: "Science", JournalPalette.CELL: "Cell",
             JournalPalette.LANCET: "Lancet", JournalPalette.NEJM: "NEJM",
             JournalPalette.JAMA: "JAMA", JournalPalette.BMJ: "BMJ",

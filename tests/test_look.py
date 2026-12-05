@@ -128,8 +128,8 @@ def test_threads_drawing_in_different_styles_do_not_mix_them():
         is_dark = config is dark
         assert to_rgb(ax.get_facecolor()) == to_rgb("#2d2d2d" if is_dark else "white")
         tick = ax.yaxis.get_major_ticks()[0].label1
-        assert tick.get_fontsize() == (6 if is_dark else 10)
-        assert ax.yaxis.label.get_fontsize() == (7 if is_dark else 11)
+        assert tick.get_fontsize() == (6 if is_dark else 8)
+        assert ax.yaxis.label.get_fontsize() == (7 if is_dark else 10)
 
 
 # ── Fonts ────────────────────────────────────────────────────────────────
@@ -186,23 +186,40 @@ def _bar_colors(figure: Figure) -> list[tuple[float, float, float]]:
     return [to_rgb(patch.get_facecolor()) for patch in figure.axes[0].patches]
 
 
-def test_bars_use_the_palette_colors_unchanged():
-    config = PrismConfig()
-    expected = [pytest.approx(to_rgb(c)) for c in config.palette[:3]]
-    assert _bar_colors(_plot(config, stats=False)) == expected
+def _tint(color: str) -> tuple[float, float, float]:
+    share = LOOKS[LookVersion.V1_6].fill_share
+    red, green, blue = (share * v + (1 - share) for v in to_rgb(color))
+    return red, green, blue
 
+
+def test_bars_are_outlined_in_the_palette_colors_and_filled_with_a_tint():
+    config = PrismConfig()
+    edges = [pytest.approx(to_rgb(c)) for c in config.palette[:3]]
+    fills = [pytest.approx(_tint(c)) for c in config.palette[:3]]
+
+    def check(figure: Figure) -> None:
+        patches = figure.axes[0].patches
+        assert [to_rgb(p.get_edgecolor()) for p in patches] == edges
+        assert _bar_colors(figure) == fills
+
+    check(_plot(config, stats=False))
     qpcr = PrismConfig(experiment_preset=ExperimentPreset.QPCR)
     fold = pd.DataFrame({"Control": [1.0, 1.1, 0.9], "siA": [0.5, 0.6, 0.4], "siB": [2.0, 2.2, 1.8]})
-    assert _bar_colors(_plot(qpcr, fold, stats=False)) == expected
+    check(_plot(qpcr, fold, stats=False))
 
 
-def test_violins_use_the_palette_colors_unchanged():
+def test_violins_are_outlined_in_the_palette_colors_and_filled_with_a_tint():
     from xstars.config import ChartType
 
     config = PrismConfig(chart_type=ChartType.VIOLIN)
     figure = _plot(config, stats=False)
-    fills = [to_rgb(body.get_facecolor()[0]) for body in figure.axes[0].collections[:3]]
-    assert fills == [pytest.approx(to_rgb(c)) for c in config.palette[:3]]
+    bodies = figure.axes[0].collections[:3]
+    assert [to_rgb(b.get_facecolor()[0]) for b in bodies] == [
+        pytest.approx(_tint(c)) for c in config.palette[:3]
+    ]
+    assert [to_rgb(b.get_edgecolor()[0]) for b in bodies] == [
+        pytest.approx(to_rgb(c)) for c in config.palette[:3]
+    ]
 
 
 def test_figures_from_before_1_6_keep_their_lighter_bars():

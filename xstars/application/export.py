@@ -88,9 +88,25 @@ def _config_from_snapshot(raw: Mapping[str, Any]) -> PrismConfig:
                 value = CCK8FitInfo(**value)
             except TypeError as exc:
                 raise ContractError(ErrorCode.PAYLOAD_CORRUPT, "invalid CCK-8 render state") from exc
+        elif not _same_kind(current, value):
+            raise ContractError(
+                ErrorCode.PAYLOAD_CORRUPT,
+                f"render payload has invalid config field: {name}",
+            )
         setattr(config, name, value)
     config.export_path = ""
     return config
+
+
+def _same_kind(current: Any, value: Any) -> bool:
+    """Whether a saved setting has the type of its default: numbers stay numbers."""
+    if isinstance(current, bool) or isinstance(value, bool):
+        return isinstance(current, bool) is isinstance(value, bool)
+    if isinstance(current, (int, float)):
+        return isinstance(value, (int, float))
+    if isinstance(current, str):
+        return isinstance(value, str)
+    return True
 
 
 def _atomic_write_payload(path: Path, payload: Mapping[str, Any]) -> None:

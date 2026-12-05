@@ -1,4 +1,8 @@
-"""Canvas sizing (Fixed / Panel) and compact-bracket regressions (headless)."""
+"""Canvas sizing (Fixed / Panel) and compact-bracket regressions (headless).
+
+These settings shape figures drawn with the 1.5 look, which figures saved
+before 1.6 keep; the 1.6 look sizes the plot area itself (test_figure_parts).
+"""
 
 from __future__ import annotations
 
@@ -25,6 +29,7 @@ from xstars.config import (
     CanvasMode,
     ChartType,
     JournalPreset,
+    LookVersion,
     PrismConfig,
     YAxisScale,
 )
@@ -35,6 +40,15 @@ from xstars.plot_engine import (
     resolve_figsize,
 )
 from xstars.stats_engine import PairResult, StatsEngine, StatsResult
+
+
+# Box plots came with the 1.6 look.
+CHARTS_1_5 = [chart for chart in ChartType if chart is not ChartType.BOX]
+
+
+def _config(**settings: Any) -> PrismConfig:
+    """Settings for a figure drawn with the 1.5 look."""
+    return PrismConfig(look_version=LookVersion.V1_5, **settings)
 
 
 @pytest.fixture(autouse=True)
@@ -56,7 +70,7 @@ def selected_stats(pairs: list[tuple[str, str, float]]) -> StatsResult:
 
 
 def plot(count: int, stats: bool = True, **config: Any):
-    cfg = PrismConfig(**config)
+    cfg = _config(**config)
     data = groups(count)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", AnnotationLayoutWarning)
@@ -81,9 +95,9 @@ def bracket_spans(ax: Any) -> list[tuple[int, int, float]]:
 
 
 def test_fixed_keeps_legacy_custom_and_journal_sizes():
-    assert resolve_figsize(PrismConfig()) == (4.0, 3.5)
-    assert resolve_figsize(PrismConfig(journal_preset=JournalPreset.NATURE)) == (3.5, 3.0)
-    assert resolve_figsize(PrismConfig(
+    assert resolve_figsize(_config()) == (4.0, 3.5)
+    assert resolve_figsize(_config(journal_preset=JournalPreset.NATURE)) == (3.5, 3.0)
+    assert resolve_figsize(_config(
         journal_preset=JournalPreset.NATURE, fig_width=6, fig_height=5,
     )) == (6, 5)
     for count in (3, 6):
@@ -93,11 +107,11 @@ def test_fixed_keeps_legacy_custom_and_journal_sizes():
 @pytest.mark.parametrize("value", [0, -1, float("nan"), float("inf")])
 def test_invalid_canvas_size_is_rejected(value):
     with pytest.raises(ValueError, match="finite positive"):
-        resolve_figsize(PrismConfig(fig_width=value))
+        resolve_figsize(_config(fig_width=value))
 
 
 @pytest.mark.parametrize("bar_width", list(BarWidth))
-@pytest.mark.parametrize("chart", list(ChartType))
+@pytest.mark.parametrize("chart", CHARTS_1_5)
 def test_panel_gives_every_group_the_same_width(bar_width, chart):
     for count in (2, 4, 6):
         fig = plot(count, canvas_mode=CanvasMode.PANEL, bar_width=bar_width, chart_type=chart)
@@ -112,7 +126,7 @@ def test_panel_heights_match_across_group_counts_with_and_without_brackets(journ
         for count in (2, 3, 5, 6)
         for stats in (False, True)
     ]
-    expected = resolve_figsize(PrismConfig(journal_preset=journal))[1]
+    expected = resolve_figsize(_config(journal_preset=journal))[1]
     for fig in figures:
         assert fig.get_size_inches()[1] == pytest.approx(expected)
         assert plot_area_in(fig)[1] == pytest.approx(plot_area_in(figures[0])[1], abs=0.01)
@@ -122,7 +136,7 @@ def test_panel_without_groups_keeps_the_configured_width():
     from xstars.application.analysis import plot_standard_curve
 
     data = pd.DataFrame({"1": [.1, .11, .09], "10": [1.0, 1.1, .9], "100": [10, 10.1, 9.9]})
-    config = PrismConfig(canvas_mode=CanvasMode.PANEL, preset_elisa_fit_method="linear")
+    config = _config(canvas_mode=CanvasMode.PANEL, preset_elisa_fit_method="linear")
     _, fig = plot_standard_curve(data, config)
     assert fig.get_size_inches() == pytest.approx(resolve_figsize(config))
 
@@ -131,11 +145,11 @@ def test_panel_without_groups_keeps_the_configured_width():
 
 
 @pytest.mark.parametrize("mode", list(CanvasMode))
-@pytest.mark.parametrize("chart", list(ChartType))
+@pytest.mark.parametrize("chart", CHARTS_1_5)
 @pytest.mark.parametrize("fmt", list(AnnotationFormat))
 def test_brackets_sit_inside_an_axis_that_ends_on_a_tick(mode, chart, fmt):
     data = groups(4)
-    config = PrismConfig(
+    config = _config(
         canvas_mode=mode, bar_width=BarWidth.WIDE, chart_type=chart,
         annotation_format=fmt, title="My experiment",
     )
@@ -182,14 +196,14 @@ def test_longer_brackets_sit_above_the_brackets_they_span():
 
 def test_disconnected_comparisons_share_a_lane():
     stats = selected_stats([("G1", "G2", .001), ("G3", "G4", .02)])
-    fig = PlotEngine().plot(groups(4), stats)
+    fig = PlotEngine(_config()).plot(groups(4), stats)
     assert cast(Any, fig.axes[0])._xstars_annotation_layout["lanes"] == 1
     assert len(fig.axes[0].texts) == 2
 
 
 def test_comparisons_sharing_a_group_share_a_lane_without_touching():
     stats = selected_stats([("G1", "G2", .001), ("G2", "G3", .02)])
-    fig = PlotEngine().plot(groups(3), stats)
+    fig = PlotEngine(_config()).plot(groups(3), stats)
     assert cast(Any, fig.axes[0])._xstars_annotation_layout["lanes"] == 1
     first, second = sorted(
         (min(line.get_xdata()), max(line.get_xdata()))
@@ -202,7 +216,7 @@ def test_scientific_label_wider_than_plot_fails_clearly():
     stats = selected_stats([("G1", "G2", .01), ("G3", "G4", .02)])
     # Locally the labels stop fitting below ~2.2 in; stay well under that so
     # font differences between platforms cannot tip the result.
-    config = PrismConfig(fig_width=1.2, fig_height=4, annotation_format=AnnotationFormat.SCIENTIFIC)
+    config = _config(fig_width=1.2, fig_height=4, annotation_format=AnnotationFormat.SCIENTIFIC)
     with pytest.raises(AnnotationLayoutError, match="too wide"):
         PlotEngine(config).plot(groups(4), stats)
 
@@ -210,17 +224,17 @@ def test_scientific_label_wider_than_plot_fails_clearly():
 def test_hide_ns_only_changes_display_not_comparisons():
     stats = selected_stats([("G1", "G2", .001), ("G1", "G3", .7)])
     before = stats.to_dataframe().copy(deep=True)
-    fig = PlotEngine(PrismConfig(show_ns=False)).plot(groups(3), stats)
+    fig = PlotEngine(_config(show_ns=False)).plot(groups(3), stats)
     assert len(fig.axes[0].texts) == 1
     pd.testing.assert_frame_equal(stats.to_dataframe(), before)
     all_ns = selected_stats([("G1", "G2", .7)])
-    fig = PlotEngine(PrismConfig(show_ns=False)).plot(groups(2), all_ns)
+    fig = PlotEngine(_config(show_ns=False)).plot(groups(2), all_ns)
     assert not fig.axes[0].texts
     assert not hasattr(fig.axes[0], "_xstars_annotation_layout")
 
 
 def test_dense_layout_warns_and_reaches_host_status():
-    config = PrismConfig()
+    config = _config()
     with pytest.warns(AnnotationLayoutWarning, match="Dense annotations"):
         result = analyze_dataframe(groups(6), config)
     plan = build_analysis_writeback_plan(
@@ -238,7 +252,7 @@ def test_many_groups_always_render_every_comparison_inside_the_canvas(mode):
     stats = StatsEngine().analyze(data)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", AnnotationLayoutWarning)
-        fig = PlotEngine(PrismConfig(canvas_mode=mode)).plot(data, stats)
+        fig = PlotEngine(_config(canvas_mode=mode)).plot(data, stats)
     labels = [t for t in fig.axes[0].texts if t.get_gid() == "significance_label"]
     assert len(labels) == len(stats.pairs) == 28
     fig.canvas.draw()
@@ -250,14 +264,14 @@ def test_many_groups_always_render_every_comparison_inside_the_canvas(mode):
 
 def test_missing_group_is_not_silently_omitted():
     with pytest.raises(ValueError, match="missing from the plot"):
-        PlotEngine().plot(groups(2), selected_stats([("G1", "Missing", .001)]))
+        PlotEngine(_config()).plot(groups(2), selected_stats([("G1", "Missing", .001)]))
 
 
 def test_negative_data_keeps_its_lower_limit():
     data = groups(3) - 2.0
     stats = StatsEngine().analyze(data)
-    plain = PlotEngine().plot(data)
-    fig = PlotEngine().plot(data, stats)
+    plain = PlotEngine(_config()).plot(data)
+    fig = PlotEngine(_config()).plot(data, stats)
     assert fig.axes[0].get_ylim()[0] == pytest.approx(plain.axes[0].get_ylim()[0])
     assert fig.axes[0].get_ylim()[1] > plain.axes[0].get_ylim()[1]
 
@@ -272,7 +286,7 @@ def test_star_thresholds_match_statistical_engine():
 
 def test_no_warnings_or_band_when_all_comparisons_hidden():
     with warnings.catch_warnings(record=True) as recorded:
-        fig = PlotEngine(PrismConfig(show_ns=False)).plot(
+        fig = PlotEngine(_config(show_ns=False)).plot(
             groups(2), selected_stats([("G1", "G2", .9)]),
         )
     assert not recorded
@@ -284,7 +298,7 @@ def test_no_warnings_or_band_when_all_comparisons_hidden():
 
 @pytest.mark.parametrize("mode", list(CanvasMode))
 def test_png_pdf_export_keeps_full_canvas_even_under_tight_rc(tmp_path, mode):
-    config = PrismConfig(canvas_mode=mode, title="A title")
+    config = _config(canvas_mode=mode, title="A title")
     fig = PlotEngine(config).plot(groups(3), StatsEngine(config).analyze(groups(3)))
     with plt.rc_context({"savefig.bbox": "tight"}):
         export_figure(fig, str(tmp_path / "plot.png"), dpi=100)
@@ -300,12 +314,12 @@ def test_png_pdf_export_keeps_full_canvas_even_under_tight_rc(tmp_path, mode):
 
 
 def test_canvas_mode_survives_render_snapshot_and_worker_override():
-    config = PrismConfig(canvas_mode=CanvasMode.PANEL, bar_width=BarWidth.NARROW)
+    config = _config(canvas_mode=CanvasMode.PANEL, bar_width=BarWidth.NARROW)
     snapshot = _config_snapshot(config)
     assert (snapshot["canvas_mode"], snapshot["bar_width"]) == ("panel", "narrow")
     restored = _config_from_snapshot(snapshot)
     assert (restored.canvas_mode, restored.bar_width) == (CanvasMode.PANEL, BarWidth.NARROW)
-    override = _apply_config_overrides(PrismConfig(), {"canvas_mode": "panel", "bar_width": "wide"})
+    override = _apply_config_overrides(_config(), {"canvas_mode": "panel", "bar_width": "wide"})
     assert (override.canvas_mode, override.bar_width) == (CanvasMode.PANEL, BarWidth.WIDE)
 
 
@@ -313,7 +327,7 @@ def test_canvas_mode_survives_render_snapshot_and_worker_override():
 def test_payload_reexport_preserves_pixel_dimensions(tmp_path, mode):
     from xstars.application.export import persist_render_payload, render_payload_export
 
-    config = PrismConfig(canvas_mode=mode, title="Persisted figure")
+    config = _config(canvas_mode=mode, title="Persisted figure")
     data = groups(3)
     fig = PlotEngine(config).plot(data, StatsEngine(config).analyze(data))
     picture_id = "XSTARS_20261011_abcdef123456"
@@ -336,7 +350,7 @@ def test_excel_xlwings_adapter_does_not_tight_crop_the_canvas(mode):
 
     from xstars.plot_engine import canvas_export_options
 
-    config = PrismConfig(canvas_mode=mode, title="Excel figure")
+    config = _config(canvas_mode=mode, title="Excel figure")
     fig = PlotEngine(config).plot(groups(2), StatsEngine(config).analyze(groups(2)))
     expected = tuple(int(value * 200) for value in fig.get_size_inches())
     with plt.rc_context({"savefig.bbox": "tight"}):
@@ -352,7 +366,7 @@ def test_excel_xlwings_adapter_does_not_tight_crop_the_canvas(mode):
 def test_excel_artifact_restores_canvas_mode_and_accepts_legacy_missing_keys():
     from xstars.artifacts import _config_from_dict, _config_to_dict
 
-    snapshot = _config_to_dict(PrismConfig(canvas_mode=CanvasMode.PANEL, bar_width=BarWidth.WIDE))
+    snapshot = _config_to_dict(_config(canvas_mode=CanvasMode.PANEL, bar_width=BarWidth.WIDE))
     restored = _config_from_dict(snapshot)
     assert (restored.canvas_mode, restored.bar_width) == (CanvasMode.PANEL, BarWidth.WIDE)
     del snapshot["canvas_mode"], snapshot["bar_width"]
@@ -364,7 +378,7 @@ def test_excel_artifact_restores_canvas_mode_and_accepts_legacy_missing_keys():
 def test_excel_standard_curve_rebuild_sizes(mode):
     from xstars.artifacts import build_standard_curve_figure
 
-    config = PrismConfig(canvas_mode=mode)
+    config = _config(canvas_mode=mode)
     figure = build_standard_curve_figure(
         [1, 10, 100], [.1, 1.0, 10.0],
         {"method": "linear", "params": {"slope": .1, "intercept": 0}, "r_squared": 1.0},
@@ -378,7 +392,7 @@ def test_excel_standard_curve_rebuild_sizes(mode):
 
 
 @pytest.mark.parametrize("mode", list(CanvasMode))
-@pytest.mark.parametrize("chart", list(ChartType))
+@pytest.mark.parametrize("chart", CHARTS_1_5)
 def test_fit_data_scales_axis_to_data_and_keeps_plot_area(mode, chart):
     config = {
         "canvas_mode": mode, "chart_type": chart,
@@ -408,14 +422,14 @@ def test_fit_data_scales_axis_to_data_and_keeps_plot_area(mode, chart):
 
 def test_fit_data_puts_the_tallest_value_near_80_percent():
     data = pd.DataFrame({"A": [1.0, 1.1, 0.9], "B": [7.8, 8.0, 7.9]})
-    fig = PlotEngine(PrismConfig(y_axis_scale=YAxisScale.FIT_DATA)).plot(data)
+    fig = PlotEngine(_config(y_axis_scale=YAxisScale.FIT_DATA)).plot(data)
     ax = fig.axes[0]
     assert ax.get_ylim()[1] == pytest.approx(10.0)
 
 
 def test_fit_data_grows_canvas_only_when_brackets_overflow():
     few = plot(3, stats=False, y_axis_scale=YAxisScale.FIT_DATA)
-    one = PlotEngine(PrismConfig(y_axis_scale=YAxisScale.FIT_DATA)).plot(
+    one = PlotEngine(_config(y_axis_scale=YAxisScale.FIT_DATA)).plot(
         groups(3), selected_stats([("G1", "G2", .001)]),
     )
     assert one.get_size_inches() == pytest.approx(few.get_size_inches())
@@ -434,7 +448,7 @@ def test_fit_data_never_warns_about_dense_brackets():
 
 def test_hidden_comparisons_are_not_drawn_but_statistics_keep_them():
     data = groups(4)
-    config = PrismConfig(hidden_comparisons=[["G3", "G1"], ["G2", "G4"]])
+    config = _config(hidden_comparisons=[["G3", "G1"], ["G2", "G4"]])
     stats = StatsEngine(config).analyze(data)
     assert len(stats.pairs) == 6
     fig = PlotEngine(config).plot(data, stats)
@@ -445,7 +459,7 @@ def test_hidden_comparisons_are_not_drawn_but_statistics_keep_them():
 
 def test_hiding_every_comparison_draws_no_brackets():
     data = groups(3)
-    config = PrismConfig(hidden_comparisons=[["G1", "G2"], ["G1", "G3"], ["G2", "G3"]])
+    config = _config(hidden_comparisons=[["G1", "G2"], ["G1", "G3"], ["G2", "G3"]])
     fig = PlotEngine(config).plot(data, StatsEngine(config).analyze(data))
     assert not fig.axes[0].texts
 
@@ -453,7 +467,7 @@ def test_hiding_every_comparison_draws_no_brackets():
 def test_hidden_comparisons_and_y_axis_survive_snapshots_and_artifacts():
     from xstars.artifacts import _config_from_dict, _config_to_dict
 
-    config = PrismConfig(y_axis_scale=YAxisScale.FIT_DATA, hidden_comparisons=[["A", "B"]])
+    config = _config(y_axis_scale=YAxisScale.FIT_DATA, hidden_comparisons=[["A", "B"]])
     restored = _config_from_snapshot(_config_snapshot(config))
     assert restored.y_axis_scale is YAxisScale.FIT_DATA
     assert restored.hidden_comparisons == [["A", "B"]]

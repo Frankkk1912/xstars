@@ -270,6 +270,7 @@ class SettingsDialog:
         chart_labels = {
             ChartType.BAR_SCATTER: "Bar + Scatter",
             ChartType.VIOLIN: "Violin",
+            ChartType.BOX: "Box",
             ChartType.LINE: "Line",
         }
         row = ttk.Frame(chart_frame)
@@ -494,6 +495,7 @@ class SettingsDialog:
         self._jpal_var = tk.StringVar(value=self.config.journal_palette.value)
         jpal_labels = {
             JournalPalette.DEFAULT: "Default",
+            JournalPalette.XSTARS: "XSTARS",
             JournalPalette.NATURE: "Nature",
             JournalPalette.SCIENCE: "Science",
             JournalPalette.CELL: "Cell",

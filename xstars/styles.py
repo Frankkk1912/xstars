@@ -327,6 +327,10 @@ def _adjust_colors(colors: list[str], preset: PalettePreset) -> list[str]:
 
 JOURNAL_PALETTES: dict[JournalPalette, list[str]] = {
     JournalPalette.DEFAULT: list(DEFAULT_PALETTE),
+    JournalPalette.XSTARS: [
+        "#8C9199", "#3A6FB0", "#D65F3C", "#2A9D8F",
+        "#B8860B", "#7B5EA7", "#4AA3D8", "#C0588A",
+    ],
     JournalPalette.NATURE: [
         "#E64B35", "#4DBBD5", "#00A087", "#3C5488",
         "#F39B7F", "#8491B4", "#91D1C2", "#DC0000",
@@ -421,13 +425,26 @@ def figure_style(
     base_theme: BaseTheme = BaseTheme.CLASSIC,
     *,
     named_fonts: bool = False,
+    ink: str | None = None,
+    size_rc: dict | None = None,
 ) -> Iterator[None]:
     """Build a figure in this style; other threads wait until it is done.
 
     With *named_fonts*, text records the installed font names, so the
-    saved file shows the same font the layout was measured with.
+    saved file shows the same font the layout was measured with. *ink*
+    colors the axes, ticks and text, except in the Dark theme. *size_rc*
+    replaces the default type sizes and line widths when no journal preset
+    is chosen.
     """
     rc = get_theme_rcparams(base_theme, preset)
+    if size_rc and preset not in JOURNAL_PRESETS:
+        rc.update(size_rc)
+    if ink is not None and base_theme is not BaseTheme.DARK:
+        rc.update({
+            key: ink
+            for key in ("text.color", "axes.labelcolor", "axes.edgecolor",
+                        "xtick.color", "ytick.color")
+        })
     if named_fonts:
         rc["font.family"] = font_family(rc["font.sans-serif"])
     with STYLE_LOCK, mpl.rc_context(rc=rc):
