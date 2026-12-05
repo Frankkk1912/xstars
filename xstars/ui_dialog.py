@@ -13,7 +13,8 @@ from __future__ import annotations
 
 import tkinter as tk
 from collections.abc import Callable
-from dataclasses import dataclass
+from contextlib import suppress
+from dataclasses import dataclass, field
 from tkinter import filedialog, messagebox
 from typing import Any
 
@@ -54,6 +55,8 @@ from .config import (
     posthoc_choices,
 )
 from .control import find_control_group, is_control_name
+from .last_run import save_last_run
+from .presets.reference import find_reference
 from .tools.concentration import DoseHeaders, parse_dose_headers
 
 METHOD_LABELS = {
@@ -102,6 +105,8 @@ class SelectionSummary:
     label: str
     has_label_column: bool
     payload: Any
+    # Labels in the first column (protein / gene names), in sheet order.
+    row_labels: list[str] = field(default_factory=list)
 
 
 def selection_banner(groups: list[str], sizes: dict[str, int], label: str | None) -> str:
@@ -176,9 +181,11 @@ class SettingsDialog:
         *,
         selection_label: str | None = None,
         request_selection: Callable[[], SelectionSummary | None] | None = None,
+        row_labels: list[str] | None = None,
     ) -> None:
         self.group_names = group_names
         self.group_sizes = group_sizes
+        self.row_labels = list(dict.fromkeys(row_labels or []))
         self.selection_label = selection_label
         self.request_selection = request_selection
         self.selected_payload: Any = None
@@ -579,10 +586,14 @@ class SettingsDialog:
         )
         self._wb_control_combo.pack(fill="x", padx=8, pady=2)
         self._wb_ref_var = tk.BooleanVar(value=self.config.preset_has_reference)
-        ttk.Checkbutton(
+        self._wb_ref_check = ttk.Checkbutton(
             self._wb_frame, text="Has reference protein (e.g. GAPDH)",
-            variable=self._wb_ref_var,
-        ).pack(anchor="w", padx=8)
+            variable=self._wb_ref_var, command=self._sync_reference_rows,
+        )
+        self._wb_ref_check.pack(anchor="w", padx=8)
+        self._wb_reference_row, self._wb_reference_var, self._wb_reference_combo = (
+            self._reference_row(ttk, self._wb_frame, self.config.preset_reference_protein)
+        )
 
         # -- qPCR sub-frame --
         self._qpcr_frame = ttk.Frame(exp_frame)
@@ -594,11 +605,15 @@ class SettingsDialog:
         )
         self._qpcr_control_combo.pack(fill="x", padx=8, pady=2)
         self._qpcr_ref_var = tk.BooleanVar(value=self.config.preset_has_reference)
-        ttk.Checkbutton(
+        self._qpcr_ref_check = ttk.Checkbutton(
             self._qpcr_frame, text="Has reference gene (e.g. GAPDH)",
             variable=self._qpcr_ref_var,
             command=self._on_qpcr_ref_toggle,
-        ).pack(anchor="w", padx=8)
+        )
+        self._qpcr_ref_check.pack(anchor="w", padx=8)
+        self._qpcr_reference_row, self._qpcr_reference_var, self._qpcr_reference_combo = (
+            self._reference_row(ttk, self._qpcr_frame, self.config.preset_reference_gene)
+        )
         self._qpcr_format_frame = ttk.Frame(self._qpcr_frame)
         self._qpcr_format_var = tk.StringVar(value=self.config.preset_input_format)
         ttk.Radiobutton(
@@ -895,8 +910,16 @@ class SettingsDialog:
         had_data = bool(self.group_names)
         self.group_names = summary.group_names
         self.group_sizes = summary.group_sizes
+        self.row_labels = list(dict.fromkeys(summary.row_labels))
         self.selection_label = summary.label
         self.selected_payload = summary.payload
+        for var, combo in (
+            (self._wb_reference_var, self._wb_reference_combo),
+            (self._qpcr_reference_var, self._qpcr_reference_combo),
+        ):
+            combo.configure(values=self.row_labels)
+            if var.get() not in self.row_labels:
+                var.set(find_reference(self.row_labels) if self.row_labels else "")
         self._summary_label.configure(text=selection_banner(
             self.group_names, self.group_sizes, self.selection_label
         ))
@@ -1145,6 +1168,37 @@ class SettingsDialog:
             self._qpcr_format_frame.pack_forget()
         else:
             self._qpcr_format_frame.pack(fill="x", pady=2)
+        self._sync_reference_rows()
+
+    def _reference_row(self, ttk, parent, saved: str):
+        """Reference protein / gene picker, shown for labeled rows only."""
+        row = ttk.Frame(parent)
+        ttk.Label(row, text="Reference:").pack(side="left")
+        initial = saved if saved in self.row_labels else (
+            find_reference(self.row_labels) if self.row_labels else ""
+        )
+        var = tk.StringVar(value=initial)
+        combo = ttk.Combobox(
+            row, textvariable=var, values=self.row_labels, state="readonly", width=20,
+        )
+        combo.pack(side="left", padx=(8, 0))
+        return row, var, combo
+
+    def _sync_reference_rows(self) -> None:
+        for row, check, ref_var in (
+            (self._wb_reference_row, self._wb_ref_check, self._wb_ref_var),
+            (self._qpcr_reference_row, self._qpcr_ref_check, self._qpcr_ref_var),
+        ):
+            if self.row_labels and ref_var.get():
+                row.pack(fill="x", padx=8, pady=2, after=check)
+            else:
+                row.pack_forget()
+
+    def _reference_choice(self, ref_var, choice_var) -> str:
+        """The chosen reference, or "" when the rows have no labels."""
+        if not (self.row_labels and ref_var.get()):
+            return ""
+        return choice_var.get()
 
     def _cck8_doses(self) -> tuple[DoseHeaders | None, str]:
         """Concentrations in the headers, or None and the reason there are none."""
@@ -1279,6 +1333,8 @@ class SettingsDialog:
         # Collect preset-specific fields
         preset_control = ""
         preset_has_ref = False
+        preset_reference_protein = ""
+        preset_reference_gene = ""
         preset_input_fmt = "delta_ct"
         preset_blank = ""
         preset_readout = ViabilityReadout.VIABILITY
@@ -1289,9 +1345,15 @@ class SettingsDialog:
         if exp_val == "wb":
             preset_control = self._wb_control_var.get()
             preset_has_ref = self._wb_ref_var.get()
+            preset_reference_protein = self._reference_choice(
+                self._wb_ref_var, self._wb_reference_var
+            )
         elif exp_val == "qpcr":
             preset_control = self._qpcr_control_var.get()
             preset_has_ref = self._qpcr_ref_var.get()
+            preset_reference_gene = self._reference_choice(
+                self._qpcr_ref_var, self._qpcr_reference_var
+            )
             if not preset_has_ref:
                 preset_input_fmt = self._qpcr_format_var.get()
             preset_qpcr_error_space = QPCRErrorSpace(
@@ -1362,6 +1424,8 @@ class SettingsDialog:
             experiment_preset=exp_preset,
             preset_control_group=preset_control,
             preset_has_reference=preset_has_ref,
+            preset_reference_protein=preset_reference_protein,
+            preset_reference_gene=preset_reference_gene,
             preset_input_format=preset_input_fmt,
             preset_qpcr_error_space=preset_qpcr_error_space,
             preset_blank_group=preset_blank,
@@ -1374,6 +1438,8 @@ class SettingsDialog:
         )
         # Persist settings for next session
         self.result.save()
+        with suppress(OSError):
+            save_last_run(self.result, self.group_names, bool(self.row_labels))
         self._root.destroy()
 
     def _on_cancel(self) -> None:

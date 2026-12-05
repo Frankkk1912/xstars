@@ -1,0 +1,19 @@
+						
+"Number of families"	1					
+"Number of comparisons per family"	3					
+Alpha	0.05					
+						
+"Dunn's multiple comparisons test"	"Mean rank diff."	Significant?	Summary	"Adjusted P Value"		
+"  Control vs. Low"	2.333333333	No	ns	>0.999999999999999	A-B	
+"  Control vs. High"	1.666666667	No	ns	>0.999999999999999	A-C	
+"  Low vs. High"	-0.6666666667	No	ns	>0.999999999999999	B-C	
+						
+"Test details"	"Mean rank 1"	"Mean rank 2"	"Mean rank diff."	n1	n2	Z
+"  Control vs. Low"	10.83333333	8.500000000	2.333333333	6	6	0.7570332986
+"  Control vs. High"	10.83333333	9.166666667	1.666666667	6	6	0.5407380704
+"  Low vs. High"	8.500000000	9.166666667	-0.6666666667	6	6	0.2162952282
+						
+"Compact letter display"						
+"  High"	A					
+"  Control"	A					
+"  Low"	A					

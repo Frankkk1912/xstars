@@ -48,6 +48,8 @@
 
 ### ⚡ Quick Run — One click, instant figure
 
+Quick Run repeats the last analysis you ran from the settings window, with the same preset, control, blank, reference and statistical test. Set up the first plate of a series once, then each of the others takes one click.
+
 ![Quick Run Demo](assets/quick_run.gif)
 
 ---
@@ -67,6 +69,23 @@
 | **⏱️ Learning time** | 🟢 Minutes | 🟡 Hours | 🔴 Weeks |
 
 > 💬 XSTARS is not trying to replace Prism for every use case. It focuses on the **most common lab scenario**: you finished an experiment, your data is in Excel, and you need a publication-quality figure with correct statistics — fast.
+
+---
+
+## ✅ Validation — Checked against R and GraphPad Prism
+
+The statistics for three or more groups were run on the same five data sets in XSTARS, R and GraphPad Prism 11.2, and every number was compared:
+
+| Reference | Compared | Result |
+| --- | --- | --- |
+| R 4.5 (rstatix, multcomp, car, mvtnorm) | 167 p-values and statistics | all agree |
+| GraphPad Prism 11.2 | 216 p-values, statistics and epsilons | all agree |
+
+- **Compared:** Welch's ANOVA with Games-Howell or Dunnett T3; one-way ANOVA with Tukey, Dunnett, Holm-Šídák or Bonferroni; Kruskal-Wallis with Dunn; repeated-measures ANOVA (Geisser-Greenhouse) with paired t-tests; Friedman with Dunn.
+- **One difference:** for small Kruskal-Wallis and Friedman tests without ties, Prism gives an exact p-value; XSTARS, like R, uses the chi-square approximation. The test statistics agree.
+- **Two groups:** the t-tests, Mann-Whitney and Wilcoxon call SciPy directly.
+- **Presets:** the fold change, ΔΔCt, IC50 and standard-curve calculations are covered by the test suite but have not been compared with another program.
+- **Check it yourself:** the data, scripts, R and Prism output and the tolerances are in [validation/stats](validation/stats/README.md). The test suite reruns both comparisons.
 
 ---
 
@@ -96,7 +115,7 @@ Shapiro-Wilk and Brown-Forsythe are reported in the results but do not pick the 
 - **Compare:** each group vs the control, or all pairs. When exactly one group is named like a control (Control, Vehicle, NC, siNC, DMSO, Mock, 对照组, …), or a preset names one, new figures compare with it; otherwise all pairs. Comparisons with a control are corrected for those comparisons only.
 - **Paired:** each row is one subject or experiment, for any number of groups. Rows with a missing value are left out and counted.
 
-Below each comparisons table, the results sheet lists the test, whether Auto or you chose it, the overall test, and the normality and equal-variance tests. The test choice is kept with each figure but not saved as a default. Every test is checked against R ([validation/stats](validation/stats/README.md)).
+Below each comparisons table, the results sheet lists the test, whether Auto or you chose it, the overall test, and the normality and equal-variance tests. The test choice is kept with each figure but not saved as a default; Quick Run repeats it with the rest of the last analysis.
 
 Significance brackets (`*`, `**`, `***`, `****`, or exact p-values) are drawn automatically. ✨
 
@@ -122,13 +141,13 @@ Built-in workflows for common lab assays — no manual calculation needed:
 
 - Normalize band intensities → fold change
 - Reference protein correction (e.g., GAPDH) per lane
-- Multi-target labeled mode: one figure per protein, automatic reference normalization
+- Multi-target labeled mode: one figure per protein, automatic reference normalization. The reference protein (GAPDH, β-actin, tubulin, …) is recognised by name and can be changed in the settings window
 
 🧬 **qPCR (ΔΔCt)**
 
 - Accepts ΔCt or raw Ct input
 - Automatic ΔΔCt → 2^(−ΔΔCt) fold change calculation
-- Multi-gene labeled mode with reference gene normalization
+- Multi-gene labeled mode with reference gene normalization. The reference gene (GAPDH, ACTB, 18S, U6, …) is recognised by name and can be changed in the settings window
 
 💊 **CCK-8 — Viability / Inhibition** (also MTT, CellTiter-Glo and similar)
 
@@ -141,7 +160,7 @@ Built-in workflows for common lab assays — no manual calculation needed:
 🧫 **ELISA**
 
 - Standard curve fitting (4PL/linear)
-- Sample concentration back-calculation
+- Sample concentration back-calculation. Samples outside the standards are shown as `<low` or `>high` instead of being extrapolated, and are left out of the statistics
 - Supports manual parameter input for existing curves
 
 ### 🔬 Western Blot — Band quantification to fold change

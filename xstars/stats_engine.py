@@ -535,7 +535,9 @@ class StatsEngine:
                         ps.append(float(stats.studentized_range.sf(q, k, df)))
                     else:
                         stats_.append(t)
-                        ps.append(_max_modulus_p(t, len(idx), df))
+                        # Welch df rounded to the nearest whole number, as in
+                        # Dunnett's tables and GraphPad Prism.
+                        ps.append(_max_modulus_p(t, len(idx), float(np.floor(df + 0.5))))
             else:
                 n_total = sum(sizes)
                 df_error = n_total - k

@@ -1,0 +1,19 @@
+								
+"Number of families"	1							
+"Number of comparisons per family"	3							
+Alpha	0.05							
+								
+"Games-Howell's multiple comparisons test"	"Mean diff."	"95.00% CI of diff."	"Below threshold?"	Summary	"Adjusted P Value"			
+"  Control vs. Low"	0.3986606224	"-1.264062304 to 2.061383549"	No	ns	0.779400806429052	A-B		
+"  Control vs. High"	-0.09042669508	"-3.712238146 to 3.531384756"	No	ns	0.997011586559797	A-C		
+"  Low vs. High"	-0.4890873174	"-4.097426081 to 3.119251446"	No	ns	0.907891712495345	B-C		
+								
+"Test details"	"Mean 1"	"Mean 2"	"Mean diff."	"SE of diff."	n1	n2	t	DF
+"  Control vs. Low"	10.39403623	9.995375607	0.3986606224	0.5835123832	6	6	0.6832085039	8.107575355
+"  Control vs. High"	10.39403623	10.48446292	-0.09042669508	1.227043383	6	6	0.07369478240	6.936271003
+"  Low vs. High"	9.995375607	10.48446292	-0.4890873174	1.158074350	6	6	0.4223280805	5.698739250
+								
+"Compact letter display"								
+"  High"	A							
+"  Control"	A							
+"  Low"	A							

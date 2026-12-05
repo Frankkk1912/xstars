@@ -1,0 +1,16 @@
+								
+"Number of families"	1							
+"Number of comparisons per family"	4							
+Alpha	0.05							
+								
+"Holm-Šídák's multiple comparisons test"	"Mean diff."	"Below threshold?"	Summary	"Adjusted P Value"	A-?			
+"  NC vs. G1"	-1.433333333	No	ns	0.854681452288698	B	G1		
+"  NC vs. G2"	-4.350000000	No	ns	0.450707162624914	C	G2		
+"  NC vs. G3"	0.06666666667	No	ns	0.981481189011882	D	G3		
+"  NC vs. G4"	-6.000000000	No	ns	0.205429751934022	E	G4		
+								
+"Test details"	"Mean 1"	"Mean 2"	"Mean diff."	"SE of diff."	n1	n2	t	DF
+"  NC vs. G1"	20.40000000	21.83333333	-1.433333333	2.838086582	5	6	0.5050350973	21
+"  NC vs. G2"	20.40000000	24.75000000	-4.350000000	3.144098781	5	4	1.383544317	21
+"  NC vs. G3"	20.40000000	20.33333333	0.06666666667	2.838086582	5	6	0.02349000453	21
+"  NC vs. G4"	20.40000000	26.40000000	-6.000000000	2.964284758	5	5	2.024097038	21

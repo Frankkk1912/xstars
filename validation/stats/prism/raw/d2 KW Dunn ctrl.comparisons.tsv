@@ -1,0 +1,14 @@
+						
+"Number of families"	1					
+"Number of comparisons per family"	3					
+Alpha	0.05					
+						
+"Dunn's multiple comparisons test"	"Mean rank diff."	Significant?	Summary	"Adjusted P Value"	A-?	
+"  Vehicle vs. A"	-4.966666667	No	ns	0.850639316233332	B	A
+"  Vehicle vs. B"	-5.942857143	No	ns	0.553556874699389	C	B
+"  Vehicle vs. C"	-14.80000000	Yes	**	0.002064606821874	D	C
+						
+"Test details"	"Mean rank 1"	"Mean rank 2"	"Mean rank diff."	n1	n2	Z
+"  Vehicle vs. A"	6.200000000	11.16666667	-4.966666667	5	6	1.072386567
+"  Vehicle vs. B"	6.200000000	12.14285714	-5.942857143	5	7	1.326968937
+"  Vehicle vs. C"	6.200000000	21.00000000	-14.80000000	5	8	3.394236520

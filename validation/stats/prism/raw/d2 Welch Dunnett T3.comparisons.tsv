@@ -1,0 +1,14 @@
+								
+"Number of families"	1							
+"Number of comparisons per family"	3							
+Alpha	0.05							
+								
+"Dunnett's T3 multiple comparisons test"	"Mean diff."	"95.00% CI of diff."	"Below threshold?"	Summary	"Adjusted P Value"	A-?		
+"  Vehicle vs. A"	-1.243047804	"-2.666410842 to 0.1803152341"	No	ns	0.082931628027648	B	A	
+"  Vehicle vs. B"	-0.9416039459	"-4.190644801 to 2.307436909"	No	ns	0.740312039585979	C	B	
+"  Vehicle vs. C"	-2.751248010	"-3.640410100 to -1.862085920"	Yes	****	0.000015645235448	D	C	
+								
+"Test details"	"Mean 1"	"Mean 2"	"Mean diff."	"SE of diff."	n1	n2	t	DF
+"  Vehicle vs. A"	5.132795272	6.375843075	-1.243047804	0.4458336784	5	6	2.788142449	6.349782391
+"  Vehicle vs. B"	5.132795272	6.074399217	-0.9416039459	1.017682627	5	7	0.9252432151	6.289124220
+"  Vehicle vs. C"	5.132795272	7.884043282	-2.751248010	0.3143186971	5	8	8.753052351	10.40217336

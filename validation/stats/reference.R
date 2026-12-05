@@ -51,3 +51,7 @@ for (ds in unique(d$dataset)) {
   }
 }
 write.csv(do.call(rbind, res), args[2], row.names = FALSE)
+# R and package versions, next to the output: r_ref.csv -> r_ref_versions.txt
+pkgs <- c("rstatix", "multcomp", "mvtnorm", "car")
+writeLines(c(R.version.string, paste(pkgs, sapply(pkgs, function(p) as.character(packageVersion(p))))),
+           sub("\\.csv$", "_versions.txt", args[2]))

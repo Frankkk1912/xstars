@@ -1,0 +1,12 @@
+								
+"Number of families"	1							
+"Number of comparisons per family"	2							
+Alpha	0.05							
+								
+"Bonferroni's multiple comparisons test"	"Mean diff."	"95.00% CI of diff."	"Below threshold?"	Summary	"Adjusted P Value"	A-?		
+"  Control vs. A"	-0.8884155146	"-2.019759340 to 0.2429283107"	No	ns	0.111119255003077	B	A	
+"  Control vs. B"	-1.101515297	"-3.064371310 to 0.8613407167"	No	ns	0.272057588981502	C	B	
+								
+"Test details"	"Mean 1"	"Mean 2"	"Mean diff."	"SE of diff."	n1	n2	t	DF
+"  Control vs. A"	3.128970807	4.017386322	-0.8884155146	0.3576374975	6	6	2.484122948	5
+"  Control vs. B"	3.128970807	4.230486104	-1.101515297	0.6204929897	6	6	1.775226014	5

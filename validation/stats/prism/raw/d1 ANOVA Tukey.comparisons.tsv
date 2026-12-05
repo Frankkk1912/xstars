@@ -1,0 +1,19 @@
+								
+"Number of families"	1							
+"Number of comparisons per family"	3							
+Alpha	0.05							
+								
+"Tukey's multiple comparisons test"	"Mean diff."	"95.00% CI of diff."	"Below threshold?"	Summary	"Adjusted P Value"			
+"  Control vs. Low"	0.3986606224	"-2.278648945 to 3.075970190"	No	ns	0.921275819978299	A-B		
+"  Control vs. High"	-0.09042669508	"-2.767736262 to 2.586882872"	No	ns	0.995766920710005	A-C		
+"  Low vs. High"	-0.4890873174	"-3.166396885 to 2.188222250"	No	ns	0.884217278250709	B-C		
+								
+"Test details"	"Mean 1"	"Mean 2"	"Mean diff."	"SE of diff."	n1	n2	q	DF
+"  Control vs. Low"	10.39403623	9.995375607	0.3986606224	1.030737336	6	6	0.5469785943	15
+"  Control vs. High"	10.39403623	10.48446292	-0.09042669508	1.030737336	6	6	0.1240691049	15
+"  Low vs. High"	9.995375607	10.48446292	-0.4890873174	1.030737336	6	6	0.6710476992	15
+								
+"Compact letter display"								
+"  High"	A							
+"  Control"	A							
+"  Low"	A							
