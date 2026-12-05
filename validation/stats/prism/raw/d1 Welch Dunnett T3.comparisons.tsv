@@ -1,0 +1,12 @@
+								
+"Number of families"	1							
+"Number of comparisons per family"	2							
+Alpha	0.05							
+								
+"Dunnett's T3 multiple comparisons test"	"Mean diff."	"95.00% CI of diff."	"Below threshold?"	Summary	"Adjusted P Value"	A-?		
+"  Control vs. Low"	0.3986606224	"-1.187394847 to 1.984716092"	No	ns	0.752432917347356	B	Low	
+"  Control vs. High"	-0.09042669508	"-3.526614169 to 3.345760778"	No	ns	0.996550599645926	C	High	
+								
+"Test details"	"Mean 1"	"Mean 2"	"Mean diff."	"SE of diff."	n1	n2	t	DF
+"  Control vs. Low"	10.39403623	9.995375607	0.3986606224	0.5835123832	6	6	0.6832085039	8.107575355
+"  Control vs. High"	10.39403623	10.48446292	-0.09042669508	1.227043383	6	6	0.07369478240	6.936271003

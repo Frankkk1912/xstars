@@ -1,0 +1,20 @@
+	
+"Table Analyzed"	d1
+"Data sets analyzed"	A-C
+"Distribution assumption"	"Normal (Gaussian)"
+	
+"Brown-Forsythe ANOVA test"	
+"  F* (DFn, DFd)"	"0.1274806233 (2.000000000, 7.734067993)"
+"  P value"	0.882122425478602
+"  P value summary"	ns
+"  Significant diff. among means (P < 0.05)?"	No
+	
+"Welch's ANOVA test"	
+"  W (DFn, DFd)"	"0.2689387667 (2.000000000, 8.549087505)"
+"  P value"	0.770421617025068
+"  P value summary"	ns
+"  Significant diff. among means (P < 0.05)?"	No
+	
+"Data summary"	
+"  Number of treatments (columns)"	3
+"  Number of values (total)"	18

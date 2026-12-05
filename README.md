@@ -39,7 +39,7 @@
 | | What it means |
 | --- | --- |
 | 🔄 **Zero Switching** | Select data in Excel → click → figure appears in Excel. Your data never leaves |
-| 🧠 **Zero Barrier** | Auto-detects normality & variance → picks the right test → draws significance brackets. You don't choose |
+| 🧠 **Zero Barrier** | Picks a robust test, finds your control group and draws significance brackets. You don't have to choose, but you can |
 | 💰 **Zero Cost** | Free and open-source. One installer, no Python required, no license fees |
 
 ---
@@ -48,7 +48,7 @@
 
 ### ⚡ Quick Run — One click, instant figure
 
-Quick Run repeats the last analysis you ran from the settings window, with the same preset, control, blank and reference. Set up the first plate of a series once, then each of the others takes one click.
+Quick Run repeats the last analysis you ran from the settings window, with the same preset, control, blank, reference and statistical test. Set up the first plate of a series once, then each of the others takes one click.
 
 ![Quick Run Demo](assets/quick_run.gif)
 
@@ -72,6 +72,23 @@ Quick Run repeats the last analysis you ran from the settings window, with the s
 
 ---
 
+## ✅ Validation — Checked against R and GraphPad Prism
+
+The statistics for three or more groups were run on the same five data sets in XSTARS, R and GraphPad Prism 11.2, and every number was compared:
+
+| Reference | Compared | Result |
+| --- | --- | --- |
+| R 4.5 (rstatix, multcomp, car, mvtnorm) | 167 p-values and statistics | all agree |
+| GraphPad Prism 11.2 | 216 p-values, statistics and epsilons | all agree |
+
+- **Compared:** Welch's ANOVA with Games-Howell or Dunnett T3; one-way ANOVA with Tukey, Dunnett, Holm-Šídák or Bonferroni; Kruskal-Wallis with Dunn; repeated-measures ANOVA (Geisser-Greenhouse) with paired t-tests; Friedman with Dunn.
+- **One difference:** for small Kruskal-Wallis and Friedman tests without ties, Prism gives an exact p-value; XSTARS, like R, uses the chi-square approximation. The test statistics agree.
+- **Two groups:** the t-tests, Mann-Whitney and Wilcoxon call SciPy directly.
+- **Presets:** the fold change, ΔΔCt, IC50 and standard-curve calculations are covered by the test suite but have not been compared with another program.
+- **Check it yourself:** the data, scripts, R and Prism output and the tolerances are in [validation/stats](validation/stats/README.md). The test suite reruns both comparisons.
+
+---
+
 ## 🧰 Features
 
 ### 📊 Chart Types
@@ -82,23 +99,23 @@ Quick Run repeats the last analysis you ran from the settings window, with the s
 
 ### 🤖 Automatic Statistical Testing
 
-No more guessing which test to use. XSTARS runs a decision tree on your data:
+No more guessing which test to use. By default (Auto) XSTARS uses tests that stay correct when the group SDs differ:
 
-```
-For each group: Shapiro-Wilk normality test
-       ↓
-Across groups: Levene's test for equal variance
-       ↓
-Auto-select the appropriate test:
-```
+| | 2 Groups | ≥ 3 Groups |
+| --- | --- | --- |
+| Unpaired | Welch's t-test | Welch's ANOVA + Games-Howell (all pairs) or Dunnett T3 (vs control) |
+| Paired | Paired t-test | Repeated-measures ANOVA (Geisser-Greenhouse) + paired t-tests with Holm |
 
-| Condition | 2 Groups | ≥ 3 Groups |
-| ----------- | ---------- | ------------ |
-| Normal + Equal variance | t-test | ANOVA + Tukey HSD |
-| Normal + Unequal variance | Welch's t-test | Welch's ANOVA + Games-Howell |
-| Non-normal | Mann–Whitney U | Kruskal–Wallis + Dunn |
-| Paired (normal) | Paired t-test | — |
-| Paired (non-normal) | Wilcoxon signed-rank | — |
+Shapiro-Wilk and Brown-Forsythe are reported in the results but do not pick the test: with a few values per group they are unreliable, and switching tests on their outcome distorts the error rate.
+
+**Choose the test** in Run Analysis → Figure → **Statistics**:
+
+- **Test:** Auto, Parametric (unequal SD), Parametric (equal SD) for the classic t-test and ANOVA + Tukey or Dunnett, or Nonparametric (Mann–Whitney, Kruskal–Wallis + Dunn; Wilcoxon or Friedman + Dunn when paired).
+- **Post-hoc:** only the tests that fit the other choices. There is no uncorrected option.
+- **Compare:** each group vs the control, or all pairs. When exactly one group is named like a control (Control, Vehicle, NC, siNC, DMSO, Mock, 对照组, …), or a preset names one, new figures compare with it; otherwise all pairs. Comparisons with a control are corrected for those comparisons only.
+- **Paired:** each row is one subject or experiment, for any number of groups. Rows with a missing value are left out and counted.
+
+Below each comparisons table, the results sheet lists the test, whether Auto or you chose it, the overall test, and the normality and equal-variance tests. The test choice is kept with each figure but not saved as a default; Quick Run repeats it with the rest of the last analysis.
 
 Significance brackets (`*`, `**`, `***`, `****`, or exact p-values) are drawn automatically. ✨
 
@@ -112,11 +129,9 @@ Significance brackets (`*`, `**`, `***`, `****`, or exact p-values) are drawn au
 - **Fit brackets** (default): the y-axis extends up through the significance brackets to the next round tick. The image keeps its size; with many comparisons the bars get shorter.
 - **Fit data (brackets above):** the y-axis is scaled so the tallest value fills about 80% of it (e.g. a maximum of 8 gives an axis to 10). Brackets start just above the data and may continue above the axis; the image grows taller instead of the bars getting shorter.
 
-**Choose brackets…** (under Comparison Mode) lets you untick individual comparisons. Like *Show "ns" labels*, this only hides brackets: p-values, multiple-comparison correction and the statistics table still include every comparison. The choice is kept with each figure but not saved as a global default, because group names change between datasets.
+**Choose brackets…** (under Statistics) lets you untick individual comparisons. Like *Show "ns" labels*, this only hides brackets: p-values, multiple-comparison correction and the statistics table still include every comparison. The choice is kept with each figure but not saved as a global default, because group names change between datasets.
 
 Brackets are stacked compactly: shorter comparisons sit lower, and comparisons that don't overlap share a row. Every selected comparison is always drawn. With many comparisons XSTARS shows a notice suggesting a taller figure, hiding `ns`, or comparing against a control. Hiding `ns` changes display only, not p-values or multiple-comparison correction. Exports keep the full canvas instead of tightly cropping it.
-
-> ⚠️ **Small samples (N < 5):** Normality tests are unreliable at very small N — XSTARS skips the test and assumes normality.
 
 ### 🧪 Experiment Presets
 
@@ -205,7 +220,7 @@ XSTARS provides a standalone distribution for **Kingsoft WPS Spreadsheet**:
 
 ### macOS: 📦 Installer (Recommended — no Python needed)
 
-On an Apple Silicon Mac, download `XSTARS_MacOS_Setup_v1.4.5.pkg`, double-click it, and follow Installer. The per-user package includes Python 3.12, all dependencies, the Excel startup add-in, and the xlwings bridge—there is no Python environment or manual VBA import to prepare. See the [macOS Installer Guide](docs/macos-installer.md) for requirements, unsigned-package release options, and uninstall instructions. WPS for Mac is not supported.
+On an Apple Silicon Mac, download `XSTARS_MacOS_Setup_v1.5.0.pkg`, double-click it, and follow Installer. The per-user package includes Python 3.12, all dependencies, the Excel startup add-in, and the xlwings bridge—there is no Python environment or manual VBA import to prepare. See the [macOS Installer Guide](docs/macos-installer.md) for requirements, unsigned-package release options, and uninstall instructions. WPS for Mac is not supported.
 
 #### macOS Developer Mode (source-debugging fallback)
 
@@ -264,7 +279,7 @@ All options are in a tabbed dialog:
 
 | Tab | Options |
 | ----- | --------- |
-| **⚡ General** | Chart type, error bars, data points, paired mode, annotation format, comparison mode |
+| **⚡ Figure** | Chart type, error bars, data points, annotation format, statistics (test, post-hoc, comparisons, paired) |
 | **🎨 Theme** | Base Theme · Layout · Palette · Color Style (each independently adjustable from the ribbon) |
 | **🧪 Preset** | Experiment type (WB / qPCR / CCK-8 / ELISA) and specific options |
 | **📤 Export** | Output format, DPI, file path |

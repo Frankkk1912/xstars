@@ -15,7 +15,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 from xstars.application import ContractError, ErrorCode, SelectionPayload, WritebackPlan
-from xstars.config import ExperimentPreset, PrismConfig
+from xstars.config import ComparisonMode, ExperimentPreset, PrismConfig, StatsMethod
 from xstars.data_handler import DataHandler
 
 _analysis = import_module("xstars.application.analysis")
@@ -142,15 +142,18 @@ class ApplicationAnalysisTests(unittest.TestCase):
             result.writeback_plan.images[0].anchor_cell,
             result.writeback_plan.images[1].anchor_cell,
         )
+        # Per target: name, comparisons, test summary, processed-data title, data.
         self.assertEqual(
             [
                 result.writeback_plan.tables[index].values[0][0]
-                for index in (0, 2, 4, 6)
+                for index in (0, 2, 3, 5, 7, 8)
             ],
             [
                 "Target-A",
+                "Test",
                 "Processed Data — Target-A",
                 "Target-B",
+                "Test",
                 "Processed Data — Target-B",
             ],
         )
@@ -212,7 +215,12 @@ class ApplicationAnalysisTests(unittest.TestCase):
         self.assertEqual(len(result.stats_result.pairs), 1)
         self.assertIsNotNone(result.figure)
         self.assertEqual(result.writeback_plan.tables[0].start_cell, "D10")
-        self.assertEqual(result.writeback_plan.images[0].anchor_cell, "D13")
+        # The test summary sits below the comparisons, then the picture.
+        summary = result.writeback_plan.tables[1]
+        self.assertEqual(summary.start_cell, "D13")
+        self.assertEqual(summary.values[0], ["Test", "Welch's t-test"])
+        self.assertEqual(summary.values[1], ["Chosen by", "Auto"])
+        self.assertEqual(result.writeback_plan.images[0].anchor_cell, "D18")
         self.assertEqual(result.writeback_plan.images[0].name, "XSTARS_Plot_7")
         self.assertEqual(result.writeback_plan.images[0].source_key, "primary_figure")
         self.assertTrue(result.writeback_plan.status_message.startswith("XSTARS: "))
@@ -288,7 +296,8 @@ class ApplicationAnalysisTests(unittest.TestCase):
                     include_processed_data=True,
                 )
                 self.assertGreaterEqual(len(result.writeback_plan.tables), 2)
-                self.assertIn(expected_label, config.y_label)
+                self.assertIn(expected_label, result.render_config.y_label)
+                self.assertEqual(config.y_label, "Value")
                 self.assertIsNotNone(result.preset)
 
     def test_elisa_rejects_standard_headers_without_od_rows_with_context(self):
@@ -429,7 +438,8 @@ class ApplicationAnalysisTests(unittest.TestCase):
         self.assertEqual(curve.writeback_plan.images[0].source_key, "primary_figure")
 
         elisa = elisa_selections(standard, samples, config, output_start_cell="A8")
-        self.assertEqual(config.experiment_preset, ExperimentPreset.ELISA)
+        self.assertEqual(config.experiment_preset, ExperimentPreset.NONE)
+        self.assertEqual(elisa.render_config.experiment_preset, ExperimentPreset.ELISA)
         self.assertEqual(list(elisa.transformed_data.columns), ["Control", "Treatment"])
         self.assertEqual(
             elisa.writeback_plan.tables[0].values, [["Standard Curve Results"]]
@@ -584,6 +594,9 @@ class QPCRStatsSpaceTests(unittest.TestCase):
             experiment_preset=ExperimentPreset.QPCR,
             preset_input_format="delta_ct",
             preset_control_group="Control",
+            # Pin the method so the manual Tukey check stays comparable.
+            stats_method=StatsMethod.EQUAL_VARIANCE,
+            comparisons=ComparisonMode.ALL_PAIRS,
         )
 
         result = analyze_selection(payload, config, output_start_cell="A10")
@@ -629,6 +642,9 @@ class QPCRStatsSpaceTests(unittest.TestCase):
             preset_has_reference=True,
             preset_reference_gene="GAPDH",
             preset_control_group="Control",
+            # Pin the method so the manual Tukey check stays comparable.
+            stats_method=StatsMethod.EQUAL_VARIANCE,
+            comparisons=ComparisonMode.ALL_PAIRS,
         )
         result = analyze_selection(
             payload,
@@ -698,6 +714,9 @@ class QPCRLogSpaceExtendedTests(unittest.TestCase):
             experiment_preset=ExperimentPreset.QPCR,
             preset_input_format="delta_ct",
             preset_control_group="Control",
+            # Pin the method so the manual Tukey check stays comparable.
+            stats_method=StatsMethod.EQUAL_VARIANCE,
+            comparisons=ComparisonMode.ALL_PAIRS,
         )
         result = transform_selection(
             payload, config, output_start_cell="A10", include_stats=True
@@ -744,6 +763,9 @@ class QPCRLogSpaceExtendedTests(unittest.TestCase):
             preset_has_reference=True,
             preset_reference_gene="GAPDH",
             preset_control_group="Control",
+            # Pin the method so the manual Tukey check stays comparable.
+            stats_method=StatsMethod.EQUAL_VARIANCE,
+            comparisons=ComparisonMode.ALL_PAIRS,
         )
         result = transform_selection(
             payload, config, output_start_cell="A13", include_stats=True
@@ -779,16 +801,12 @@ class QPCRLogSpaceExtendedTests(unittest.TestCase):
     # Fix 3b — constant-ΔCt group legitimately falls back to Kruskal-Wallis
     # ------------------------------------------------------------------
 
-    def test_constant_dct_group_falls_back_to_nonparametric(self):
-        """A group with zero variance in log space (constant ΔCt) has zero
-        variance in log2 fold-change too, triggering the nonparametric
-        fallback.  This is a property of the input data — the log-space
-        migration must not break it.  Three groups are used so the
-        decision tree reaches Kruskal-Wallis rather than Mann-Whitney U.
-        """
+    def test_constant_dct_group_keeps_welch_comparisons(self):
+        """A constant ΔCt group has no spread in log space either. Welch's
+        ANOVA cannot weight it, so it is reported as not computed with a
+        note, while the comparisons against the control still run."""
         payload = SelectionPayload(
             values=[
-                # Control has constant ΔCt → zero variance → Levene p ≈ 0
                 ["Control", "siRNA", "OE"],
                 [5.0, 7.5, 3.0],
                 [5.0, 8.0, 2.5],
@@ -804,7 +822,13 @@ class QPCRLogSpaceExtendedTests(unittest.TestCase):
             preset_control_group="Control",
         )
         result = analyze_selection(payload, config, output_start_cell="A10")
-        self.assertIn("Kruskal", result.stats_result.decision_path)
+        stats = result.stats_result
+        self.assertIn("Welch's ANOVA", stats.decision_path)
+        self.assertIsNone(stats.omnibus_df)
+        self.assertEqual(stats.control_group, "Control")
+        self.assertEqual([p.test_name for p in stats.pairs], ["Dunnett T3"] * 2)
+        self.assertTrue(all(p.p_value < 0.001 for p in stats.pairs))
+        self.assertIn("Note", [row[0] for row in stats.summary])
 
     # ------------------------------------------------------------------
     # Fix 3c — _qpcr_bars sets x tick labels even when show_points=False
@@ -836,3 +860,65 @@ class QPCRLogSpaceExtendedTests(unittest.TestCase):
             msg=f"Expected group name ticks {groups}, got {tick_labels}",
         )
         plt.close(fig)
+
+
+class CallerSettingsUnchangedTests(unittest.TestCase):
+    """Analysis works on a copy: the settings passed in are never changed."""
+
+    def assert_unchanged(self, config: PrismConfig, run) -> object:
+        before = dict(vars(config))
+        result = run(config)
+        self.assertEqual(dict(vars(config)), before)
+        return result
+
+    def test_wb_labeled(self):
+        config = PrismConfig(
+            experiment_preset=ExperimentPreset.WB, preset_has_reference=True,
+            preset_reference_protein="GAPDH", preset_control_group="Control",
+        )
+        result = self.assert_unchanged(config, lambda c: analyze_selection(
+            _wb_labeled_selection(), c, output_start_cell="A13"))
+        self.assertEqual(config.y_label, "Value")
+        self.assertEqual(result.target_results[0].render_config.y_label, "Fold Change")
+
+    def test_wb_unlabeled_twice_with_the_same_settings(self):
+        config = PrismConfig(
+            experiment_preset=ExperimentPreset.WB, preset_control_group="Control")
+        first = self.assert_unchanged(config, lambda c: analyze_selection(
+            _selection(), c, output_start_cell="F8"))
+        self.assertEqual(first.render_config.y_label, "Fold Change")
+        config.experiment_preset = ExperimentPreset.NONE
+        second = analyze_selection(_selection(), config, output_start_cell="F8")
+        self.assertEqual(second.render_config.y_label, "Value")
+
+    def test_cck8_control_and_dose_curve(self):
+        config = PrismConfig(
+            experiment_preset=ExperimentPreset.CCK8, preset_blank_group="Blank")
+        selection = SelectionPayload(
+            values=[["Control", "Blank", "1uM", "10uM", "100uM"],
+                    [1.0, 0.1, 0.8, 0.5, 0.2], [1.1, 0.1, 0.75, 0.45, 0.25],
+                    [0.9, 0.1, 0.7, 0.4, 0.15]],
+            address="A1:E4", sheet="CCK8")
+        result = self.assert_unchanged(config, lambda c: analyze_selection(
+            selection, c, output_start_cell="H1", include_processed_data=True))
+        self.assertEqual(config.preset_control_group, "")
+        self.assertEqual(result.render_config.preset_control_group, "Control")
+
+    def test_elisa(self):
+        standard = SelectionPayload(
+            values=[[1, 10, 100], [0.1, 1.0, 10.0], [0.11, 1.1, 10.1]],
+            address="A1:C3", sheet="ELISA")
+        samples = SelectionPayload(
+            values=[["Control", "Treatment"], [0.2, 0.4], [0.21, 0.42], [0.19, 0.38]],
+            address="E1:F4", sheet="ELISA")
+        config = PrismConfig(preset_elisa_fit_method="linear")
+        result = self.assert_unchanged(config, lambda c: elisa_selections(
+            standard, samples, c, output_start_cell="A8"))
+        self.assertIsNotNone(result.render_config.elisa_fit_result)
+
+    def test_transform_only(self):
+        config = PrismConfig(
+            experiment_preset=ExperimentPreset.WB, preset_control_group="Control")
+        self.assert_unchanged(config, lambda c: transform_selection(
+            _selection(), c, output_start_cell="F1", include_stats=True))
+

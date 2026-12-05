@@ -42,6 +42,65 @@ class AnnotationFormat(Enum):
     SCIENTIFIC = "scientific"  # "p=1.2e-4"
 
 
+class StatsMethod(Enum):
+    """Which tests to run. Auto does not test assumptions to choose."""
+
+    AUTO = "auto"  # unpaired: Welch tests; paired: paired t / repeated measures
+    WELCH = "welch"  # parametric, unequal variances
+    EQUAL_VARIANCE = "equal_variance"  # parametric, equal variances
+    NONPARAMETRIC = "nonparametric"
+
+
+class PostHoc(Enum):
+    """Multiple-comparison test that follows the omnibus test (3+ groups)."""
+
+    AUTO = "auto"  # the recommended test for the method and comparisons
+    TUKEY = "tukey"
+    DUNNETT = "dunnett"
+    GAMES_HOWELL = "games_howell"
+    DUNNETT_T3 = "dunnett_t3"
+    HOLM_SIDAK = "holm_sidak"
+    HOLM = "holm"
+    BONFERRONI = "bonferroni"
+    DUNN = "dunn"
+
+
+class ComparisonMode(Enum):
+    """Which pairs of groups are compared."""
+
+    AUTO = "auto"  # each group vs the control when one is recognised
+    ALL_PAIRS = "all_pairs"
+    VS_CONTROL = "vs_control"  # each group vs ``control_group``
+
+
+POSTHOC_LABELS: dict[PostHoc, str] = {
+    PostHoc.TUKEY: "Tukey",
+    PostHoc.DUNNETT: "Dunnett",
+    PostHoc.GAMES_HOWELL: "Games-Howell",
+    PostHoc.DUNNETT_T3: "Dunnett T3",
+    PostHoc.HOLM_SIDAK: "Holm-Šídák",
+    PostHoc.HOLM: "Holm",
+    PostHoc.BONFERRONI: "Bonferroni",
+    PostHoc.DUNN: "Dunn",
+}
+
+
+def posthoc_choices(
+    method: StatsMethod, paired: bool, vs_control: bool
+) -> list[PostHoc]:
+    """Multiple-comparison tests that fit *method*; the first is recommended."""
+    if method is StatsMethod.NONPARAMETRIC:
+        return [PostHoc.DUNN]
+    if paired:
+        return [PostHoc.HOLM, PostHoc.BONFERRONI]
+    if method is StatsMethod.EQUAL_VARIANCE:
+        first = PostHoc.DUNNETT if vs_control else PostHoc.TUKEY
+        return [first, PostHoc.HOLM_SIDAK, PostHoc.BONFERRONI]
+    if vs_control:
+        return [PostHoc.DUNNETT_T3]
+    return [PostHoc.GAMES_HOWELL, PostHoc.DUNNETT_T3]
+
+
 class JournalPreset(Enum):
     NONE = "none"
     NATURE = "nature"
@@ -150,13 +209,17 @@ class PrismConfig:
     point_size: float = 5.0
     point_alpha: float = 0.7
 
-    # Statistics
+    # Statistics. The test choice and Paired describe one data set, so they
+    # are not saved as defaults for the next analysis.
     paired: bool = False
+    stats_method: StatsMethod = StatsMethod.AUTO
+    posthoc: PostHoc = PostHoc.AUTO
+    comparisons: ComparisonMode = ComparisonMode.AUTO
     alpha: float = 0.05
     annotation_format: AnnotationFormat = AnnotationFormat.STARS
-    control_group: str | None = (
-        None  # None = all pairwise; group name = compare all vs control
-    )
+    # The control for VS_CONTROL. With AUTO, a name here (or the preset's
+    # control) is used when it is one of the groups.
+    control_group: str | None = None
     # Comparisons whose brackets are not drawn, as [group_a, group_b] pairs.
     # Display only: statistics and the stats table keep every comparison.
     hidden_comparisons: list[list[str]] = field(default_factory=list)
@@ -259,6 +322,10 @@ class PrismConfig:
         # Drop transient fields that shouldn't persist
         for key in (
             "export_path",
+            "paired",
+            "stats_method",
+            "posthoc",
+            "comparisons",
             "control_group",
             "hidden_comparisons",
             "preset_control_group",
@@ -319,6 +386,10 @@ class PrismConfig:
         for f in cls.__dataclass_fields__:
             if f in (
                 "export_path",
+                "paired",
+                "stats_method",
+                "posthoc",
+                "comparisons",
                 "control_group",
                 "hidden_comparisons",
                 "preset_control_group",

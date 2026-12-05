@@ -11,6 +11,7 @@ import re
 import sys
 import traceback
 from contextlib import contextmanager, suppress
+from dataclasses import replace
 from importlib import import_module
 from typing import Any, cast
 
@@ -472,6 +473,15 @@ def _entry_selection_or_error(book: Any):
     return sel
 
 
+def _write_stats_summary(sheet: Any, row: int, col: int, stats_result: Any) -> int:
+    """Write the test summary below a comparisons table; return the next row."""
+    rows = [list(item) for item in getattr(stats_result, "summary", [])]
+    if not rows:
+        return row
+    sheet.range((row, col)).value = rows
+    return row + len(rows) + 1
+
+
 def _run_elisa_impl(book: Any) -> None:
     """ELISA flow: read std curve selection → fit → dialog → select samples → back-calc → stats → plot."""
     import matplotlib
@@ -578,6 +588,7 @@ def _run_elisa_impl(book: Any) -> None:
         dest = sheet.range((out_row, out_col))
         dest.value = [stats_df.columns.tolist()] + stats_df.values.tolist()
         out_row += len(stats_df) + 2
+        out_row = _write_stats_summary(sheet, out_row, out_col, stats_result)
 
     # Concentration data
     if config.output_data:
@@ -809,9 +820,9 @@ def _run_preset_impl(book: Any, preset_type: ExperimentPreset) -> None:
         return
 
     result = _application_analysis.analyze_dataframe(df_wide, config)
+    config = result.render_config
     _application_analysis.build_analysis_writeback_plan(
         result,
-        config,
         start_row=_selection_output_row(sel, len(df_wide)),
         start_column=sel.column,
         image_name=_next_plot_name(sheet, book=book),
@@ -852,7 +863,7 @@ def _run_wb_labeled(
     target_dfs = preset.transform_labeled(labels, df_numeric, options)
 
     if config.y_label == "Value":
-        config.y_label = preset.default_y_label
+        config = replace(config, y_label=preset.default_y_label)
 
     sel = handler._selection_ref
     insert_cell = handler.get_insertion_cell(sheet)
@@ -918,6 +929,9 @@ def _run_wb_labeled(
             dest = sheet.range((stats_start_row, stats_col))
             dest.value = [stats_df.columns.tolist()] + stats_df.values.tolist()
             stats_start_row += len(stats_df) + 2
+            stats_start_row = _write_stats_summary(
+                sheet, stats_start_row, stats_col, stats_result
+            )
 
         # Write processed data
         if config.output_data:
@@ -954,7 +968,7 @@ def _run_qpcr_labeled(
     target_dfs = preset.transform_labeled(labels, df_numeric, options)
 
     if config.y_label == "Value":
-        config.y_label = preset.default_y_label
+        config = replace(config, y_label=preset.default_y_label)
 
     sel = handler._selection_ref
     insert_cell = handler.get_insertion_cell(sheet)
@@ -1024,6 +1038,9 @@ def _run_qpcr_labeled(
             dest = sheet.range((stats_start_row, stats_col))
             dest.value = [stats_df.columns.tolist()] + stats_df.values.tolist()
             stats_start_row += len(stats_df) + 2
+            stats_start_row = _write_stats_summary(
+                sheet, stats_start_row, stats_col, stats_result
+            )
 
         # Write processed data
         if config.output_data:
@@ -1082,9 +1099,9 @@ def _run_impl(book: Any) -> None:
         return
 
     result = _application_analysis.analyze_dataframe(df_wide, config)
+    config = result.render_config
     _application_analysis.build_analysis_writeback_plan(
         result,
-        config,
         start_row=_selection_output_row(sel, len(df_wide)),
         start_column=sel.column,
         image_name=_next_plot_name(sheet, book=book),
@@ -1115,17 +1132,18 @@ def _run_quick_impl(book: Any) -> None:
         return
 
     result = _application_analysis.analyze_dataframe(df_wide, config)
-    result.writeback_plan.status_message = quick_status(
-        result.writeback_plan.status_message, repeated
-    )
+    config = result.render_config
     _application_analysis.build_analysis_writeback_plan(
         result,
-        config,
         start_row=_selection_output_row(sel, len(df_wide)),
         start_column=sel.column,
         image_name=_next_plot_name(sheet, book=book),
         curve_image_name=_next_plot_name(sheet, "XSTARS_Plot_Curve", book=book),
         include_processed_data=False,
+    )
+    # After the plan is built: building it replaces the status.
+    result.writeback_plan.status_message = quick_status(
+        result.writeback_plan.status_message, repeated
     )
     inserted_pictures = _execute_analysis_writeback(book, sheet, result)
     _register_writeback_artifacts(book, sheet, result, inserted_pictures, config)
@@ -2129,6 +2147,9 @@ def _run_transform_only_impl(book: Any) -> None:
                 dest = sheet.range((current_row, start_col))
                 dest.value = [stats_df.columns.tolist()] + stats_df.values.tolist()
                 current_row += len(stats_df) + 2
+                current_row = _write_stats_summary(
+                    sheet, current_row, start_col, stats_result
+                )
             title = f"Processed Data — {target_name}"
             if preset_type is ExperimentPreset.QPCR:
                 title += _application_analysis.PROCESSED_DATA_SUFFIX
@@ -2140,7 +2161,7 @@ def _run_transform_only_impl(book: Any) -> None:
         return
 
     # Single-target mode
-    df_wide, _preset = _application_analysis.transform_dataframe(df_wide, config)
+    df_wide, _preset, config = _application_analysis.transform_dataframe(df_wide, config)
 
     current_row = start_row
     if include_stats:
@@ -2154,6 +2175,7 @@ def _run_transform_only_impl(book: Any) -> None:
         dest = sheet.range((current_row, start_col))
         dest.value = [stats_df.columns.tolist()] + stats_df.values.tolist()
         current_row += len(stats_df) + 2
+        current_row = _write_stats_summary(sheet, current_row, start_col, stats_result)
 
     title = "Processed Data" + _application_analysis.processed_data_suffix(config)
     _write_transformed_data(sheet, current_row, start_col, df_wide, title)

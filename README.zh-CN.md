@@ -40,7 +40,7 @@
 | | 含义 |
 | --- | ------ |
 | 🔄 **零切换** | 在 Excel 里选中数据 → 点击 → 图表直接出现在 Excel 中，数据不需要离开 |
-| 🧠 **零门槛** | 自动检测正态性和方差齐性 → 自动选择正确的统计方法 → 自动绘制显著性标注。你不需要选 |
+| 🧠 **零门槛** | 自动选用稳健的检验、识别对照组并绘制显著性标注。不用自己选，想选也可以 |
 | 💰 **零成本** | 免费开源，一个安装包搞定，不需要安装 Python，没有授权费 |
 
 ---
@@ -49,7 +49,7 @@
 
 ### ⚡ 快速出图 — 一键生成统计图表
 
-快速出图会重复上一次在设置窗口中运行的分析，预设、Control、Blank 和内参都相同。同一系列实验只需设置第一块板，其余每块点一次即可。
+快速出图会重复上一次在设置窗口中运行的分析，预设、Control、Blank、内参和统计检验都相同。同一系列实验只需设置第一块板，其余每块点一次即可。
 
 ![快速出图演示](assets/quick_run.gif)
 
@@ -73,6 +73,23 @@
 
 ---
 
+## ✅ 验证 — 与 R 和 GraphPad Prism 对照
+
+三组及以上的统计检验，用同样五组数据分别在 XSTARS、R 和 GraphPad Prism 11.2 中计算，逐项比较：
+
+| 参照 | 比较项 | 结果 |
+| --- | --- | --- |
+| R 4.5（rstatix、multcomp、car、mvtnorm） | 167 项 p 值和统计量 | 全部一致 |
+| GraphPad Prism 11.2 | 216 项 p 值、统计量和 epsilon | 全部一致 |
+
+- **对照范围：** Welch ANOVA 加 Games-Howell 或 Dunnett T3；单因素 ANOVA 加 Tukey、Dunnett、Holm-Šídák 或 Bonferroni；Kruskal-Wallis 加 Dunn；重复测量 ANOVA（Geisser-Greenhouse）加配对 t 检验；Friedman 加 Dunn。
+- **唯一差异：** 小样本且无结的 Kruskal-Wallis 和 Friedman 检验，Prism 给精确 p 值，XSTARS 与 R 一样用卡方近似；检验统计量一致。
+- **两组检验：** t 检验、Mann-Whitney 和 Wilcoxon 直接调用 SciPy。
+- **实验预设：** 倍数变化、ΔΔCt、IC50 和标准曲线的计算有测试覆盖，但尚未与其他软件对照。
+- **自行复核：** 数据、脚本、R 和 Prism 的输出以及容差见 [validation/stats](validation/stats/README.md)；测试套件会重新运行这两项对照。
+
+---
+
 ## 🧰 功能特性
 
 ### 📊 图表类型
@@ -83,23 +100,23 @@
 
 ### 🤖 自动统计检验
 
-不再纠结该用哪种检验！XSTARS 会自动对你的数据进行思考决策：
+不再纠结该用哪种检验！默认（Auto）使用各组标准差不同时仍然可靠的检验：
 
-```
-对每组数据：Shapiro-Wilk 正态性检验
-       ↓
-跨组检验：Levene 方差齐性检验
-       ↓
-自动选择合适的统计方法：
-```
+| | 2 组 | ≥ 3 组 |
+| --- | --- | --- |
+| 非配对 | Welch t 检验 | Welch's ANOVA + Games-Howell（两两比较）或 Dunnett T3（与对照组比较） |
+| 配对 | 配对 t 检验 | 重复测量 ANOVA（Geisser-Greenhouse 校正）+ 配对 t 检验（Holm 校正） |
 
-| 条件 | 2 组 | ≥ 3 组 |
-| ------ | ------ | -------- |
-| 正态 + 方差齐 | t 检验 | ANOVA + Tukey HSD |
-| 正态 + 方差不齐 | Welch t 检验 | Welch's ANOVA + Games-Howell |
-| 非正态 | Mann–Whitney U | Kruskal–Wallis + Dunn |
-| 配对（正态） | 配对 t 检验 | — |
-| 配对（非正态） | Wilcoxon 符号秩 | — |
+Shapiro-Wilk 和 Brown-Forsythe 仍会计算并写进结果，但不再用来选择检验：每组只有几个数时它们并不可靠，根据它们切换检验反而会使假阳性率失真。
+
+**自己选择检验**：Run Analysis → Figure → **Statistics**
+
+- **Test：** Auto、Parametric（unequal SD）、Parametric（equal SD，即经典 t 检验、ANOVA + Tukey 或 Dunnett）或 Nonparametric（Mann–Whitney、Kruskal–Wallis + Dunn；配对时为 Wilcoxon 或 Friedman + Dunn）。
+- **Post-hoc：** 只列出适用的事后检验，不提供不校正。
+- **Compare：** 与对照组比较或两两比较。能认出唯一的对照组（Control、Vehicle、NC、siNC、DMSO、Mock、对照组等）或预设里选了对照组时，新图默认只比对照组，否则两两比较。只比对照组时只按这几次比较校正。
+- **Paired：** 每行是一个受试对象或一次实验，任意组数都可以；有缺失值的行会剔除并在结果里注明。
+
+结果表下方写明所用检验、是自动还是用户选择、总体检验以及正态和方差齐性检验。检验选择随图保存，但不作为默认设置；快速出图会连同上一次分析的其他设置一起重复。
 
 显著性标注（`*`、`**`、`***`、`****` 或精确 p 值）自动绘制。✨
 
@@ -113,11 +130,9 @@
 - **Fit brackets**（默认）：Y 轴向上延伸覆盖显著性标注，止于下一个整刻度。图片尺寸不变；比较很多时柱子会变矮。
 - **Fit data（标注在上方）：** Y 轴按数据缩放，最高值约占 80%（例如最大值 8 时 Y 轴到 10）。标注从数据上方开始，可超出 Y 轴顶端；图片加高，柱子高度不受影响。
 
-**Choose brackets…**（位于 Comparison Mode 下）可逐个取消勾选比较。与 *Show "ns" labels* 一样，这只隐藏标注：p 值、多重比较校正和统计表仍包含全部比较。该选择随每张图保存，但不作为全局默认，因为不同数据的组名不同。
+**Choose brackets…**（位于 Statistics 下）可逐个取消勾选比较。与 *Show "ns" labels* 一样，这只隐藏标注：p 值、多重比较校正和统计表仍包含全部比较。该选择随每张图保存，但不作为全局默认，因为不同数据的组名不同。
 
 标注紧凑分层：跨度短的比较在下层，互不重叠的比较共用一层，所有选中的比较都会绘制。比较很多时会提示加高图片、隐藏 `ns` 或选择与对照组比较。隐藏 `ns` 只改变显示，不改变 p 值及多重比较校正。导出保留完整画布，不做紧密裁边。
-
-> ⚠️ **小样本（N < 5）：** 极小样本下正态性检验不可靠——XSTARS 会跳过检验并默认假设正态。
 
 ### 🧪 实验预设
 
@@ -204,7 +219,7 @@ XSTARS 现已提供面向 **WPS 电子表格** 的独立发行版本：
 
 ### macOS：📦 安装包（推荐 —— 无需 Python）
 
-在 Apple Silicon Mac 上下载 `XSTARS_MacOS_Setup_v1.4.5.pkg`，双击后按安装向导操作。用户级安装包已内置 Python 3.12、全部依赖、Excel 启动加载项和 xlwings 桥接，无需准备 Python 环境或手工导入 VBA。系统要求、未签名包放行方式和卸载说明见 [macOS 安装器指南](docs/macos-installer.md)。不支持 WPS for Mac。
+在 Apple Silicon Mac 上下载 `XSTARS_MacOS_Setup_v1.5.0.pkg`，双击后按安装向导操作。用户级安装包已内置 Python 3.12、全部依赖、Excel 启动加载项和 xlwings 桥接，无需准备 Python 环境或手工导入 VBA。系统要求、未签名包放行方式和卸载说明见 [macOS 安装器指南](docs/macos-installer.md)。不支持 WPS for Mac。
 
 #### macOS 开发者模式（源码调试备选）
 
@@ -263,7 +278,7 @@ pip install "xstars[excel]"
 
 | 选项卡 | 内容 |
 | -------- | ------ |
-| **⚡ 常规** | 图表类型、误差线、数据点、配对模式、标注格式、比较模式 |
+| **⚡ Figure** | 图表类型、误差线、数据点、标注格式、统计（检验、事后检验、比较方式、配对） |
 | **🎨 主题** | Base Theme · Layout · Palette · Color Style（均可从功能区独立调整） |
 | **🧪 预设** | 实验类型（WB / qPCR / CCK-8 / ELISA）及专属选项 |
 | **📤 导出** | 输出格式、DPI、文件路径 |

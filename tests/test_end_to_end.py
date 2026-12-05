@@ -20,7 +20,7 @@ import matplotlib.pyplot as plt
 import pytest
 from unittest.mock import MagicMock, patch
 
-from xstars.config import PrismConfig
+from xstars.config import PrismConfig, StatsMethod
 from xstars.data_handler import DataHandler
 from xstars.plot_engine import PlotEngine
 from xstars.stats_engine import StatsEngine
@@ -83,17 +83,16 @@ class TestPipelinePython:
         fig = PlotEngine(config).plot(three_group_normal, result)
 
         assert len(result.pairs) == 3       # C(3, 2)
-        assert result.omnibus_test == "One-way ANOVA"
+        assert result.omnibus_test == "Welch's ANOVA"
         plt.close(fig)
 
     def test_three_group_nonnormal(self, three_group_nonnormal):
-        config = PrismConfig()
+        config = PrismConfig(stats_method=StatsMethod.NONPARAMETRIC)
         result = StatsEngine(config).analyze(three_group_nonnormal)
         fig = PlotEngine(config).plot(three_group_nonnormal, result)
 
         assert len(result.pairs) == 3
-        if not result.all_normal or not result.equal_variance:
-            assert result.omnibus_test == "Kruskal-Wallis"
+        assert result.omnibus_test == "Kruskal-Wallis"
         plt.close(fig)
 
     def test_paired(self, paired_data):

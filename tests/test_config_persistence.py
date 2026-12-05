@@ -8,9 +8,12 @@ from xstars.config import (
     BarWidth,
     CanvasMode,
     ChartType,
+    ComparisonMode,
     ErrorBarType,
+    PostHoc,
     PrismConfig,
     QPCRErrorSpace,
+    StatsMethod,
     YAxisScale,
 )
 
@@ -42,7 +45,8 @@ class TestConfigPersistence:
         assert loaded.hidden_comparisons == []
         assert loaded.error_bar == ErrorBarType.SD
         assert loaded.show_points is False
-        assert loaded.paired is True
+        # The test choice and Paired describe one data set: never saved.
+        assert loaded.paired is False
         assert loaded.alpha == 0.01
         assert loaded.annotation_format == AnnotationFormat.SCIENTIFIC
         assert loaded.y_label == "Fold Change"
@@ -55,6 +59,24 @@ class TestConfigPersistence:
         data = json.loads(p.read_text())
         assert "export_path" not in data
         assert "control_group" not in data
+
+    def test_test_choice_not_persisted(self, tmp_path: Path):
+        p = tmp_path / "settings.json"
+        cfg = PrismConfig(
+            paired=True,
+            stats_method=StatsMethod.NONPARAMETRIC,
+            posthoc=PostHoc.DUNN,
+            comparisons=ComparisonMode.ALL_PAIRS,
+        )
+        cfg.save(p)
+        data = json.loads(p.read_text())
+        for key in ("paired", "stats_method", "posthoc", "comparisons"):
+            assert key not in data
+        loaded = PrismConfig.load(p)
+        assert loaded.paired is False
+        assert loaded.stats_method is StatsMethod.AUTO
+        assert loaded.posthoc is PostHoc.AUTO
+        assert loaded.comparisons is ComparisonMode.AUTO
 
     def test_qpcr_error_space_not_persisted(self, tmp_path: Path):
         p = tmp_path / "settings.json"

@@ -11,11 +11,13 @@ matplotlib.use("Agg")
 
 from xstars.config import (
     ChartType,
+    ComparisonMode,
     DoseAxisScale,
     DoseFigure,
     ExperimentPreset,
     FitMethod,
     PrismConfig,
+    StatsMethod,
     ViabilityReadout,
 )
 from xstars.presets import _REGISTRY, BasePreset, get_preset
@@ -563,13 +565,14 @@ class TestViabilityInhibition:
             preset_control_group="Control",
             **overrides,
         )
-        return analyze_dataframe(df, config), config
+        result = analyze_dataframe(df, config)
+        return result, result.render_config
 
     def _fit_rows(self, result, config):
         from xstars.application.analysis import build_analysis_writeback_plan
 
         plan = build_analysis_writeback_plan(
-            result, config, start_row=1, start_column=1, image_name="p",
+            result, start_row=1, start_column=1, image_name="p",
             include_processed_data=False,
         )
         return [
@@ -621,7 +624,7 @@ class TestViabilityInhibition:
             preset_fit_ic50=True, preset_dose_figure=DoseFigure.BOTH,
         )
         plan = build_analysis_writeback_plan(
-            result, config, start_row=1, start_column=1, image_name="groups",
+            result, start_row=1, start_column=1, image_name="groups",
             include_processed_data=True, curve_image_name="curve",
         )
         assert [image.name for image in plan.images] == ["groups", "curve"]
@@ -730,11 +733,11 @@ class TestViabilityInhibition:
     def test_processed_data_title_names_the_readout(self, readout):
         from xstars.application.analysis import build_analysis_writeback_plan
 
-        result, config = self._analyze(
+        result, _config = self._analyze(
             self._frame(self._curve(0, 3)), preset_readout=readout
         )
         plan = build_analysis_writeback_plan(
-            result, config, start_row=1, start_column=1, image_name="p",
+            result, start_row=1, start_column=1, image_name="p",
             include_processed_data=True,
         )
         title = f"Processed Data ({readout.value.capitalize()} %; Control: Control; Blank: none)"
@@ -761,7 +764,7 @@ class TestViabilityInhibition:
             df[blank] = [4.0, 5.0, 6.0]
         result = analyze_dataframe(df, config)
         plan = build_analysis_writeback_plan(
-            result, config, start_row=1, start_column=1, image_name="p",
+            result, start_row=1, start_column=1, image_name="p",
             include_processed_data=True,
         )
         (rows,) = self._fit_rows(result, config)
@@ -976,6 +979,11 @@ class TestQPCRStatsSpace:
         assert PVALUE_LABEL == "p-value(−ΔΔCt)"
         assert PROCESSED_DATA_SUFFIX == " (2^-ΔΔCt)"
 
+    # The method is pinned so the manual Tukey check stays comparable.
+    _TUKEY_ALL_PAIRS = PrismConfig(
+        stats_method=StatsMethod.EQUAL_VARIANCE, comparisons=ComparisonMode.ALL_PAIRS
+    )
+
     @staticmethod
     def _assert_tukey_matches_log2(result, transformed):
         from scipy import stats as scipy_stats
@@ -1007,7 +1015,9 @@ class TestQPCRStatsSpace:
 
         from xstars.stats_engine import StatsEngine
 
-        result = StatsEngine().analyze(stats_input_frame(transformed, preset))
+        result = StatsEngine(self._TUKEY_ALL_PAIRS).analyze(
+            stats_input_frame(transformed, preset)
+        )
         assert "ANOVA" in result.decision_path
         self._assert_tukey_matches_log2(result, transformed)
 
@@ -1032,7 +1042,9 @@ class TestQPCRStatsSpace:
 
         for _name, transformed in targets:
             assert (transformed > 0).all().all()
-            result = StatsEngine().analyze(stats_input_frame(transformed, preset))
+            result = StatsEngine(self._TUKEY_ALL_PAIRS).analyze(
+                stats_input_frame(transformed, preset)
+            )
             assert "ANOVA" in result.decision_path
             self._assert_tukey_matches_log2(result, transformed)
 

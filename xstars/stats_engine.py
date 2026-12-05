@@ -1,16 +1,46 @@
-"""Statistical decision tree — automatically choose and run the right test."""
+"""Group comparisons: choose the tests, run them, and record what ran.
+
+Auto does not test assumptions to choose a method: on a few values a
+normality or variance pre-test mostly adds error. Unpaired data get Welch
+tests (Welch's t-test; Welch's ANOVA followed by Games-Howell, or Dunnett T3
+against a control). Paired data get the paired t-test, or repeated-measures
+ANOVA with the Geisser-Greenhouse correction followed by paired t-tests with
+Holm's correction. Shapiro-Wilk and Brown-Forsythe still run and are
+reported. The method and the multiple-comparison test can also be chosen.
+
+Comparisons against a control are corrected for the k - 1 comparisons made,
+not for every pair.
+"""
 
 from __future__ import annotations
 
+import warnings
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from itertools import combinations
-from typing import Literal
 
 import numpy as np
 import pandas as pd
-from scipy import stats
+from scipy import integrate, stats
 
-from .config import PrismConfig
+from .config import (
+    POSTHOC_LABELS,
+    ComparisonMode,
+    PostHoc,
+    PrismConfig,
+    StatsMethod,
+    posthoc_choices,
+)
+from .control import find_control_group
+
+__all__ = [
+    "POSTHOC_LABELS",
+    "PairResult",
+    "StatsEngine",
+    "StatsResult",
+    "posthoc_choices",
+    "resolve_control",
+]
 
 
 # ------------------------------------------------------------------
@@ -32,26 +62,37 @@ class PairResult:
 class StatsResult:
     """Container for all statistical results of one analysis."""
 
-    # Decision path description (human-readable)
+    # One-line description, e.g. "Auto: 4 groups → Welch's ANOVA → Dunnett T3"
     decision_path: str
 
-    # Normality
+    # Normality, per group; NaN where it could not be tested
     normality_test: str  # "Shapiro-Wilk"
     normality_pvalues: dict[str, float] = field(default_factory=dict)
     all_normal: bool = False
 
-    # Variance homogeneity
+    # Variance homogeneity (unpaired data only)
     variance_test: str | None = None
     variance_p: float | None = None
     equal_variance: bool | None = None
 
-    # Omnibus test (ANOVA / Kruskal-Wallis) — None for 2-group
+    # Omnibus test — None for 2 groups
     omnibus_test: str | None = None
     omnibus_statistic: float | None = None
     omnibus_p: float | None = None
 
     # Pairwise results
     pairs: list[PairResult] = field(default_factory=list)
+
+    # Added in 1.5. Figures saved by older versions restore with the defaults.
+    selection: str = ""  # "Auto" or "User"
+    method: str = ""  # what ran, e.g. "Welch's ANOVA + Games-Howell"
+    auto_method: str = ""  # what Auto runs on the same data and comparisons
+    control_group: str | None = None  # None: all pairwise
+    omnibus_df: tuple[float, float] | None = None
+    sphericity_epsilon: float | None = None  # Geisser-Greenhouse
+    paired_rows: int | None = None  # complete rows a paired analysis used
+    excluded_rows: int = 0  # paired rows left out for a missing value
+    summary: list[list[str]] = field(default_factory=list)  # label, value rows
 
     def to_dataframe(self) -> pd.DataFrame:
         """Return a summary DataFrame of pairwise results."""
@@ -79,10 +120,33 @@ class StatsResult:
 
 
 # ------------------------------------------------------------------
-# Helpers
+# Choices
+# ------------------------------------------------------------------
+
+def resolve_control(config: PrismConfig, groups: Sequence[str]) -> str | None:
+    """The group every other group is compared with, or None for all pairs."""
+    mode = config.comparisons
+    if mode is ComparisonMode.ALL_PAIRS:
+        return None
+    if mode is ComparisonMode.VS_CONTROL:
+        if config.control_group not in groups:
+            raise ValueError(
+                f"Control group '{config.control_group}' is not one of the groups."
+            )
+        return config.control_group
+    for name in (config.control_group, config.preset_control_group):
+        if name and name in groups:
+            return name
+    return find_control_group(groups)
+
+
+# ------------------------------------------------------------------
+# Formatting
 # ------------------------------------------------------------------
 
 def _stars(p: float, alpha: float = 0.05) -> str:
+    if not np.isfinite(p):
+        return "n/a"
     if p <= 0.0001:
         return "****"
     if p <= 0.001:
@@ -94,233 +158,586 @@ def _stars(p: float, alpha: float = 0.05) -> str:
     return "ns"
 
 
-# Minimum n per group to trust a normality test result.
-# Below this threshold Shapiro-Wilk is unreliable on tiny samples
-# (spurious rejections), so we assume normality and prefer parametric
-# tests — matching Prism's "N too small" behaviour for D'Agostino,
-# Anderson-Darling, and KS tests.
-_MIN_N_FOR_NORMALITY_TEST = 5
+def _fmt_p(p: float | None) -> str:
+    if p is None or not np.isfinite(p):
+        return "n/a"
+    return "p < 0.0001" if p < 0.0001 else f"p = {p:.4f}"
 
 
-def _shapiro(values: np.ndarray) -> float:
-    """Return Shapiro-Wilk p-value, or 1.0 when n is too small to trust.
+def _fmt_df(df: float) -> str:
+    return f"{df:.0f}" if abs(df - round(df)) < 1e-9 else f"{df:.2f}"
 
-    When n < _MIN_N_FOR_NORMALITY_TEST the test has negligible power and
-    commonly produces false rejections, so we return 1.0 (assume normal)
-    rather than forcing a non-parametric path on tiny samples.
+
+# ------------------------------------------------------------------
+# Distributions
+# ------------------------------------------------------------------
+
+# Gauss-Hermite nodes for E[g(Z)], Z standard normal.
+_GH_X, _GH_W = np.polynomial.hermite.hermgauss(64)
+_GH_Z = np.sqrt(2.0) * _GH_X
+_GH_WZ = _GH_W / np.sqrt(np.pi)
+
+
+def _mean_over_scale(func: Callable[[float], float], df: float, c: float) -> float:
+    """E[func(S)] for S = sqrt(chi2(df) / df), a t statistic's denominator.
+
+    *c* is the critical value; the integrand changes fastest near s = 1/c.
     """
-    clean = values[~np.isnan(values)]
-    if len(clean) < 3 or np.ptp(clean) == 0:
-        return 0.0  # degenerate / constant → treat as non-normal
-    if len(clean) < _MIN_N_FOR_NORMALITY_TEST:
-        return 1.0  # N too small — assume normal
-    _, p = stats.shapiro(clean)
-    return float(p)
+    if not np.isfinite(df) or df > 1e6:
+        return float(func(1.0))
+    dist = stats.chi(df, scale=1.0 / np.sqrt(df))
+    upper = float(dist.isf(1e-17))
+    marks = (1.0, 1.0 / c, 3.0 / c, 6.0 / c) if c > 0 else (1.0,)
+    points = sorted({x for x in marks if 0.0 < x < upper})
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", integrate.IntegrationWarning)
+        value, _ = integrate.quad(
+            lambda s: func(s) * dist.pdf(s), 0.0, upper,
+            points=points, limit=400, epsabs=0.0, epsrel=1e-10,
+        )
+    return float(min(max(value, 0.0), 1.0))
+
+
+def _max_modulus_p(t: float, comparisons: int, df: float) -> float:
+    """P(max |T_j| >= |t|) for independent t statistics (Dunnett T3)."""
+    c = abs(t)
+
+    def outside(s: float) -> float:
+        tail = 2.0 * stats.norm.sf(c * s)
+        return 1.0 if tail >= 1.0 else float(-np.expm1(comparisons * np.log1p(-tail)))
+
+    return _mean_over_scale(outside, df, c)
+
+
+def _dunnett_p(t: float, weights: Sequence[float], df: float) -> float:
+    """P(max |T_j| >= |t|) for Dunnett's many-to-one t statistics.
+
+    T_j compares group j with the control; corr(T_i, T_j) = w_i w_j with
+    w_j = sqrt(n_j / (n_j + n_control)). Exact (Dunnett 1955), no sampling.
+    """
+    c = abs(t)
+    w = np.asarray(weights, dtype=float)[:, None]
+    root = np.sqrt(1.0 - w**2)
+
+    def outside(s: float) -> float:
+        upper = stats.norm.cdf((c * s - w * _GH_Z) / root)
+        lower = stats.norm.cdf((-c * s - w * _GH_Z) / root)
+        return 1.0 - float(np.sum(_GH_WZ * np.prod(upper - lower, axis=0)))
+
+    return _mean_over_scale(outside, df, c)
+
+
+def _adjust(raw: Sequence[float], how: PostHoc) -> list[float]:
+    """Correct raw p-values for the family of comparisons they belong to."""
+    p = np.asarray(raw, dtype=float)
+    m = len(p)
+    if how is PostHoc.BONFERRONI:
+        return np.minimum(p * m, 1.0).tolist()
+    order = np.argsort(p, kind="stable")
+    adjusted = np.empty(m)
+    running = 0.0
+    for rank, index in enumerate(order):  # NaN sorts last
+        left = m - rank
+        if not np.isfinite(p[index]):
+            adjusted[index] = np.nan
+            continue
+        if how is PostHoc.HOLM_SIDAK:
+            value = -np.expm1(left * np.log1p(-p[index])) if p[index] < 1 else 1.0
+        else:  # Holm
+            value = min(1.0, left * p[index])
+        running = max(running, value)
+        adjusted[index] = running
+    return adjusted.tolist()
 
 
 # ------------------------------------------------------------------
 # Engine
 # ------------------------------------------------------------------
 
+@dataclass
+class _Groups:
+    names: list[str]
+    arrays: list[np.ndarray]
+
+    def index(self, name: str) -> int:
+        return self.names.index(name)
+
+
 class StatsEngine:
-    """Run the statistical decision tree on wide-format data."""
+    """Compare the groups (columns) of wide-format data."""
 
     def __init__(self, config: PrismConfig | None = None) -> None:
         self.config = config or PrismConfig()
 
     def analyze(self, df_wide: pd.DataFrame) -> StatsResult:
-        """Main entry point.  *df_wide* has columns = groups, rows = replicates."""
-        groups = list(df_wide.columns)
-        n_groups = len(groups)
-        alpha = self.config.alpha
-
-        if n_groups < 2:
+        """Main entry point. *df_wide* has columns = groups, rows = replicates."""
+        cfg = self.config
+        names = list(df_wide.columns)
+        k = len(names)
+        if k < 2:
             raise ValueError("Need at least 2 groups for comparison.")
 
-        # --- Normality check per group ---
-        norm_ps: dict[str, float] = {}
-        n_too_small: list[str] = []
-        for g in groups:
-            vals = df_wide[g].dropna().to_numpy()
-            if len(vals) < _MIN_N_FOR_NORMALITY_TEST:
-                n_too_small.append(g)
-            norm_ps[g] = _shapiro(vals)
+        control = resolve_control(cfg, names)
+        paired = cfg.paired
+        method = cfg.stats_method
+        parametric = method is not StatsMethod.NONPARAMETRIC
+        posthoc = self._posthoc(method, paired, control is not None) if k > 2 else None
 
-        all_normal = all(p >= alpha for p in norm_ps.values())
-        normality_test_label = (
-            f"Shapiro-Wilk (N too small, assumed normal: {', '.join(n_too_small)})"
-            if n_too_small
-            else "Shapiro-Wilk"
-        )
-
-        # --- Variance homogeneity (Levene) ---
-        group_arrays = [df_wide[g].dropna().to_numpy() for g in groups]
-        lev_stat, lev_p = stats.levene(*group_arrays)
-        equal_var = lev_p >= alpha
-
-        if n_groups == 2:
-            return self._two_groups(
-                df_wide, groups, norm_ps, all_normal, equal_var, lev_p, alpha,
-                normality_test_label,
-            )
+        excluded = 0
+        if paired:
+            values = df_wide.to_numpy(dtype=float)
+            complete = ~np.isnan(values).any(axis=1)
+            excluded = int((~complete).sum())
+            values = values[complete]
+            if len(values) < 2:
+                raise ValueError(
+                    "Paired analysis needs at least 2 rows with a value in every group."
+                )
+            arrays = [values[:, j] for j in range(k)]
         else:
-            return self._multi_groups(
-                df_wide, groups, norm_ps, all_normal, equal_var, lev_p, alpha,
-                normality_test_label,
+            arrays = [df_wide[g].dropna().to_numpy(dtype=float) for g in names]
+            if parametric:
+                small = [str(g) for g, a in zip(names, arrays) if len(a) < 2]
+                if small:
+                    raise ValueError(
+                        "Each group needs at least 2 values for a t-test or ANOVA: "
+                        + ", ".join(small) + "."
+                    )
+        data = _Groups(names, arrays)
+
+        result = StatsResult(
+            decision_path="",
+            normality_test="Shapiro-Wilk",
+            control_group=control if k > 2 else None,
+            paired_rows=len(arrays[0]) if paired else None,
+            excluded_rows=excluded,
+        )
+        notes: list[str] = []
+        self._assumptions(data, paired, result)
+
+        if k == 2:
+            test_name = self._two_groups(data, paired, method, control, result, notes)
+            result.method = test_name
+            result.auto_method = _two_group_name(paired, StatsMethod.AUTO)
+            path = f"2 groups{', paired' if paired else ''} → {test_name}"
+        else:
+            assert posthoc is not None
+            comparisons = _comparison_set(names, control)
+            omnibus = self._omnibus(data, paired, method, result, notes)
+            self._posthocs(data, paired, method, posthoc, comparisons, result)
+            label = POSTHOC_LABELS[posthoc]
+            result.method = f"{omnibus} + {label}"
+            auto_posthoc = posthoc_choices(StatsMethod.AUTO, paired, control is not None)[0]
+            result.auto_method = (
+                f"{_omnibus_name(paired, StatsMethod.AUTO)} + "
+                f"{POSTHOC_LABELS[auto_posthoc]}"
             )
+            target = f" vs {control}" if control is not None else ""
+            path = f"{k} groups{', paired' if paired else ''} → {omnibus} → {label}{target}"
+
+        user = method is not StatsMethod.AUTO or cfg.posthoc is not PostHoc.AUTO
+        result.selection = "User" if user else "Auto"
+        result.decision_path = f"{result.selection}: {path}"
+        result.summary = self._summary(result, k, notes)
+        return result
 
     # ------------------------------------------------------------------
-    # Two-group comparison
+    # Choices
+    # ------------------------------------------------------------------
+
+    def _posthoc(self, method: StatsMethod, paired: bool, vs_control: bool) -> PostHoc:
+        choices = posthoc_choices(method, paired, vs_control)
+        chosen = self.config.posthoc
+        if chosen is PostHoc.AUTO:
+            return choices[0]
+        if chosen not in choices:
+            allowed = ", ".join(POSTHOC_LABELS[c] for c in choices)
+            raise ValueError(
+                f"{POSTHOC_LABELS[chosen]} does not fit these settings; "
+                f"choose one of: {allowed}."
+            )
+        return chosen
+
+    # ------------------------------------------------------------------
+    # Assumption checks (reported, not used to choose)
+    # ------------------------------------------------------------------
+
+    def _assumptions(self, data: _Groups, paired: bool, result: StatsResult) -> None:
+        alpha = self.config.alpha
+        norm: dict[str, float] = {}
+        for name, values in zip(data.names, data.arrays):
+            if len(values) < 3 or np.ptp(values) == 0:
+                norm[name] = float("nan")
+            else:
+                norm[name] = float(stats.shapiro(values).pvalue)
+        tested = [p for p in norm.values() if np.isfinite(p)]
+        result.normality_pvalues = norm
+        result.all_normal = bool(tested) and all(p >= alpha for p in tested)
+
+        if paired:
+            return
+        result.variance_test = "Brown-Forsythe"
+        usable = all(len(a) >= 2 for a in data.arrays) and any(
+            np.ptp(a) > 0 for a in data.arrays
+        )
+        if usable:
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore", RuntimeWarning)
+                p = float(stats.levene(*data.arrays, center="median").pvalue)
+        else:
+            p = float("nan")
+        result.variance_p = p
+        result.equal_variance = bool(p >= alpha) if np.isfinite(p) else None
+
+    # ------------------------------------------------------------------
+    # Two groups
     # ------------------------------------------------------------------
 
     def _two_groups(
         self,
-        df_wide: pd.DataFrame,
-        groups: list[str],
-        norm_ps: dict[str, float],
-        all_normal: bool,
-        equal_var: bool,
-        lev_p: float,
-        alpha: float,
-        normality_test_label: str = "Shapiro-Wilk",
-    ) -> StatsResult:
-        a_vals = df_wide[groups[0]].dropna().to_numpy()
-        b_vals = df_wide[groups[1]].dropna().to_numpy()
-        paired = self.config.paired
-
-        if paired:
-            # Paired tests require equal n
-            n = min(len(a_vals), len(b_vals))
-            a_vals, b_vals = a_vals[:n], b_vals[:n]
-
-        if paired:
-            if all_normal:
-                stat, p = stats.ttest_rel(a_vals, b_vals)
-                test_name = "Paired t-test"
-                path = "2 groups → paired → normal → Paired t-test"
+        data: _Groups,
+        paired: bool,
+        method: StatsMethod,
+        control: str | None,
+        result: StatsResult,
+        notes: list[str],
+    ) -> str:
+        first, second = data.names
+        if control == second:
+            first, second = second, first
+        a = data.arrays[data.index(first)]
+        b = data.arrays[data.index(second)]
+        test_name = _two_group_name(paired, method)
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", RuntimeWarning)
+            if paired and method is StatsMethod.NONPARAMETRIC:
+                if np.all(a == b):
+                    stat, p = float("nan"), float("nan")
+                    notes.append("Every pair is equal, so the test cannot run.")
+                else:
+                    res = stats.wilcoxon(a, b)
+                    stat, p = res.statistic, res.pvalue
+            elif paired:
+                res = stats.ttest_rel(a, b)
+                stat, p = res.statistic, res.pvalue
+            elif method is StatsMethod.NONPARAMETRIC:
+                res = stats.mannwhitneyu(a, b, alternative="two-sided")
+                stat, p = res.statistic, res.pvalue
             else:
-                stat, p = stats.wilcoxon(a_vals, b_vals)
-                test_name = "Wilcoxon signed-rank"
-                path = "2 groups → paired → non-normal → Wilcoxon signed-rank"
-        elif all_normal:
-            if equal_var:
-                stat, p = stats.ttest_ind(a_vals, b_vals, equal_var=True)
-                test_name = "Independent t-test"
-                path = "2 groups → normal → equal variance → Independent t-test"
-            else:
-                stat, p = stats.ttest_ind(a_vals, b_vals, equal_var=False)
-                test_name = "Welch's t-test"
-                path = "2 groups → normal → unequal variance → Welch's t-test"
-        else:
-            stat, p = stats.mannwhitneyu(a_vals, b_vals, alternative="two-sided")
-            test_name = "Mann-Whitney U"
-            path = "2 groups → non-normal → Mann-Whitney U"
-
-        pair = PairResult(
-            group_a=groups[0],
-            group_b=groups[1],
-            test_name=test_name,
-            statistic=float(stat),
-            p_value=float(p),
-            stars=_stars(float(p), alpha),
-        )
-
-        return StatsResult(
-            decision_path=path,
-            normality_test=normality_test_label,
-            normality_pvalues=norm_ps,
-            all_normal=all_normal,
-            variance_test="Levene",
-            variance_p=float(lev_p),
-            equal_variance=equal_var,
-            omnibus_test=None,
-            omnibus_statistic=None,
-            omnibus_p=None,
-            pairs=[pair],
-        )
+                res = stats.ttest_ind(
+                    a, b, equal_var=method is StatsMethod.EQUAL_VARIANCE
+                )
+                stat, p = res.statistic, res.pvalue
+        p = float(p)
+        result.pairs = [
+            PairResult(first, second, test_name, float(stat), p,
+                       _stars(p, self.config.alpha))
+        ]
+        return test_name
 
     # ------------------------------------------------------------------
-    # Multi-group comparison
+    # Three or more groups
     # ------------------------------------------------------------------
 
-    def _multi_groups(
+    def _omnibus(
         self,
-        df_wide: pd.DataFrame,
-        groups: list[str],
-        norm_ps: dict[str, float],
-        all_normal: bool,
-        equal_var: bool,
-        lev_p: float,
-        alpha: float,
-        normality_test_label: str = "Shapiro-Wilk",
-    ) -> StatsResult:
-        group_arrays = [df_wide[g].dropna().to_numpy() for g in groups]
-        long = df_wide.melt(var_name="Group", value_name="Value").dropna(
-            subset=["Value"]
-        )
+        data: _Groups,
+        paired: bool,
+        method: StatsMethod,
+        result: StatsResult,
+        notes: list[str],
+    ) -> str:
+        name = _omnibus_name(paired, method)
+        arrays = data.arrays
+        k = len(arrays)
+        stat: float = float("nan")
+        p: float = float("nan")
+        dfs: tuple[float, float] | None = None
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", RuntimeWarning)
+            if paired and method is StatsMethod.NONPARAMETRIC:
+                if np.ptp(np.column_stack(arrays), axis=1).any():
+                    res = stats.friedmanchisquare(*arrays)
+                    stat, p = float(res.statistic), float(res.pvalue)
+                    dfs = (k - 1, float("nan"))
+            elif paired:
+                rm = _rm_anova(np.column_stack(arrays))
+                if rm is not None:
+                    stat, df1, df2, eps, p = rm
+                    dfs = (eps * df1, eps * df2)
+                    result.sphericity_epsilon = eps
+            elif method is StatsMethod.NONPARAMETRIC:
+                if np.ptp(np.concatenate(arrays)) > 0:
+                    res = stats.kruskal(*arrays)
+                    stat, p = float(res.statistic), float(res.pvalue)
+                    dfs = (k - 1, float("nan"))
+            elif method is StatsMethod.EQUAL_VARIANCE:
+                res = stats.f_oneway(*arrays)
+                stat, p = float(res.statistic), float(res.pvalue)
+                n_total = sum(len(a) for a in arrays)
+                dfs = (k - 1, n_total - k)
+            else:
+                welch = _welch_anova(arrays)
+                if welch is not None:
+                    stat, df1, df2, p = welch
+                    dfs = (df1, df2)
+                else:
+                    notes.append(
+                        "Welch's ANOVA needs every group to vary; the comparisons "
+                        "below do not depend on it."
+                    )
+        if not np.isfinite(p) and not notes:
+            notes.append(f"{name} could not be computed for these values.")
+        result.omnibus_test = name
+        result.omnibus_statistic = stat
+        result.omnibus_p = p
+        result.omnibus_df = dfs
+        return name
 
-        if all_normal and equal_var:
-            # One-way ANOVA + Tukey HSD
-            f_stat, f_p = stats.f_oneway(*group_arrays)
-            omnibus_name = "One-way ANOVA"
-            path = "≥3 groups → normal + equal var → ANOVA → Tukey HSD"
+    def _posthocs(
+        self,
+        data: _Groups,
+        paired: bool,
+        method: StatsMethod,
+        posthoc: PostHoc,
+        comparisons: list[tuple[str, str]],
+        result: StatsResult,
+    ) -> None:
+        arrays = data.arrays
+        k = len(arrays)
+        idx = [(data.index(a), data.index(b)) for a, b in comparisons]
+        means = [float(np.mean(a)) for a in arrays]
+        sizes = [len(a) for a in arrays]
+        label = POSTHOC_LABELS[posthoc]
+        stats_: list[float]
+        ps: list[float]
 
-            # Tukey HSD via scipy
-            tukey = stats.tukey_hsd(*group_arrays)
-            pairs: list[PairResult] = []
-            for i, j in combinations(range(len(groups)), 2):
-                p_val = float(tukey.pvalue[i][j])
-                pairs.append(PairResult(
-                    group_a=groups[i],
-                    group_b=groups[j],
-                    test_name="Tukey HSD",
-                    statistic=float(tukey.statistic[i][j]),
-                    p_value=p_val,
-                    stars=_stars(p_val, alpha),
-                ))
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", RuntimeWarning)
+            if posthoc is PostHoc.DUNN and paired:
+                stats_, ps = _dunn_friedman(np.column_stack(arrays), idx)
+            elif posthoc is PostHoc.DUNN:
+                stats_, ps = _dunn(arrays, idx)
+            elif paired:
+                raw = [stats.ttest_rel(arrays[i], arrays[j]) for i, j in idx]
+                stats_ = [float(r.statistic) for r in raw]
+                ps = _adjust([float(r.pvalue) for r in raw], posthoc)
+                label = f"Paired t-test, {label}"
+            elif posthoc in (PostHoc.GAMES_HOWELL, PostHoc.DUNNETT_T3):
+                stats_, ps = [], []
+                for i, j in idx:
+                    t, df, q = _welch_pair(arrays[i], arrays[j])
+                    if not np.isfinite(t):
+                        stats_.append(float("nan"))
+                        ps.append(float("nan"))
+                    elif posthoc is PostHoc.GAMES_HOWELL:
+                        stats_.append(q)
+                        ps.append(float(stats.studentized_range.sf(q, k, df)))
+                    else:
+                        stats_.append(t)
+                        # Welch df rounded to the nearest whole number, as in
+                        # Dunnett's tables and GraphPad Prism.
+                        ps.append(_max_modulus_p(t, len(idx), float(np.floor(df + 0.5))))
+            else:
+                n_total = sum(sizes)
+                df_error = n_total - k
+                mse = sum(float(((a - a.mean()) ** 2).sum()) for a in arrays) / df_error
+                ts = [
+                    (means[i] - means[j]) / np.sqrt(mse * (1 / sizes[i] + 1 / sizes[j]))
+                    for i, j in idx
+                ]
+                if posthoc is PostHoc.TUKEY:
+                    tukey = stats.tukey_hsd(*arrays)
+                    stats_ = [abs(t) * np.sqrt(2.0) for t in ts]  # q
+                    ps = [float(tukey.pvalue[i][j]) for i, j in idx]
+                elif posthoc is PostHoc.DUNNETT:
+                    c = idx[0][0]
+                    weights = [np.sqrt(sizes[j] / (sizes[j] + sizes[c])) for _, j in idx]
+                    stats_ = [float(t) for t in ts]
+                    ps = [
+                        _dunnett_p(t, weights, df_error) if np.isfinite(t) else float("nan")
+                        for t in ts
+                    ]
+                else:  # Holm-Šídák, Bonferroni on pooled-variance t-tests
+                    stats_ = [float(t) for t in ts]
+                    ps = _adjust(
+                        [float(2 * stats.t.sf(abs(t), df_error)) for t in ts], posthoc
+                    )
+
+        alpha = self.config.alpha
+        result.pairs = [
+            PairResult(a, b, label, float(s), float(p), _stars(float(p), alpha))
+            for (a, b), s, p in zip(comparisons, stats_, ps, strict=True)
+        ]
+
+    # ------------------------------------------------------------------
+    # Summary rows written above the comparisons table
+    # ------------------------------------------------------------------
+
+    def _summary(self, result: StatsResult, k: int, notes: list[str]) -> list[list[str]]:
+        rows = [["Test", result.method]]
+        if result.selection == "User":
+            rows.append(["Chosen by", f"User (Auto: {result.auto_method})"])
         else:
-            # Kruskal-Wallis + Dunn's test
-            import scikit_posthocs as sp
+            rows.append(["Chosen by", "Auto"])
+        if k > 2:
+            rows.append([
+                "Comparisons",
+                "All pairwise" if result.control_group is None
+                else f"Each group vs {result.control_group}",
+            ])
+        if result.omnibus_test is not None:
+            rows.append([result.omnibus_test, _omnibus_text(result)])
+        if result.paired_rows is not None:
+            used = f"{result.paired_rows} used"
+            if result.excluded_rows:
+                used += f", {result.excluded_rows} with a missing value left out"
+            rows.append(["Paired rows", used])
+        if result.sphericity_epsilon is not None:
+            rows.append(["Geisser-Greenhouse epsilon", f"{result.sphericity_epsilon:.3f}"])
+        rows.append([
+            f"Normality ({result.normality_test})",
+            "; ".join(
+                f"{name} {_fmt_p(p)}" if np.isfinite(p) else f"{name} not tested"
+                for name, p in result.normality_pvalues.items()
+            ),
+        ])
+        if result.variance_test is not None:
+            rows.append([f"Equal variances ({result.variance_test})", _fmt_p(result.variance_p)])
+        rows.extend(["Note", note] for note in notes)
+        return rows
 
-            h_stat, h_p = stats.kruskal(*group_arrays)
-            omnibus_name = "Kruskal-Wallis"
-            f_stat, f_p = h_stat, h_p
-            path = "≥3 groups → non-normal or unequal var → Kruskal-Wallis → Dunn's test"
 
-            # Dunn's test with Bonferroni correction
-            dunn_matrix = sp.posthoc_dunn(
-                long, val_col="Value", group_col="Group", p_adjust="bonferroni"
-            )
-            pairs = []
-            for gi, gj in combinations(groups, 2):
-                p_val = float(dunn_matrix.loc[gi, gj])
-                pairs.append(PairResult(
-                    group_a=gi,
-                    group_b=gj,
-                    test_name="Dunn's test (Bonferroni)",
-                    statistic=np.nan,
-                    p_value=p_val,
-                    stars=_stars(p_val, alpha),
-                ))
+# ------------------------------------------------------------------
+# Test helpers
+# ------------------------------------------------------------------
 
-        # Filter to control-group pairs only if requested
-        control = self.config.control_group
-        if control is not None:
-            pairs = [
-                p for p in pairs
-                if p.group_a == control or p.group_b == control
-            ]
-
-        return StatsResult(
-            decision_path=path,
-            normality_test=normality_test_label,
-            normality_pvalues=norm_ps,
-            all_normal=all_normal,
-            variance_test="Levene",
-            variance_p=float(lev_p),
-            equal_variance=equal_var,
-            omnibus_test=omnibus_name,
-            omnibus_statistic=float(f_stat),
-            omnibus_p=float(f_p),
-            pairs=pairs,
+def _two_group_name(paired: bool, method: StatsMethod) -> str:
+    if paired:
+        return (
+            "Wilcoxon signed-rank" if method is StatsMethod.NONPARAMETRIC
+            else "Paired t-test"
         )
+    if method is StatsMethod.NONPARAMETRIC:
+        return "Mann-Whitney U"
+    if method is StatsMethod.EQUAL_VARIANCE:
+        return "Unpaired t-test"
+    return "Welch's t-test"
+
+
+def _omnibus_name(paired: bool, method: StatsMethod) -> str:
+    if paired:
+        return (
+            "Friedman" if method is StatsMethod.NONPARAMETRIC
+            else "Repeated-measures ANOVA (Geisser-Greenhouse)"
+        )
+    if method is StatsMethod.NONPARAMETRIC:
+        return "Kruskal-Wallis"
+    if method is StatsMethod.EQUAL_VARIANCE:
+        return "One-way ANOVA"
+    return "Welch's ANOVA"
+
+
+def _omnibus_text(result: StatsResult) -> str:
+    stat, p, dfs = result.omnibus_statistic, result.omnibus_p, result.omnibus_df
+    if stat is None or p is None or not np.isfinite(p) or dfs is None:
+        return "n/a"
+    name = result.omnibus_test or ""
+    if name in ("Kruskal-Wallis",):
+        head = f"H({_fmt_df(dfs[0])}) = {stat:.2f}"
+    elif name == "Friedman":
+        head = f"Q({_fmt_df(dfs[0])}) = {stat:.2f}"
+    else:
+        head = f"F({_fmt_df(dfs[0])}, {_fmt_df(dfs[1])}) = {stat:.2f}"
+    return f"{head}, {_fmt_p(p)}"
+
+
+def _comparison_set(names: list[str], control: str | None) -> list[tuple[str, str]]:
+    if control is None:
+        return list(combinations(names, 2))
+    return [(control, g) for g in names if g != control]
+
+
+def _welch_anova(arrays: list[np.ndarray]) -> tuple[float, float, float, float] | None:
+    """Welch's one-way ANOVA; None when a group has no spread."""
+    n = np.array([len(a) for a in arrays], dtype=float)
+    v = np.array([np.var(a, ddof=1) if len(a) > 1 else 0.0 for a in arrays])
+    if np.any(n < 2) or np.any(v <= 0):
+        return None
+    m = np.array([np.mean(a) for a in arrays])
+    k = len(arrays)
+    w = n / v
+    total = w.sum()
+    weighted_mean = (w * m).sum() / total
+    between = (w * (m - weighted_mean) ** 2).sum() / (k - 1)
+    lam = ((1 - w / total) ** 2 / (n - 1)).sum()
+    f = between / (1 + 2 * (k - 2) / (k**2 - 1) * lam)
+    df2 = (k**2 - 1) / (3 * lam)
+    return float(f), float(k - 1), float(df2), float(stats.f.sf(f, k - 1, df2))
+
+
+def _welch_pair(a: np.ndarray, b: np.ndarray) -> tuple[float, float, float]:
+    """Welch t, its degrees of freedom, and the matching studentized range q."""
+    va, vb = np.var(a, ddof=1) / len(a), np.var(b, ddof=1) / len(b)
+    se2 = va + vb
+    if se2 <= 0:
+        return float("nan"), float("nan"), float("nan")
+    t = (np.mean(a) - np.mean(b)) / np.sqrt(se2)
+    df = se2**2 / (va**2 / (len(a) - 1) + vb**2 / (len(b) - 1))
+    return float(t), float(df), float(abs(t) * np.sqrt(2.0))
+
+
+def _rm_anova(x: np.ndarray) -> tuple[float, float, float, float, float] | None:
+    """One-way repeated-measures ANOVA with the Geisser-Greenhouse correction.
+
+    *x* is subjects × conditions with no missing values. Returns F, the
+    uncorrected degrees of freedom, epsilon and the corrected p-value.
+    """
+    n, k = x.shape
+    grand = x.mean()
+    ss_cond = n * ((x.mean(axis=0) - grand) ** 2).sum()
+    ss_subj = k * ((x.mean(axis=1) - grand) ** 2).sum()
+    ss_err = ((x - grand) ** 2).sum() - ss_cond - ss_subj
+    df1, df2 = k - 1, (k - 1) * (n - 1)
+    if ss_err <= 1e-12 * max(((x - grand) ** 2).sum(), 1e-300):
+        return None
+    f = (ss_cond / df1) / (ss_err / df2)
+    centre = np.eye(k) - 1.0 / k
+    s = centre @ np.cov(x, rowvar=False) @ centre
+    eps = float(np.trace(s) ** 2 / ((k - 1) * np.trace(s @ s)))
+    eps = min(1.0, max(1.0 / (k - 1), eps))
+    p = float(stats.f.sf(f, eps * df1, eps * df2))
+    return float(f), float(df1), float(df2), eps, p
+
+
+def _dunn(
+    arrays: list[np.ndarray], idx: list[tuple[int, int]]
+) -> tuple[list[float], list[float]]:
+    """Dunn's test after Kruskal-Wallis, Bonferroni over the comparisons made."""
+    values = np.concatenate(arrays)
+    ranks = stats.rankdata(values)
+    sizes = [len(a) for a in arrays]
+    bounds = np.cumsum([0, *sizes])
+    mean_ranks = [ranks[bounds[g]:bounds[g + 1]].mean() for g in range(len(arrays))]
+    n = len(values)
+    _, ties = np.unique(values, return_counts=True)
+    tie_term = float((ties**3 - ties).sum()) / (12.0 * (n - 1))
+    zs, raw = [], []
+    for i, j in idx:
+        var = (n * (n + 1) / 12.0 - tie_term) * (1 / sizes[i] + 1 / sizes[j])
+        z = (mean_ranks[i] - mean_ranks[j]) / np.sqrt(var) if var > 0 else float("nan")
+        zs.append(float(z))
+        raw.append(float(2 * stats.norm.sf(abs(z))) if np.isfinite(z) else float("nan"))
+    return zs, _adjust(raw, PostHoc.BONFERRONI)
+
+
+def _dunn_friedman(
+    x: np.ndarray, idx: list[tuple[int, int]]
+) -> tuple[list[float], list[float]]:
+    """Dunn's test after Friedman (within-row ranks), Bonferroni-corrected."""
+    n, k = x.shape
+    mean_ranks = stats.rankdata(x, axis=1).mean(axis=0)
+    se = np.sqrt(k * (k + 1) / (6.0 * n))
+    zs = [float((mean_ranks[i] - mean_ranks[j]) / se) for i, j in idx]
+    raw = [float(2 * stats.norm.sf(abs(z))) for z in zs]
+    return zs, _adjust(raw, PostHoc.BONFERRONI)

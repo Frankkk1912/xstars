@@ -1210,7 +1210,15 @@ def test_worker_timeout_signals_cancel_kills_process_and_cleans_job(tmp_path):
     assert list(jobs_root.iterdir()) == []
 
 
-def test_real_subprocess_quick_job_returns_result_and_cleans_ipc_files(tmp_path):
+def test_real_subprocess_quick_job_returns_result_and_cleans_ipc_files(tmp_path, monkeypatch):
+    # The worker is a separate process, so the fixtures that move the settings
+    # and Quick Run's record of the last analysis do not reach it. Give it its
+    # own home folder; keep matplotlib's cache where it is.
+    import matplotlib
+
+    monkeypatch.setenv("MPLCONFIGDIR", matplotlib.get_configdir())
+    for name in ("HOME", "USERPROFILE"):
+        monkeypatch.setenv(name, str(tmp_path / "home"))
     runner = SubprocessJobRunner(tmp_path / "jobs", timeout=30)
     result = runner.run(_payload())
     job_directory = tmp_path / "jobs" / result["jobId"]
@@ -1382,7 +1390,8 @@ raise SystemExit(run_worker(sys.argv[1], sys.argv[2], executor=execute))
         assert results[0][0] == 200
         plan = results[0][2]["writebackPlan"]
         assert plan["tables"][0]["startCell"] == "A7"
-        assert plan["images"][0]["anchorCell"] == "A10"
+        assert plan["tables"][1]["startCell"] == "A10"  # test summary
+        assert plan["images"][0]["anchorCell"] == "A15"
         assert Path(plan["images"][0]["artifact"]["path"]).is_file()
         assert runner._pending_interaction is None
         assert not list((tmp_path / "jobs").glob("*/interaction_*.json"))

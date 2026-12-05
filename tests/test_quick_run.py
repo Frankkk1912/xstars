@@ -17,10 +17,13 @@ import pytest
 from xstars.application.contracts import SCHEMA_VERSION
 from xstars.config import (
     BaseTheme,
+    ComparisonMode,
     ExperimentPreset,
     PalettePreset,
+    PostHoc,
     PrismConfig,
     QPCRErrorSpace,
+    StatsMethod,
     ViabilityReadout,
 )
 from xstars.last_run import (
@@ -163,6 +166,21 @@ def test_unreadable_record_is_ignored(last_run_path, settings_path):
     assert not last_run_path.exists()
 
 
+def test_quick_run_repeats_the_test_choice(settings_path):
+    chosen = replace(
+        _cck8_run(), paired=True, stats_method=StatsMethod.NONPARAMETRIC,
+        posthoc=PostHoc.DUNN, comparisons=ComparisonMode.VS_CONTROL,
+    )
+    chosen.save()  # the settings file does not keep the test choice ...
+    assert PrismConfig.load().stats_method is StatsMethod.AUTO
+    save_last_run(chosen, list(PLATE.columns), labeled=False)
+    config, _ = quick_run_config(list(PLATE.columns), None)
+    # ... but Quick Run repeats it with the rest of the analysis.
+    assert config.paired is True
+    assert config.stats_method is StatsMethod.NONPARAMETRIC
+    assert config.posthoc is PostHoc.DUNN
+    assert config.comparisons is ComparisonMode.VS_CONTROL
+
 def test_status_says_what_was_repeated():
     assert quick_status("XSTARS: Auto", "qPCR") == "XSTARS Quick Run (qPCR): Auto"
     assert quick_status("XSTARS: Auto", "") == "XSTARS: Auto"
@@ -188,6 +206,25 @@ def test_excel_quick_run_repeats_the_last_analysis(settings_path):
     assert seen["config"].preset_blank_group == "Blank"
     assert seen["config"].preset_readout is ViabilityReadout.INHIBITION
 
+
+def test_excel_quick_run_status_says_what_was_repeated(settings_path):
+    pytest.importorskip("xlwings")
+    main = import_module("xstars.main")
+    save_last_run(_cck8_run(), list(PLATE.columns), labeled=False)
+    seen = {}
+
+    def execute(book, sheet, result):
+        seen["status"] = result.writeback_plan.status_message
+        return []
+
+    with mock.patch.object(main, "_read_valid_selection", return_value=mock.Mock(column=1)), \
+            mock.patch.object(main, "_read_selection_auto", return_value=(None, PLATE)), \
+            mock.patch.object(main, "_selection_output_row", return_value=10), \
+            mock.patch.object(main, "_next_plot_name", return_value="XSTARS_Plot_1"), \
+            mock.patch.object(main, "_execute_analysis_writeback", execute), \
+            mock.patch.object(main, "_register_writeback_artifacts"):
+        main._run_quick_impl(mock.Mock())
+    assert seen["status"].startswith("XSTARS Quick Run (Viability / inhibition, control DMSO")
 
 def _quick_request(directory: Path) -> dict:
     values = [list(PLATE.columns)] + PLATE.values.tolist()

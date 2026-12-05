@@ -1,0 +1,33 @@
+sheet,data_table,analysis,experimental_design,multiple_comparisons,test,priority
+d1 Welch Games-Howell,d1,One-way ANOVA,No matching; Gaussian: yes; equal SDs: no (Brown-Forsythe and Welch ANOVA),Every column with every other,Games-Howell,core
+d1 Welch Dunnett T3,d1,One-way ANOVA,No matching; Gaussian: yes; equal SDs: no (Brown-Forsythe and Welch ANOVA),Each column with the control (first) column,Dunnett T3,core
+d1 ANOVA Tukey,d1,One-way ANOVA,No matching; Gaussian: yes; equal SDs: yes (ordinary ANOVA),Every column with every other,Tukey,core
+d1 ANOVA Dunnett,d1,One-way ANOVA,No matching; Gaussian: yes; equal SDs: yes (ordinary ANOVA),Each column with the control (first) column,Dunnett,core
+d1 KW Dunn,d1,One-way ANOVA,No matching; Gaussian: no (Kruskal-Wallis),Every column with every other,Dunn's,core
+d2 Welch Games-Howell,d2,One-way ANOVA,No matching; Gaussian: yes; equal SDs: no (Brown-Forsythe and Welch ANOVA),Every column with every other,Games-Howell,core
+d2 Welch Dunnett T3,d2,One-way ANOVA,No matching; Gaussian: yes; equal SDs: no (Brown-Forsythe and Welch ANOVA),Each column with the control (first) column,Dunnett T3,core
+d2 ANOVA Tukey,d2,One-way ANOVA,No matching; Gaussian: yes; equal SDs: yes (ordinary ANOVA),Every column with every other,Tukey,core
+d2 ANOVA Dunnett,d2,One-way ANOVA,No matching; Gaussian: yes; equal SDs: yes (ordinary ANOVA),Each column with the control (first) column,Dunnett,core
+d2 KW Dunn,d2,One-way ANOVA,No matching; Gaussian: no (Kruskal-Wallis),Every column with every other,Dunn's,core
+d3 Welch Games-Howell,d3,One-way ANOVA,No matching; Gaussian: yes; equal SDs: no (Brown-Forsythe and Welch ANOVA),Every column with every other,Games-Howell,core
+d3 Welch Dunnett T3,d3,One-way ANOVA,No matching; Gaussian: yes; equal SDs: no (Brown-Forsythe and Welch ANOVA),Each column with the control (first) column,Dunnett T3,core
+d3 ANOVA Tukey,d3,One-way ANOVA,No matching; Gaussian: yes; equal SDs: yes (ordinary ANOVA),Every column with every other,Tukey,core
+d3 ANOVA Dunnett,d3,One-way ANOVA,No matching; Gaussian: yes; equal SDs: yes (ordinary ANOVA),Each column with the control (first) column,Dunnett,core
+d3 KW Dunn,d3,One-way ANOVA,No matching; Gaussian: no (Kruskal-Wallis),Every column with every other,Dunn's,core
+p1 RM Bonferroni,p1,One-way ANOVA,Each row is matched; Gaussian: yes; sphericity: no (Geisser-Greenhouse),Every column with every other,Bonferroni,core
+p1 Friedman Dunn,p1,One-way ANOVA,Each row is matched; Gaussian: no (Friedman),Every column with every other,Dunn's,core
+p2 RM Bonferroni,p2,One-way ANOVA,Each row is matched; Gaussian: yes; sphericity: no (Geisser-Greenhouse),Every column with every other,Bonferroni,core
+p2 Friedman Dunn,p2,One-way ANOVA,Each row is matched; Gaussian: no (Friedman),Every column with every other,Dunn's,core
+d1 ANOVA Bonferroni,d1,One-way ANOVA,No matching; Gaussian: yes; equal SDs: yes (ordinary ANOVA),Every column with every other,Bonferroni,extra
+d1 ANOVA Holm-Sidak ctrl,d1,One-way ANOVA,No matching; Gaussian: yes; equal SDs: yes (ordinary ANOVA),Each column with the control (first) column,Holm-Šídák,extra
+d1 KW Dunn ctrl,d1,One-way ANOVA,No matching; Gaussian: no (Kruskal-Wallis),Each column with the control (first) column,Dunn's,extra
+d2 ANOVA Bonferroni,d2,One-way ANOVA,No matching; Gaussian: yes; equal SDs: yes (ordinary ANOVA),Every column with every other,Bonferroni,extra
+d2 ANOVA Holm-Sidak ctrl,d2,One-way ANOVA,No matching; Gaussian: yes; equal SDs: yes (ordinary ANOVA),Each column with the control (first) column,Holm-Šídák,extra
+d2 KW Dunn ctrl,d2,One-way ANOVA,No matching; Gaussian: no (Kruskal-Wallis),Each column with the control (first) column,Dunn's,extra
+d3 ANOVA Bonferroni,d3,One-way ANOVA,No matching; Gaussian: yes; equal SDs: yes (ordinary ANOVA),Every column with every other,Bonferroni,extra
+d3 ANOVA Holm-Sidak ctrl,d3,One-way ANOVA,No matching; Gaussian: yes; equal SDs: yes (ordinary ANOVA),Each column with the control (first) column,Holm-Šídák,extra
+d3 KW Dunn ctrl,d3,One-way ANOVA,No matching; Gaussian: no (Kruskal-Wallis),Each column with the control (first) column,Dunn's,extra
+p1 RM Bonferroni ctrl,p1,One-way ANOVA,Each row is matched; Gaussian: yes; sphericity: no (Geisser-Greenhouse),Each column with the control (first) column,Bonferroni,extra
+p1 Friedman Dunn ctrl,p1,One-way ANOVA,Each row is matched; Gaussian: no (Friedman),Each column with the control (first) column,Dunn's,extra
+p2 RM Bonferroni ctrl,p2,One-way ANOVA,Each row is matched; Gaussian: yes; sphericity: no (Geisser-Greenhouse),Each column with the control (first) column,Bonferroni,extra
+p2 Friedman Dunn ctrl,p2,One-way ANOVA,Each row is matched; Gaussian: no (Friedman),Each column with the control (first) column,Dunn's,extra
