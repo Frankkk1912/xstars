@@ -9,12 +9,18 @@ from pathlib import Path
 
 DEFAULT_SETTINGS_PATH = Path.home() / ".xstars" / "settings.json"
 
-# The Default journal palette (D3 category10). New settings start from it, so
-# the settings window and a program that calls XSTARS draw the same colors.
+# The Default journal palette (D3 category10), the default before 1.6.
 DEFAULT_PALETTE: tuple[str, ...] = (
     "#1F77B4", "#D62728", "#2CA02C", "#FF7F0E",
     "#9467BD", "#8C564B", "#E377C2", "#7F7F7F",
     "#BCBD22", "#17BECF",
+)
+# The XSTARS palette: gray for the control, then muted colors. New settings
+# start from it, so the settings window and a program that calls XSTARS draw
+# the same colors.
+XSTARS_PALETTE: tuple[str, ...] = (
+    "#8C9199", "#3A6FB0", "#D65F3C", "#2A9D8F",
+    "#B8860B", "#7B5EA7", "#4AA3D8", "#C0588A",
 )
 
 
@@ -44,9 +50,34 @@ class PalettePreset(Enum):
     COLORBLIND = "colorblind"  # Wong colorblind-safe (overrides base colors)
 
 
+class FigureStyle(Enum):
+    """How groups are filled (from 1.6)."""
+
+    TINT = "tint"  # a light fill of the group color, outlined in the color
+    OPEN = "open"  # no fill, outlined in the group color
+    SOLID = "solid"  # the group color, outlined in near-black
+
+
+class FigureSize(Enum):
+    """Text, lines, points and the plot area, scaled together (from 1.6)."""
+
+    PAPER = "paper"
+    STANDARD = "standard"
+    SLIDES = "slides"
+
+
+FIGURE_SIZE_SCALE: dict[FigureSize, float] = {
+    FigureSize.PAPER: 0.7,
+    FigureSize.STANDARD: 1.0,
+    FigureSize.SLIDES: 1.6,
+}
+
+
 class JournalPalette(Enum):
     DEFAULT = "default"  # D3 category10
     XSTARS = "xstars"  # gray for the control, then muted colors
+    COLORBLIND = "colorblind"  # Wong, safe for color vision deficiency
+    GRAY = "gray"  # shades of gray, outlined in near-black
     NATURE = "nature"  # Nature Publishing Group
     SCIENCE = "science"  # Science (AAAS)
     CELL = "cell"  # Cell Press
@@ -297,7 +328,12 @@ class PrismConfig:
     journal_preset: JournalPreset = JournalPreset.NONE
     base_theme: BaseTheme = BaseTheme.CLASSIC
     palette_preset: PalettePreset = PalettePreset.DEFAULT
-    journal_palette: JournalPalette = JournalPalette.DEFAULT
+    journal_palette: JournalPalette = JournalPalette.XSTARS
+    # From 1.6 these three replace the base theme, journal typography and
+    # color style, which only figures made before 1.6 still use.
+    figure_style: FigureStyle = FigureStyle.TINT
+    frame: bool = False  # a box around the plot instead of two axes
+    figure_size: FigureSize = FigureSize.STANDARD
 
     # Figure
     canvas_mode: CanvasMode = CanvasMode.FIXED
@@ -308,7 +344,7 @@ class PrismConfig:
     dpi: int = 300
 
     # Colors
-    palette: list[str] = field(default_factory=lambda: list(DEFAULT_PALETTE))
+    palette: list[str] = field(default_factory=lambda: list(XSTARS_PALETTE))
 
     # Drawing rules. New figures use the current ones; not a saved setting.
     look_version: LookVersion = LookVersion.V1_6
@@ -374,6 +410,8 @@ class PrismConfig:
         d["base_theme"] = self.base_theme.value
         d["palette_preset"] = self.palette_preset.value
         d["journal_palette"] = self.journal_palette.value
+        d["figure_style"] = self.figure_style.value
+        d["figure_size"] = self.figure_size.value
         d["experiment_preset"] = self.experiment_preset.value
         # Drop transient fields that shouldn't persist
         for key in (
@@ -437,6 +475,8 @@ class PrismConfig:
             "base_theme": BaseTheme,
             "palette_preset": PalettePreset,
             "journal_palette": JournalPalette,
+            "figure_style": FigureStyle,
+            "figure_size": FigureSize,
             "experiment_preset": ExperimentPreset,
         }
         kwargs: dict = {}
@@ -477,4 +517,48 @@ class PrismConfig:
                     except ValueError:
                         val = getattr(defaults, f)
                 kwargs[f] = val
+        if "figure_style" not in raw:
+            _theme_from_before_1_6(kwargs)
         return cls(**kwargs)
+
+
+# Palettes the settings window offers from 1.6.
+FIGURE_PALETTES: tuple[JournalPalette, ...] = (
+    JournalPalette.XSTARS,
+    JournalPalette.COLORBLIND,
+    JournalPalette.GRAY,
+    JournalPalette.NATURE,
+    JournalPalette.LANCET,
+    JournalPalette.NEJM,
+)
+
+PALETTE_LABELS: dict[JournalPalette, str] = {
+    JournalPalette.XSTARS: "XSTARS",
+    JournalPalette.COLORBLIND: "Colorblind",
+    JournalPalette.GRAY: "Gray",
+    JournalPalette.NATURE: "NPG",
+    JournalPalette.LANCET: "Lancet",
+    JournalPalette.NEJM: "NEJM",
+}
+
+
+def _theme_from_before_1_6(kwargs: dict) -> None:
+    """Carry a settings file written before 1.6 over to the three settings.
+
+    A palette 1.6 still offers is kept; the color-blind style becomes the
+    color-blind palette; anything else starts from the XSTARS palette. The
+    old base theme, journal typography and color style stay in the file but
+    new figures do not use them.
+    """
+    from .styles import get_palette
+
+    journal = kwargs.get("journal_palette", JournalPalette.DEFAULT)
+    preset = kwargs.get("palette_preset", PalettePreset.DEFAULT)
+    if preset is PalettePreset.COLORBLIND:
+        journal = JournalPalette.COLORBLIND
+    elif preset is not PalettePreset.DEFAULT or journal not in FIGURE_PALETTES:
+        journal = JournalPalette.XSTARS
+    kwargs["journal_palette"] = journal
+    kwargs["palette_preset"] = PalettePreset.DEFAULT
+    kwargs["palette"] = get_palette(PalettePreset.DEFAULT, journal)
+    kwargs["frame"] = kwargs.get("base_theme") is BaseTheme.BW

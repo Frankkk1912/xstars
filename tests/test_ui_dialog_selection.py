@@ -14,16 +14,23 @@ import pytest
 
 from xstars.config import (
     BarWidth,
+    BaseTheme,
     CanvasMode,
     ComparisonMode,
     DoseFigure,
     ExperimentPreset,
+    FigureSize,
+    FigureStyle,
+    JournalPalette,
+    JournalPreset,
+    PalettePreset,
     PostHoc,
     PrismConfig,
     StatsMethod,
     ViabilityReadout,
     YAxisScale,
 )
+from xstars.styles import get_palette
 from xstars.ui_dialog import (
     SelectionSummary,
     SettingsDialog,
@@ -207,70 +214,93 @@ def test_select_data_preserves_wps_file_export_restrictions(selection_dialog):
     assert dialog._notebook.select() == str(dialog._data_tabs[0])
 
 
-@pytest.mark.parametrize("mode", list(CanvasMode))
-@pytest.mark.parametrize("bar_width", list(BarWidth))
-def test_canvas_mode_collected_and_custom_size_preserved(selection_dialog, mode, bar_width):
+def test_old_canvas_and_theme_settings_are_kept_but_not_shown(selection_dialog):
     dialog = selection_dialog
-    assert dialog._canvas_var.get() == "fixed"
-    assert dialog._bar_width_var.get() == "medium"
+    assert not hasattr(dialog, "_canvas_var")
+    dialog.config.canvas_mode = CanvasMode.PANEL
+    dialog.config.bar_width = BarWidth.WIDE
+    dialog.config.y_axis_scale = YAxisScale.FIT_DATA
+    dialog.config.base_theme = BaseTheme.DARK
+    dialog.config.journal_preset = JournalPreset.NATURE
+    dialog.config.fig_width, dialog.config.fig_height = 6.0, 5.0
     dialog._on_select_data()
-    dialog._canvas_var.set(mode.value)
-    dialog._bar_width_var.set(bar_width.value)
-    dialog.config.fig_width = 6.0
-    dialog.config.fig_height = 5.0
     with patch.object(PrismConfig, "save") as save:
         dialog._on_ok()
     save.assert_called_once()
-    assert dialog.result.canvas_mode is mode
-    assert dialog.result.bar_width is bar_width
-    assert (dialog.result.fig_width, dialog.result.fig_height) == (6.0, 5.0)
+    result = dialog.result
+    assert (result.canvas_mode, result.bar_width, result.y_axis_scale) == (
+        CanvasMode.PANEL, BarWidth.WIDE, YAxisScale.FIT_DATA)
+    assert (result.base_theme, result.journal_preset) == (BaseTheme.DARK, JournalPreset.NATURE)
+    assert (result.fig_width, result.fig_height) == (6.0, 5.0)
 
 
-def test_reset_restores_fixed_canvas(selection_dialog, tmp_path):
+def test_style_size_and_palette_are_collected_and_reset(selection_dialog, tmp_path):
     dialog = selection_dialog
-    dialog._canvas_var.set("panel")
-    dialog._bar_width_var.set("wide")
+    theme = dialog._theme
+    assert (theme.style.get(), theme.frame.get(), theme.size.get(), theme.palette.get()) == (
+        "tint", False, "standard", "xstars")
+    dialog._on_select_data()
+    theme.style.set("open")
+    theme.frame.set(True)
     with patch("xstars.config.DEFAULT_SETTINGS_PATH", tmp_path / "settings.json"):
         dialog._on_reset()
-    assert dialog._canvas_var.get() == "fixed"
-    assert dialog._bar_width_var.get() == "medium"
+    assert (theme.style.get(), theme.frame.get(), theme.size.get(), theme.palette.get()) == (
+        "tint", False, "standard", "xstars")
+    theme.style.set("solid")
+    theme.frame.set(True)
+    theme.size.set("slides")
+    theme.palette.set("lancet")
+    with patch.object(PrismConfig, "save"):
+        dialog._on_ok()
+    result = dialog.result
+    assert result.figure_style is FigureStyle.SOLID
+    assert result.frame is True
+    assert result.figure_size is FigureSize.SLIDES
+    assert result.journal_palette is JournalPalette.LANCET
+    assert result.palette == get_palette(PalettePreset.DEFAULT, JournalPalette.LANCET)
+    assert result.palette_preset is PalettePreset.DEFAULT
 
 
-def test_elisa_dialog_initializes_and_collects_canvas_mode(selection_dialog):
+def test_settings_window_offers_only_the_1_6_choices(selection_dialog):
+    def texts(widget):
+        for child in widget.winfo_children():
+            try:
+                yield str(child.cget("text"))
+            except Exception:
+                pass
+            yield from texts(child)
+
+    shown = set(texts(selection_dialog._root))
+    assert {"Tint", "Open", "Solid", "Frame", "Paper", "Standard", "Slides",
+            "XSTARS", "Colorblind", "Gray", "NPG", "Lancet", "NEJM"} <= shown
+    for gone in ("Dark", "Minimal", "Base Theme", "Journal Typography", "Color Style",
+                 "Pastel", "Deep", "Vibrant", "Muted", "Fixed size", "Canvas Size"):
+        assert gone not in shown
+
+
+def test_elisa_dialog_offers_the_theme_and_keeps_the_canvas(selection_dialog):
     import numpy as np
 
     from xstars.presets.elisa_dialog import ELISADialog
     from xstars.tools.standard_curve import fit_standard_curve
 
-    config = PrismConfig(canvas_mode=CanvasMode.PANEL, bar_width=BarWidth.NARROW, fig_width=6)
+    config = PrismConfig(canvas_mode=CanvasMode.PANEL, bar_width=BarWidth.NARROW, fig_width=6,
+                         figure_style=FigureStyle.OPEN)
     dialog: Any = ELISADialog(np.array([1, 10, 100]), np.array([.1, 1, 10]), config)
     dialog._root = selection_dialog._root
     with patch.object(dialog, "_on_fit"):
         dialog._build_ui()
-    assert dialog._canvas_var.get() == "panel"
-    assert dialog._bar_width_var.get() == "narrow"
+    assert dialog._theme.style.get() == "open"
     dialog._fit_result = fit_standard_curve(dialog.conc, dialog.od, "linear")
-    dialog._canvas_var.set("fixed")
-    dialog._bar_width_var.set("wide")
+    dialog._theme.size.set("paper")
     with patch.object(PrismConfig, "save"):
         dialog._on_ok()
-    assert dialog.result.config.canvas_mode is CanvasMode.FIXED
-    assert dialog.result.config.bar_width is BarWidth.WIDE
-    assert dialog.result.config.fig_width == 6
-
-
-def test_y_axis_scale_collected_and_reset(selection_dialog, tmp_path):
-    dialog = selection_dialog
-    assert dialog._y_axis_var.get() == "fit_brackets"
-    dialog._on_select_data()
-    dialog._y_axis_var.set("fit_data")
-    with patch("xstars.config.DEFAULT_SETTINGS_PATH", tmp_path / "settings.json"):
-        dialog._on_reset()
-    assert dialog._y_axis_var.get() == "fit_brackets"
-    dialog._y_axis_var.set("fit_data")
-    with patch.object(PrismConfig, "save"):
-        dialog._on_ok()
-    assert dialog.result.y_axis_scale is YAxisScale.FIT_DATA
+    result = dialog.result.config
+    assert result.canvas_mode is CanvasMode.PANEL
+    assert result.bar_width is BarWidth.NARROW
+    assert result.fig_width == 6
+    assert result.figure_style is FigureStyle.OPEN
+    assert result.figure_size is FigureSize.PAPER
 
 
 def three_groups(dialog):

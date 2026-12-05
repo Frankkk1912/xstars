@@ -37,6 +37,8 @@ from .config import (
     DoseFigure,
     ErrorBarType,
     ExperimentPreset,
+    FigureSize,
+    FigureStyle,
     FitMethod,
     JournalPalette,
     LEGACY_ANALYSIS_VERSION,
@@ -581,6 +583,7 @@ def _config_from_dict(snapshot: Any) -> PrismConfig:
         "preset_dose_box", "stats_method", "posthoc", "comparisons",
         "look_version",
         "analysis_version",
+        "figure_style", "frame", "figure_size",
     })
     missing = sorted(expected_fields - snapshot.keys() - optional_fields)
     if missing:
@@ -609,6 +612,8 @@ def _config_from_dict(snapshot: Any) -> PrismConfig:
         "posthoc": PostHoc,
         "comparisons": ComparisonMode,
         "look_version": LookVersion,
+        "figure_style": FigureStyle,
+        "figure_size": FigureSize,
     }
     # Figures saved before the look or the analysis rules were recorded keep
     # their original look (1.5) and rules (1.5.0 or earlier).

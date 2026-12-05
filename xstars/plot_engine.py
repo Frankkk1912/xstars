@@ -50,12 +50,15 @@ if TYPE_CHECKING:
 from . import annotations as ann
 from .config import (
     BarWidth,
+    BaseTheme,
     CanvasMode,
     ChartType,
     DoseAxisScale,
     ErrorBarType,
     ExperimentPreset,
     JournalPalette,
+    JournalPreset,
+    LookVersion,
     PrismConfig,
     QPCRErrorSpace,
     YAxisScale,
@@ -95,12 +98,23 @@ def new_figure(
 def style_for(config: PrismConfig) -> AbstractContextManager[None]:
     """The theme, fonts and text color *config*'s figure is built under."""
     look = look_for(config)
+    if config.look_version is LookVersion.V1_5:
+        return figure_style(
+            config.journal_preset,
+            config.base_theme,
+            named_fonts=look.named_fonts,
+            ink=look.ink,
+            size_rc=dict(look.size_rc),
+        )
+    # From 1.6 the size replaces the journal typography and the frame the
+    # base theme.
     return figure_style(
-        config.journal_preset,
-        config.base_theme,
+        JournalPreset.NONE,
+        BaseTheme.CLASSIC,
         named_fonts=look.named_fonts,
         ink=look.ink,
-        size_rc=dict(look.size_rc),
+        size_rc={**look.size_rc, "axes.spines.top": config.frame,
+                 "axes.spines.right": config.frame},
     )
 
 
@@ -583,6 +597,8 @@ class PlotEngine:
 
     def _single_color(self) -> str:
         """Line charts and dose curves: the palette's first color, not the control gray."""
+        if self.look.mono:
+            return self.look.mono_curve
         palette = self.config.palette
         if len(palette) > 1 and palette[0].upper() == CONTROL_GRAY:
             return palette[1]
@@ -665,7 +681,8 @@ class PlotEngine:
 
         The axis ends on the first round tick above the data. It grows by
         whole ticks for brackets while the data keeps ``min_data_share``
-        of it; brackets that still do not fit sit above it.
+        of it; brackets that still do not fit sit above it. In a frame it
+        grows until they fit.
         """
         cfg, look = self.config, self.look
         n = len(groups)
@@ -685,8 +702,9 @@ class PlotEngine:
             )
 
         needed = place(top) if brackets else data_top
+        # Inside a frame brackets cannot sit above the axis: it always grows.
         while needed > top and (
-            (data_top - bottom) / (top + step - bottom) >= look.min_data_share
+            cfg.frame or (data_top - bottom) / (top + step - bottom) >= look.min_data_share
         ):
             top += step
             needed = place(top)
@@ -715,13 +733,13 @@ class PlotEngine:
         for i, (height, down, up) in enumerate(zip(centers, lower, upper, strict=True)):
             color = self._group_color(i)
             ax.bar(
-                i, height, width=look.bar_width, facecolor=look.fill(color),
-                edgecolor=color, linewidth=look.group_edge_width, zorder=1,
+                i, height, width=look.bar_width, facecolor=look.face(color),
+                edgecolor=look.edge(color), linewidth=look.group_edge_width, zorder=1,
             )
             if down or up:
                 ax.errorbar(
                     i, height, yerr=[[down], [up]], fmt="none",
-                    ecolor=look.shade(color, look.line_shade),
+                    ecolor=look.stroke(color),
                     elinewidth=look.group_edge_width, capsize=look.group_cap_size,
                     capthick=look.group_edge_width, zorder=3.5,  # over the points
                 )
@@ -749,7 +767,7 @@ class PlotEngine:
             if density is None:
                 ax.plot(
                     [i - half / 2, i + half / 2], [float(group.mean())] * 2,
-                    color=color, linewidth=look.group_edge_width, zorder=1,
+                    color=look.edge(color), linewidth=look.group_edge_width, zorder=1,
                 )
                 tops.append(float(group.max()))
                 lows.append(min(float(group.min()), 0.0))
@@ -757,10 +775,10 @@ class PlotEngine:
             support, height = density
             span = height / height.max() * half
             ax.fill_betweenx(
-                support, i - span, i + span, facecolor=look.fill(color),
-                edgecolor=color, linewidth=look.group_edge_width, zorder=1,
+                support, i - span, i + span, facecolor=look.face(color),
+                edgecolor=look.edge(color), linewidth=look.group_edge_width, zorder=1,
             )
-            inner = look.shade(color, look.line_shade)
+            inner = look.stroke(color)
             q1, median, q3 = np.percentile(group, [25, 50, 75])
             for value, line_width, dashed in (
                 (q1, look.quartile_line_width, True),
@@ -791,10 +809,10 @@ class PlotEngine:
             box = boxplot_stats(group)[0]
             ax.add_patch(Rectangle(
                 (i - half, box["q1"]), 2 * half, box["q3"] - box["q1"],
-                facecolor=look.fill(color), edgecolor=color,
+                facecolor=look.face(color), edgecolor=look.edge(color),
                 linewidth=look.group_edge_width, zorder=1,
             ))
-            line = {"color": color, "linewidth": look.group_edge_width,
+            line = {"color": look.edge(color), "linewidth": look.group_edge_width,
                     "solid_capstyle": "butt", "zorder": 1}
             ax.plot([i, i], [box["whislo"], box["q1"]], **line)
             ax.plot([i, i], [box["q3"], box["whishi"]], **line)
@@ -803,7 +821,7 @@ class PlotEngine:
                 ax.plot([i - cap, i + cap], [end, end], **line)
             ax.plot(
                 [i - half, i + half], [box["med"]] * 2,
-                color=look.shade(color, look.line_shade),
+                color=look.stroke(color),
                 linewidth=look.median_line_width, solid_capstyle="butt", zorder=4,
             )
             tops.append(float(max(box["whishi"], box["q3"])))
@@ -820,7 +838,7 @@ class PlotEngine:
         # The error bars are drawn over the means, a shade darker.
         ax.errorbar(
             x, centers, yerr=[lower, upper], fmt="o",
-            ecolor=look.shade(color, look.line_shade),
+            ecolor=look.dark(color),
             elinewidth=look.group_edge_width, capsize=look.group_cap_size,
             capthick=look.group_edge_width, markersize=look.mean_marker_size,
             markerfacecolor=color, markeredgecolor=matplotlib.rcParams["axes.facecolor"],
@@ -847,7 +865,7 @@ class PlotEngine:
                 outline = look.tint(self._single_color(), look.raw_share)
                 zorder = 2.0
             else:
-                outline = look.shade(self._group_color(i), look.point_shade)
+                outline = look.point_edge(self._group_color(i))
                 zorder = 3.0
             offsets = beeswarm(points / data_per_pt, size + edge, look.swarm_gap)
             ax.scatter(
@@ -1040,7 +1058,7 @@ class PlotEngine:
                     label=curve_label, zorder=3)
             ax.errorbar(
                 conc, means, yerr=None if cfg.preset_dose_box else errors, fmt="none",
-                ecolor=look.shade(color, look.line_shade),
+                ecolor=look.dark(color),
                 elinewidth=look.group_edge_width, capsize=look.group_cap_size,
                 capthick=look.group_edge_width, zorder=4.5,  # over the means
             )
@@ -1096,15 +1114,15 @@ class PlotEngine:
             box = boxplot_stats(wells)[0]
             left, right = to_x([center - half * 0.6, center + half * 0.6])
             ax.fill_between(
-                [left, right], box["q1"], box["q3"], facecolor=look.fill(color),
-                edgecolor=color, linewidth=look.group_edge_width, zorder=1,
+                [left, right], box["q1"], box["q3"], facecolor=look.face(color),
+                edgecolor=look.edge(color), linewidth=look.group_edge_width, zorder=1,
                 label="Median, IQR" if i == 0 else None,
             )
-            ax.plot([left, right], [box["med"]] * 2, color=look.shade(color, look.line_shade),
+            ax.plot([left, right], [box["med"]] * 2, color=look.stroke(color),
                     linewidth=look.median_line_width, solid_capstyle="butt", zorder=3)
             x = float(to_x(center))
             ax.vlines([x, x], [box["whislo"], box["q3"]], [box["q1"], box["whishi"]],
-                      color=color, linewidth=look.group_edge_width, zorder=1)
+                      color=look.edge(color), linewidth=look.group_edge_width, zorder=1)
 
     @staticmethod
     def _dose_curve_points(

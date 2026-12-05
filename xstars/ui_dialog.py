@@ -30,28 +30,27 @@ except ImportError:
     HAS_TTKB = False
 
 from .config import (
+    FIGURE_PALETTES,
     MIN_BOX_WELLS,
+    PALETTE_LABELS,
     POSTHOC_LABELS,
     AnnotationFormat,
-    BarWidth,
-    BaseTheme,
-    CanvasMode,
     ChartType,
     ComparisonMode,
     DoseAxisScale,
     DoseFigure,
     ErrorBarType,
     ExperimentPreset,
+    FigureSize,
+    FigureStyle,
     FitMethod,
     JournalPalette,
-    JournalPreset,
     PalettePreset,
     PostHoc,
     PrismConfig,
     QPCRErrorSpace,
     StatsMethod,
     ViabilityReadout,
-    YAxisScale,
     posthoc_choices,
 )
 from .control import find_control_group, is_control_name
@@ -124,44 +123,84 @@ def _ttk_module() -> Any:
     return ttk
 
 
-def _build_canvas_controls(
-    ttk: Any, parent: Any, config: PrismConfig,
-) -> tuple[Any, Any, Any]:
-    """Fixed/Panel, Panel bar width and y-axis scale; returns their variables."""
-    mode_var = tk.StringVar(value=config.canvas_mode.value)
-    width_var = tk.StringVar(value=config.bar_width.value)
-    y_axis_var = tk.StringVar(value=config.y_axis_scale.value)
-    mode_row = ttk.Frame(parent)
-    mode_row.pack(fill="x")
-    for mode, label in (
-        (CanvasMode.FIXED, "Fixed size"),
-        (CanvasMode.PANEL, "Panel (width by groups)"),
-    ):
-        ttk.Radiobutton(
-            mode_row, text=label, variable=mode_var, value=mode.value,
-        ).pack(side="left", padx=4)
-    width_row = ttk.Frame(parent)
-    width_row.pack(fill="x", pady=(4, 0))
-    ttk.Label(width_row, text="Panel bar width:").pack(side="left", padx=(4, 6))
-    for bar_width, label in (
-        (BarWidth.NARROW, "Narrow"),
-        (BarWidth.MEDIUM, "Medium"),
-        (BarWidth.WIDE, "Wide"),
-    ):
-        ttk.Radiobutton(
-            width_row, text=label, variable=width_var, value=bar_width.value,
-        ).pack(side="left", padx=4)
-    y_axis_row = ttk.Frame(parent)
-    y_axis_row.pack(fill="x", pady=(4, 0))
-    ttk.Label(y_axis_row, text="Y-axis:").pack(side="left", padx=(4, 6))
-    for scale, label in (
-        (YAxisScale.FIT_BRACKETS, "Fit brackets"),
-        (YAxisScale.FIT_DATA, "Fit data (brackets above)"),
-    ):
-        ttk.Radiobutton(
-            y_axis_row, text=label, variable=y_axis_var, value=scale.value,
-        ).pack(side="left", padx=4)
-    return mode_var, width_var, y_axis_var
+class ThemeControls:
+    """The Style, Size and Palette settings, shared by the settings windows."""
+
+    def __init__(self, ttk: Any, parent: Any, config: PrismConfig, pad: dict) -> None:
+        self.style = tk.StringVar(value=config.figure_style.value)
+        self.frame = tk.BooleanVar(value=config.frame)
+        self.size = tk.StringVar(value=config.figure_size.value)
+        self.palette = tk.StringVar(value=config.journal_palette.value)
+
+        style_frame = ttk.Labelframe(parent, text="Style", padding=6)
+        style_frame.pack(fill="x", **pad)
+        row = ttk.Frame(style_frame)
+        row.pack(fill="x")
+        for style, label in (
+            (FigureStyle.TINT, "Tint"),
+            (FigureStyle.OPEN, "Open"),
+            (FigureStyle.SOLID, "Solid"),
+        ):
+            ttk.Radiobutton(
+                row, text=label, variable=self.style, value=style.value,
+            ).pack(side="left", padx=8)
+        ttk.Checkbutton(style_frame, text="Frame", variable=self.frame).pack(
+            anchor="w", padx=8, pady=(4, 0)
+        )
+
+        size_frame = ttk.Labelframe(parent, text="Size", padding=6)
+        size_frame.pack(fill="x", **pad)
+        row = ttk.Frame(size_frame)
+        row.pack(fill="x")
+        for size, label in (
+            (FigureSize.PAPER, "Paper"),
+            (FigureSize.STANDARD, "Standard"),
+            (FigureSize.SLIDES, "Slides"),
+        ):
+            ttk.Radiobutton(
+                row, text=label, variable=self.size, value=size.value,
+            ).pack(side="left", padx=8)
+
+        palette_frame = ttk.Labelframe(parent, text="Palette", padding=6)
+        palette_frame.pack(fill="x", **pad)
+        rows = (ttk.Frame(palette_frame), ttk.Frame(palette_frame))
+        rows[0].pack(fill="x")
+        rows[1].pack(fill="x", pady=(2, 0))
+        for i, palette in enumerate(FIGURE_PALETTES):
+            ttk.Radiobutton(
+                rows[i // 3], text=PALETTE_LABELS[palette],
+                variable=self.palette, value=palette.value,
+            ).pack(side="left", padx=8)
+
+    def reset(self, defaults: PrismConfig) -> None:
+        self.style.set(defaults.figure_style.value)
+        self.frame.set(defaults.frame)
+        self.size.set(defaults.figure_size.value)
+        self.palette.set(defaults.journal_palette.value)
+
+    def fields(self, config: PrismConfig) -> dict[str, Any]:
+        """PrismConfig fields for the choices, keeping *config*'s older ones.
+
+        The base theme, journal typography, color style and canvas settings
+        are no longer shown: figures made before 1.6 still use them, so they
+        are kept as they were.
+        """
+        from .styles import get_palette
+
+        palette = JournalPalette(self.palette.get())
+        return {
+            "figure_style": FigureStyle(self.style.get()),
+            "frame": self.frame.get(),
+            "figure_size": FigureSize(self.size.get()),
+            "journal_palette": palette,
+            "palette_preset": PalettePreset.DEFAULT,
+            "palette": get_palette(PalettePreset.DEFAULT, palette),
+            "journal_preset": config.journal_preset,
+            "base_theme": config.base_theme,
+            "canvas_mode": config.canvas_mode,
+            "bar_width": config.bar_width,
+            "y_axis_scale": config.y_axis_scale,
+        }
 
 
 class SettingsDialog:
@@ -283,13 +322,6 @@ class SettingsDialog:
             )
             rb.pack(side="left", padx=8)
             self._chart_radios.append(rb)
-
-        # -- Canvas size --
-        canvas_frame = ttk.Labelframe(general_frame, text="Canvas Size", padding=6)
-        canvas_frame.pack(fill="x", **pad)
-        self._canvas_var, self._bar_width_var, self._y_axis_var = _build_canvas_controls(
-            ttk, canvas_frame, self.config,
-        )
 
         # -- Error bars --
         eb_frame = ttk.Labelframe(general_frame, text="Error Bars", padding=6)
@@ -446,97 +478,7 @@ class SettingsDialog:
         # ===================== Theme tab =====================
         theme_tab, theme_content = self._make_scrollable(notebook)
 
-        # -- Base Theme --
-        theme_frame = ttk.Labelframe(theme_content, text="Base Theme", padding=6)
-        theme_frame.pack(fill="x", **pad)
-        self._theme_var = tk.StringVar(value=self.config.base_theme.value)
-        theme_labels = {
-            BaseTheme.CLASSIC: "Classic",
-            BaseTheme.BW: "BW",
-            BaseTheme.MINIMAL: "Minimal",
-            BaseTheme.DARK: "Dark",
-        }
-        theme_row = ttk.Frame(theme_frame)
-        theme_row.pack(fill="x")
-        for bt in BaseTheme:
-            ttk.Radiobutton(
-                theme_row, text=theme_labels[bt],
-                variable=self._theme_var, value=bt.value,
-            ).pack(side="left", padx=8)
-
-        # -- Journal Typography --
-        journal_frame = ttk.Labelframe(theme_content, text="Journal Typography", padding=6)
-        journal_frame.pack(fill="x", **pad)
-        self._preset_var = tk.StringVar(value=self.config.journal_preset.value)
-        preset_labels = {
-            JournalPreset.NONE: "Default",
-            JournalPreset.NATURE: "Nature",
-            JournalPreset.SCIENCE: "Science",
-            JournalPreset.CELL: "Cell",
-            JournalPreset.LANCET: "Lancet",
-            JournalPreset.NEJM: "NEJM",
-            JournalPreset.JAMA: "JAMA",
-            JournalPreset.BMJ: "BMJ",
-        }
-        jp_row1 = ttk.Frame(journal_frame)
-        jp_row1.pack(fill="x")
-        jp_row2 = ttk.Frame(journal_frame)
-        jp_row2.pack(fill="x", pady=(2, 0))
-        for i, jp in enumerate(JournalPreset):
-            row = jp_row1 if i < 4 else jp_row2
-            ttk.Radiobutton(
-                row, text=preset_labels[jp],
-                variable=self._preset_var, value=jp.value,
-            ).pack(side="left", padx=8)
-
-        # -- Journal Palette (ggsci-style) --
-        jpal_frame = ttk.Labelframe(theme_content, text="Journal Palette", padding=6)
-        jpal_frame.pack(fill="x", **pad)
-        self._jpal_var = tk.StringVar(value=self.config.journal_palette.value)
-        jpal_labels = {
-            JournalPalette.DEFAULT: "Default",
-            JournalPalette.XSTARS: "XSTARS",
-            JournalPalette.NATURE: "Nature",
-            JournalPalette.SCIENCE: "Science",
-            JournalPalette.CELL: "Cell",
-            JournalPalette.LANCET: "Lancet",
-            JournalPalette.NEJM: "NEJM",
-            JournalPalette.JAMA: "JAMA",
-            JournalPalette.BMJ: "BMJ",
-        }
-        jpal_row1 = ttk.Frame(jpal_frame)
-        jpal_row1.pack(fill="x")
-        jpal_row2 = ttk.Frame(jpal_frame)
-        jpal_row2.pack(fill="x", pady=(2, 0))
-        for i, jp in enumerate(JournalPalette):
-            row = jpal_row1 if i < 4 else jpal_row2
-            ttk.Radiobutton(
-                row, text=jpal_labels[jp],
-                variable=self._jpal_var, value=jp.value,
-            ).pack(side="left", padx=8)
-
-        # -- Color Palette --
-        pal_frame = ttk.Labelframe(theme_content, text="Color Style", padding=6)
-        pal_frame.pack(fill="x", **pad)
-        self._palette_var = tk.StringVar(value=self.config.palette_preset.value)
-        pal_labels = {
-            PalettePreset.DEFAULT: "Original",
-            PalettePreset.PASTEL: "Pastel",
-            PalettePreset.DEEP: "Deep",
-            PalettePreset.VIBRANT: "Vibrant",
-            PalettePreset.MUTED: "Muted",
-            PalettePreset.COLORBLIND: "Colorblind",
-        }
-        pal_row1 = ttk.Frame(pal_frame)
-        pal_row1.pack(fill="x")
-        pal_row2 = ttk.Frame(pal_frame)
-        pal_row2.pack(fill="x", pady=(2, 0))
-        for i, pp in enumerate(PalettePreset):
-            row = pal_row1 if i < 3 else pal_row2
-            ttk.Radiobutton(
-                row, text=pal_labels[pp],
-                variable=self._palette_var, value=pp.value,
-            ).pack(side="left", padx=8)
+        self._theme = ThemeControls(ttk, theme_content, self.config, pad)
 
         # -- Reset Settings --
         reset_frame = ttk.Labelframe(theme_content, text="Reset", padding=6)
@@ -1293,9 +1235,6 @@ class SettingsDialog:
             DEFAULT_SETTINGS_PATH.unlink()
         defaults = PrismConfig()
         self._chart_var.set(defaults.chart_type.value)
-        self._canvas_var.set(defaults.canvas_mode.value)
-        self._bar_width_var.set(defaults.bar_width.value)
-        self._y_axis_var.set(defaults.y_axis_scale.value)
         self._hidden_pairs.clear()
         self._update_bracket_summary()
         self._eb_var.set(defaults.error_bar.value)
@@ -1305,10 +1244,7 @@ class SettingsDialog:
         self._posthoc_picked = False
         self._ns_var.set(defaults.show_ns)
         self._annot_var.set(defaults.annotation_format.value)
-        self._preset_var.set(defaults.journal_preset.value)
-        self._theme_var.set(defaults.base_theme.value)
-        self._palette_var.set(defaults.palette_preset.value)
-        self._jpal_var.set(defaults.journal_palette.value)
+        self._theme.reset(defaults)
         self._title_var.set(defaults.title)
         self._ylabel_var.set(defaults.y_label)
         self._comparison_auto = True
@@ -1384,14 +1320,8 @@ class SettingsDialog:
             fit_label = self._cck8_fit_method_var.get()
             preset_fit_method = FitMethod(self._cck8_fit_labels.get(fit_label, "auto"))
 
-        palette_preset = PalettePreset(self._palette_var.get())
-        journal_palette = JournalPalette(self._jpal_var.get())
-        from .styles import get_palette
         self.result = PrismConfig(
             chart_type=ChartType(self._chart_var.get()),
-            canvas_mode=CanvasMode(self._canvas_var.get()),
-            bar_width=BarWidth(self._bar_width_var.get()),
-            y_axis_scale=YAxisScale(self._y_axis_var.get()),
             fig_width=self.config.fig_width,
             fig_height=self.config.fig_height,
             error_bar=ErrorBarType(self._eb_var.get()),
@@ -1401,11 +1331,7 @@ class SettingsDialog:
             posthoc=self._selected_posthoc(),
             show_ns=self._ns_var.get(),
             annotation_format=AnnotationFormat(self._annot_var.get()),
-            journal_preset=JournalPreset(self._preset_var.get()),
-            base_theme=BaseTheme(self._theme_var.get()),
-            palette_preset=palette_preset,
-            journal_palette=journal_palette,
-            palette=get_palette(palette_preset, journal_palette),
+            **self._theme.fields(self.config),
             control_group=control_group,
             comparisons=comparisons,
             hidden_comparisons=[
@@ -1705,6 +1631,9 @@ class TransformOnlyDialog:
             palette_preset=saved.palette_preset,
             journal_palette=saved.journal_palette,
             palette=saved.palette,
+            figure_style=saved.figure_style,
+            frame=saved.frame,
+            figure_size=saved.figure_size,
             y_label=saved.y_label,
             title=saved.title,
             # Preset fields from this dialog

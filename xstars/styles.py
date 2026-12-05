@@ -24,7 +24,14 @@ import matplotlib as mpl
 import matplotlib.colors as mcolors
 from matplotlib import font_manager
 
-from .config import DEFAULT_PALETTE, BaseTheme, JournalPalette, JournalPreset, PalettePreset
+from .config import (
+    DEFAULT_PALETTE,
+    XSTARS_PALETTE,
+    BaseTheme,
+    JournalPalette,
+    JournalPreset,
+    PalettePreset,
+)
 
 STYLE_LOCK = threading.RLock()
 
@@ -327,9 +334,14 @@ def _adjust_colors(colors: list[str], preset: PalettePreset) -> list[str]:
 
 JOURNAL_PALETTES: dict[JournalPalette, list[str]] = {
     JournalPalette.DEFAULT: list(DEFAULT_PALETTE),
-    JournalPalette.XSTARS: [
-        "#8C9199", "#3A6FB0", "#D65F3C", "#2A9D8F",
-        "#B8860B", "#7B5EA7", "#4AA3D8", "#C0588A",
+    JournalPalette.XSTARS: list(XSTARS_PALETTE),
+    JournalPalette.COLORBLIND: [
+        "#0072B2", "#E69F00", "#009E73", "#D55E00",
+        "#CC79A7", "#56B4E9", "#F0E442", "#999999",
+    ],
+    JournalPalette.GRAY: [
+        "#F2F2F2", "#C8C8C8", "#9A9A9A", "#6E6E6E",
+        "#444444", "#E0E0E0", "#B0B0B0", "#808080",
     ],
     JournalPalette.NATURE: [
         "#E64B35", "#4DBBD5", "#00A087", "#3C5488",

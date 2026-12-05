@@ -10,7 +10,7 @@ with, so redrawing an older figure uses its original values.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields, replace
 from types import MappingProxyType
 from typing import Any
 
@@ -18,7 +18,14 @@ import matplotlib as mpl
 import numpy as np
 from matplotlib.colors import to_rgb
 
-from .config import ChartType, LookVersion, PrismConfig
+from .config import (
+    FIGURE_SIZE_SCALE,
+    ChartType,
+    FigureStyle,
+    JournalPalette,
+    LookVersion,
+    PrismConfig,
+)
 
 RGB = tuple[float, float, float]
 
@@ -133,6 +140,50 @@ class Look:
     ns_font_scale: float | None = None  # None: as the stars
     bold_stars: bool = True
 
+    # From 1.6, the figure style (see FigureStyle) and the gray palette,
+    # whose groups are outlined in near-black.
+    style: FigureStyle = FigureStyle.TINT
+    mono: bool = False
+    solid_ink: str = "#1A1A1A"  # outlines in the solid style
+    solid_shade: float = 0.45  # error bars, medians and quartiles, solid style
+    mono_ink: str = "#222222"  # outlines and summary lines, gray palette
+    mono_dark: str = "#111111"  # line and dose error bars, gray palette
+    mono_curve: str = "#333333"  # line and dose curves, gray palette
+
+    def face(self, color: str) -> RGB:
+        """Fill of a bar, violin or box drawn in *color*, by figure style."""
+        if self.style is FigureStyle.OPEN:
+            return self.tint(color, 0.0)
+        if self.style is FigureStyle.SOLID or self.mono:
+            return _rgb(np.array(to_rgb(color)))
+        return self.fill(color)
+
+    def edge(self, color: str) -> str:
+        """Outline of a bar, violin or box, and its whiskers."""
+        if self.mono:
+            return self.mono_ink
+        return self.solid_ink if self.style is FigureStyle.SOLID else color
+
+    def point_edge(self, color: str) -> str | RGB:
+        """Outline of the hollow raw-value points of a group."""
+        if self.mono:
+            return self.mono_ink
+        if self.style is FigureStyle.SOLID:
+            return self.solid_ink
+        return self.shade(color, self.point_shade)
+
+    def stroke(self, color: str) -> str | RGB:
+        """Error bars, medians and quartiles of a group, over its fill."""
+        if self.mono:
+            return self.mono_ink
+        if self.style is FigureStyle.SOLID:
+            return self.shade(color, self.solid_shade)
+        return self.shade(color, self.line_shade)
+
+    def dark(self, color: str) -> str | RGB:
+        """Error bars over the means of a line or dose curve in *color*."""
+        return self.mono_dark if self.mono else self.shade(color, self.line_shade)
+
     def fill(self, color: str) -> RGB:
         """Fill for a group drawn in *color*, over the current plot background."""
         return _rgb(self.fill_share * np.array(to_rgb(color))
@@ -216,6 +267,53 @@ LOOKS: dict[LookVersion, Look] = {
 }
 
 
+# Lengths in points or inches: scaled with the figure size. Shares, ratios and
+# spacings measured in group widths are not.
+_LENGTHS = (
+    "legend_font_size", "note_font_size", "edge_width", "cap_size", "error_width",
+    "mean_cap_width", "line_width", "mean_marker_size", "well_edge_width",
+    "box_edge_width", "median_width", "reference_width", "group_edge_width",
+    "group_cap_size", "median_line_width", "quartile_line_width", "mean_ring_width",
+    "plot_height", "curve_plot_width", "group_name_pad", "canvas_pad", "well_spread",
+    "bracket_gap", "bracket_stack_gap", "stars_baseline", "text_baseline",
+)
+
+
+def scaled(look: Look, k: float) -> Look:
+    """*look* with its text, lines, points and plot area *k* times the size."""
+    if k == 1.0:
+        return look
+    changes: dict[str, Any] = {name: getattr(look, name) * k for name in _LENGTHS}
+    changes["standard_point_area"] = look.standard_point_area * k * k
+    changes["note_offset"] = tuple(v * k for v in look.note_offset)
+    changes["size_rc"] = MappingProxyType({
+        key: value * k if isinstance(value, (int, float)) else value
+        for key, value in look.size_rc.items()
+    })
+    changes["point_sizes"] = MappingProxyType({
+        chart: (size * k, edge * k) for chart, (size, edge) in look.point_sizes.items()
+    })
+    changes["group_width"] = MappingProxyType({
+        chart: width * k for chart, width in look.group_width.items()
+    })
+    return replace(look, **changes)
+
+
 def look_for(config: PrismConfig) -> Look:
-    """The drawing values for *config*'s figure."""
-    return LOOKS[config.look_version]
+    """The drawing values for *config*'s figure.
+
+    From 1.6 the figure style, the gray palette and the size change them;
+    figures made before 1.6 keep their recorded values.
+    """
+    look = LOOKS[config.look_version]
+    if config.look_version is LookVersion.V1_5:
+        return look
+    look = replace(
+        look,
+        style=config.figure_style,
+        mono=config.journal_palette is JournalPalette.GRAY,
+    )
+    return scaled(look, FIGURE_SIZE_SCALE[config.figure_size])
+
+
+assert {f.name for f in fields(Look)} >= set(_LENGTHS)
