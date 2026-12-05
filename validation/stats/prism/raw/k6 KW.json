@@ -1,0 +1,40 @@
+{
+ "sheet": "k6 KW",
+ "data_table": "k6",
+ "prism_analysis": "Kruskal-Wallis test of k6",
+ "prism_version": "11.2.0.337",
+ "settings": {
+  "experimental_design": "KRUSKAL_WALLIS_TEST",
+  "multiple_comparisons": "NO_TESTS"
+ },
+ "results": {
+  "status": "VALID",
+  "kruskalWallisTest": {
+   "status": "VALID",
+   "statistic": 5.834782608695662,
+   "levelCount": 3,
+   "pValue": {
+    "value": 0.054074567552878754,
+    "level": 0.05,
+    "isSignificant": false,
+    "state": "P_VALUE_EQUAL"
+   },
+   "pValueExact": {
+    "value": "undefined",
+    "level": 0.05,
+    "isSignificant": false,
+    "state": "P_VALUE_EQUAL"
+   },
+   "pValueApproximate": {
+    "value": 0.054074567552878754,
+    "level": 0.05,
+    "isSignificant": false,
+    "state": "P_VALUE_EQUAL"
+   }
+  },
+  "dataSummary": {
+   "levelCount": 3,
+   "pointCount": 23
+  }
+ }
+}

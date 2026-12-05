@@ -1,0 +1,40 @@
+{
+ "sheet": "f5 Friedman",
+ "data_table": "f5",
+ "prism_analysis": "Friedman test of f5",
+ "prism_version": "11.2.0.337",
+ "settings": {
+  "experimental_design": "FRIEDMAN_TEST",
+  "multiple_comparisons": "NO_TESTS"
+ },
+ "results": {
+  "status": "VALID",
+  "friedmanTest": {
+   "status": "VALID",
+   "statistic": 3.5,
+   "levelCount": 3,
+   "pValue": {
+    "value": 0.17377394345051012,
+    "level": 0.05,
+    "isSignificant": false,
+    "state": "P_VALUE_EQUAL"
+   },
+   "pValueExact": {
+    "value": "undefined",
+    "level": 0.05,
+    "isSignificant": false,
+    "state": "P_VALUE_EQUAL"
+   },
+   "pValueApproximate": {
+    "value": 0.17377394345051012,
+    "level": 0.05,
+    "isSignificant": false,
+    "state": "P_VALUE_EQUAL"
+   }
+  },
+  "dataSummary": {
+   "levelCount": 3,
+   "matchedCount": 12
+  }
+ }
+}

@@ -1,0 +1,98 @@
+{
+ "sheet": "e1 4PL",
+ "data_table": "e1",
+ "prism_analysis": "Nonlin fit of e1",
+ "prism_version": "11.2.0.337",
+ "settings": {
+  "equation": "Sigmoidal, 4PL, X is concentration",
+  "constraints": {},
+  "ci_method": "WALD",
+  "convergence": "STRICT"
+ },
+ "status": "COMPLETED",
+ "parameters": {
+  "Bottom": {
+   "estimate": 0.024303673858868866,
+   "se": 0.02255924497172878,
+   "ci_lower": -0.024848698513139703,
+   "ci_upper": 0.07345604623087744,
+   "status": "REGULAR"
+  },
+  "Top": {
+   "estimate": 2.8714379617764507,
+   "se": 0.09230144480923165,
+   "ci_lower": 2.6703303896292754,
+   "ci_upper": 3.072545533923626,
+   "status": "REGULAR"
+  },
+  "IC50": {
+   "estimate": 252.0758594213648,
+   "se": 16.403189208561795,
+   "ci_lower": 216.33638032629136,
+   "ci_upper": 287.81533851643826,
+   "status": "REGULAR"
+  },
+  "HillSlope": {
+   "estimate": 1.2215573862542553,
+   "se": 0.06554030128477328,
+   "ci_lower": 1.0787573369547356,
+   "ci_upper": 1.3643574355537749,
+   "status": "REGULAR"
+  },
+  "logIC50": {
+   "estimate": 2.40153125653685,
+   "se": null,
+   "ci_lower": 2.3351295589508565,
+   "ci_upper": 2.459113935033328,
+   "status": "REGULAR"
+  },
+  "Span": {
+   "estimate": 2.847134287917582,
+   "se": 0.10402205751863407,
+   "ci_lower": 2.6204896944275995,
+   "ci_upper": 3.073778881407564,
+   "status": "REGULAR"
+  }
+ },
+ "goodness_of_fit": {
+  "df": 12.0,
+  "r2": 0.9985122196308478,
+  "ss": 0.017451121522547856,
+  "syx": 0.03813476270909507,
+  "adj_r2": 0.9981402745385597,
+  "rmse": 0.034108768689344246,
+  "aicc": -93.13504134409017
+ },
+ "interpolated": [
+  {
+   "sample": "S1",
+   "x": 16.122373452692443,
+   "y": 0.12
+  },
+  {
+   "sample": "S2",
+   "x": 47.196139283356985,
+   "y": 0.35
+  },
+  {
+   "sample": "S3",
+   "x": 112.80312746489028,
+   "y": 0.8
+  },
+  {
+   "sample": "S4",
+   "x": 267.6582599758269,
+   "y": 1.5
+  },
+  {
+   "sample": "S5",
+   "x": 659.9575922317397,
+   "y": 2.2
+  },
+  {
+   "sample": "S6",
+   "x": 1362.8089852812354,
+   "y": 2.55
+  }
+ ]
+}

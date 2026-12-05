@@ -75,18 +75,18 @@
 
 ## ✅ 验证 — 与 R 和 GraphPad Prism 对照
 
-三组及以上的统计检验，用同样五组数据分别在 XSTARS、R 和 GraphPad Prism 11.2 中计算，逐项比较：
+统计检验和实验预设的曲线拟合用同样的数据分别在 XSTARS、R 和 GraphPad Prism 11.2 中计算，逐项比较：
 
 | 参照 | 比较项 | 结果 |
 | --- | --- | --- |
-| R 4.5（rstatix、multcomp、car、mvtnorm） | 167 项 p 值和统计量 | 全部一致 |
-| GraphPad Prism 11.2 | 216 项 p 值、统计量和 epsilon | 全部一致 |
+| R 4.5（rstatix、multcomp、car、mvtnorm、exactRankTests） | 401 项 p 值和统计量 | 全部一致 |
+| GraphPad Prism 11.2 | 431 项 p 值、统计量和 epsilon | 全部一致 |
+| GraphPad Prism 11.2，曲线拟合 | 63 项 IC50 和 4PL 参数、置信限及样本插值 | 全部一致 |
 
-- **对照范围：** Welch ANOVA 加 Games-Howell 或 Dunnett T3；单因素 ANOVA 加 Tukey、Dunnett、Holm-Šídák 或 Bonferroni；Kruskal-Wallis 加 Dunn；重复测量 ANOVA（Geisser-Greenhouse）加配对 t 检验；Friedman 加 Dunn。
-- **唯一差异：** 小样本且无结的 Kruskal-Wallis 和 Friedman 检验，Prism 给精确 p 值，XSTARS 与 R 一样用卡方近似；检验统计量一致。
-- **两组检验：** t 检验、Mann-Whitney 和 Wilcoxon 直接调用 SciPy。
-- **实验预设：** 倍数变化、ΔΔCt、IC50 和标准曲线的计算有测试覆盖，但尚未与其他软件对照。
-- **自行复核：** 数据、脚本、R 和 Prism 的输出以及容差见 [validation/stats](validation/stats/README.md)；测试套件会重新运行这两项对照。
+- **对照范围：** Welch t 检验、Student t 检验和配对 t 检验；Mann-Whitney 和 Wilcoxon；Welch ANOVA 加 Games-Howell 或 Dunnett T3；单因素 ANOVA 加 Tukey、Dunnett、Holm-Šídák 或 Bonferroni；Kruskal-Wallis 加 Dunn；重复测量 ANOVA（Geisser-Greenhouse）加配对 t 检验；Friedman 加 Dunn。
+- **精确 p 值：** 与 Prism 一样，小样本的 Mann-Whitney、Wilcoxon、Kruskal-Wallis 和 Friedman 计算精确 p 值（有结也算），样本量上限与 Prism 相同，结果中注明 p 值是精确的还是近似的。
+- **实验预设：** CCK-8 的 IC50 曲线和 ELISA 的 4PL 标准曲线（含 0 标准品）与 Prism 的差别在 2e-8 以内，IC50 的 95% CI（profile likelihood，Prism 的默认区间）在 1e-12 以内。XSTARS 同时给出曲线穿过 50 % 的浓度（Prism 的 absolute IC50）和曲线中点（Prism 常用的 relative IC50）（[validation/curves](validation/curves/README.md)）。倍数变化和 ΔΔCt 有测试覆盖。
+- **自行复核：** 数据、脚本、R 和 Prism 的输出以及容差见 [validation/stats](validation/stats/README.md) 和 [validation/curves](validation/curves/README.md)；测试套件会重新运行全部对照。
 
 ---
 
@@ -100,18 +100,18 @@
 
 ### 🤖 自动统计检验
 
-不再纠结该用哪种检验！默认（Auto）使用各组标准差不同时仍然可靠的检验：
+不再纠结该用哪种检验！默认（Auto）与 GraphPad Prism 的默认一致：
 
 | | 2 组 | ≥ 3 组 |
 | --- | --- | --- |
-| 非配对 | Welch t 检验 | Welch's ANOVA + Games-Howell（两两比较）或 Dunnett T3（与对照组比较） |
+| 非配对 | 非配对 t 检验 | 单因素 ANOVA + Tukey（两两比较）或 Dunnett（与对照组比较） |
 | 配对 | 配对 t 检验 | 重复测量 ANOVA（Geisser-Greenhouse 校正）+ 配对 t 检验（Holm 校正） |
 
-Shapiro-Wilk 和 Brown-Forsythe 仍会计算并写进结果，但不再用来选择检验：每组只有几个数时它们并不可靠，根据它们切换检验反而会使假阳性率失真。
+每组 3 个数时，不假设标准差相等的 Welch 检验更难发现真实差异：模拟中只检出 21 % 的真实两两差异，而 Tukey 为 36 %。各组标准差明显不同时，请选 **Parametric, unequal SD**。Shapiro-Wilk 和 Brown-Forsythe 仍会计算并写进结果，但不再用来选择检验：每组只有几个数时它们并不可靠，根据它们切换检验反而会使假阳性率失真。
 
 **自己选择检验**：Run Analysis → Figure → **Statistics**
 
-- **Test：** Auto、Parametric（unequal SD）、Parametric（equal SD，即经典 t 检验、ANOVA + Tukey 或 Dunnett）或 Nonparametric（Mann–Whitney、Kruskal–Wallis + Dunn；配对时为 Wilcoxon 或 Friedman + Dunn）。
+- **Test：** Auto、Parametric（unequal SD，即 Welch t 检验、Welch's ANOVA + Games-Howell 或 Dunnett T3）、Parametric（equal SD）或 Nonparametric（Mann–Whitney、Kruskal–Wallis + Dunn；配对时为 Wilcoxon 或 Friedman + Dunn）。
 - **Post-hoc：** 只列出适用的事后检验，不提供不校正。
 - **Compare：** 与对照组比较或两两比较。能认出唯一的对照组（Control、Vehicle、NC、siNC、DMSO、Mock、对照组等）或预设里选了对照组时，新图默认只比对照组，否则两两比较。只比对照组时只按这几次比较校正。
 - **Paired：** 每行是一个受试对象或一次实验，任意组数都可以；有缺失值的行会剔除并在结果里注明。
@@ -155,7 +155,7 @@ Shapiro-Wilk 和 Brown-Forsythe 仍会计算并写进结果，但不再用来选
 - 空白扣除 → 存活率 % 或抑制率 %
 - 组间比较图（柱状 + 散点 / 小提琴 / 折线）、剂量-反应曲线，可单选也可同时输出
 - 浓度直接从表头读取（`0.1uM`、`10 µM`、`5 µg/mL`），nM 与 µM 可混用
-- 可选 IC50 及 95% CI（三参数 Logistic，上限固定为 100%；或对数线性插值）。IC50 为曲线穿过 50% 的浓度；未达到时显示 `>100` 或 `<0.1`，不做外推
+- 可选 IC50 及 95% CI（三参数 Logistic，上限固定为 100%；或对数线性插值）。IC50 为曲线穿过 50% 的浓度；未达到时显示 `>100` 或 `<0.1`，不做外推。三参数拟合同时给出曲线中点（relative IC50）；两者的 CI 均为 profile likelihood 区间
 - 每个浓度至少 5 孔时，可在曲线上叠加箱形图
 
 🧫 **ELISA**
@@ -219,7 +219,7 @@ XSTARS 现已提供面向 **WPS 电子表格** 的独立发行版本：
 
 ### macOS：📦 安装包（推荐 —— 无需 Python）
 
-在 Apple Silicon Mac 上下载 `XSTARS_MacOS_Setup_v1.5.0.pkg`，双击后按安装向导操作。用户级安装包已内置 Python 3.12、全部依赖、Excel 启动加载项和 xlwings 桥接，无需准备 Python 环境或手工导入 VBA。系统要求、未签名包放行方式和卸载说明见 [macOS 安装器指南](docs/macos-installer.md)。不支持 WPS for Mac。
+在 Apple Silicon Mac 上下载 `XSTARS_MacOS_Setup_v1.5.1.pkg`，双击后按安装向导操作。用户级安装包已内置 Python 3.12、全部依赖、Excel 启动加载项和 xlwings 桥接，无需准备 Python 环境或手工导入 VBA。系统要求、未签名包放行方式和卸载说明见 [macOS 安装器指南](docs/macos-installer.md)。不支持 WPS for Mac。
 
 #### macOS 开发者模式（源码调试备选）
 

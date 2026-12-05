@@ -39,6 +39,7 @@ from .config import (
     ExperimentPreset,
     FitMethod,
     JournalPalette,
+    LEGACY_ANALYSIS_VERSION,
     JournalPreset,
     PalettePreset,
     PostHoc,
@@ -577,6 +578,7 @@ def _config_from_dict(snapshot: Any) -> PrismConfig:
         "preset_qpcr_error_space", "canvas_mode", "bar_width", "y_axis_scale",
         "hidden_comparisons", "preset_readout", "preset_dose_figure",
         "preset_dose_box", "stats_method", "posthoc", "comparisons",
+        "analysis_version",
     })
     missing = sorted(expected_fields - snapshot.keys() - optional_fields)
     if missing:
@@ -605,7 +607,9 @@ def _config_from_dict(snapshot: Any) -> PrismConfig:
         "posthoc": PostHoc,
         "comparisons": ComparisonMode,
     }
-    kwargs: dict[str, Any] = {}
+    # A figure that does not record its analysis rules was made by 1.5.0 or
+    # earlier, and keeps them.
+    kwargs: dict[str, Any] = {"analysis_version": LEGACY_ANALYSIS_VERSION}
     for name in expected_fields:
         if name not in snapshot:
             continue
@@ -675,6 +679,7 @@ def _stats_to_dict(stats_result: StatsResult | None) -> dict[str, Any] | None:
         "paired_rows": stats_result.paired_rows,
         "excluded_rows": stats_result.excluded_rows,
         "summary": _json_safe(stats_result.summary),
+        "p_exact": stats_result.p_exact,
     }
 
 
@@ -740,6 +745,7 @@ def _stats_from_dict(snapshot: Any) -> StatsResult | None:
             paired_rows=snapshot.get("paired_rows"),
             excluded_rows=int(snapshot.get("excluded_rows", 0)),
             summary=_json_restore(snapshot.get("summary", [])),
+            p_exact=snapshot.get("p_exact"),  # added in 1.5.1
         )
     except (KeyError, TypeError, ValueError) as exc:
         raise CorruptArtifactError(

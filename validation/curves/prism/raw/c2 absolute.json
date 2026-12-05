@@ -1,0 +1,69 @@
+{
+ "sheet": "c2 absolute",
+ "data_table": "c2",
+ "prism_analysis": "Nonlin fit of c2",
+ "prism_version": "11.2.0.337",
+ "settings": {
+  "equation": "Absolute IC50, X is log(concentration)",
+  "constraints": {
+   "Baseline": 0.0,
+   "Top": 100.0
+  },
+  "ci_method": "WALD",
+  "convergence": "STRICT"
+ },
+ "status": "COMPLETED",
+ "parameters": {
+  "Top": {
+   "estimate": 100.0,
+   "se": "undefined",
+   "ci_lower": "undefined",
+   "ci_upper": "undefined",
+   "status": "CONSTANT"
+  },
+  "Baseline": {
+   "estimate": 0.0,
+   "se": "undefined",
+   "ci_lower": "undefined",
+   "ci_upper": "undefined",
+   "status": "CONSTANT"
+  },
+  "Bottom": {
+   "estimate": 28.313264307643,
+   "se": 2.071843260610248,
+   "ci_lower": 24.00463037877219,
+   "ci_upper": 32.62189823651381,
+   "status": "REGULAR"
+  },
+  "LogAbsoluteIC50": {
+   "estimate": 0.4398875916940325,
+   "se": 0.050588037697685856,
+   "ci_lower": 0.33468400812031923,
+   "ci_upper": 0.5450911752677459,
+   "status": "REGULAR"
+  },
+  "HillSlope": {
+   "estimate": -0.9156517689180024,
+   "se": 0.08582832606005414,
+   "ci_lower": -1.0941415440622926,
+   "ci_upper": -0.7371619937737123,
+   "status": "REGULAR"
+  },
+  "AbsoluteIC50": {
+   "estimate": 2.7535159194264565,
+   "se": null,
+   "ci_lower": 2.16114550597192,
+   "ci_upper": 3.508255181145326,
+   "status": "REGULAR"
+  }
+ },
+ "goodness_of_fit": {
+  "df": 21.0,
+  "r2": 0.9807656405805709,
+  "ss": 323.1337761394043,
+  "syx": 3.922667800528738,
+  "adj_r2": 0.9789337968263396,
+  "rmse": 3.74823886842297,
+  "aicc": 72.50556495178034
+ }
+}

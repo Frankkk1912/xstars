@@ -1,0 +1,40 @@
+{
+ "sheet": "k24 KW",
+ "data_table": "k24",
+ "prism_analysis": "Kruskal-Wallis test of k24",
+ "prism_version": "11.2.0.337",
+ "settings": {
+  "experimental_design": "KRUSKAL_WALLIS_TEST",
+  "multiple_comparisons": "NO_TESTS"
+ },
+ "results": {
+  "status": "VALID",
+  "kruskalWallisTest": {
+   "status": "VALID",
+   "statistic": 10.466666666666669,
+   "levelCount": 5,
+   "pValue": {
+    "value": 0.005815972812876838,
+    "level": 0.05,
+    "isSignificant": true,
+    "state": "P_VALUE_EQUAL"
+   },
+   "pValueExact": {
+    "value": 0.005815972812876838,
+    "level": 0.05,
+    "isSignificant": true,
+    "state": "P_VALUE_EQUAL"
+   },
+   "pValueApproximate": {
+    "value": 0.03325925854562743,
+    "level": 0.05,
+    "isSignificant": true,
+    "state": "P_VALUE_EQUAL"
+   }
+  },
+  "dataSummary": {
+   "levelCount": 5,
+   "pointCount": 20
+  }
+ }
+}

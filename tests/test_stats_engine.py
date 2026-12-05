@@ -13,6 +13,7 @@ from scipy import stats
 
 from xstars.config import ComparisonMode, PostHoc, PrismConfig, StatsMethod
 from xstars.control import find_control_group, is_control_name
+from xstars.exact import friedman_exact_p, mann_whitney_exact_p
 from xstars.stats_engine import (
     POSTHOC_LABELS,
     StatsEngine,
@@ -59,44 +60,102 @@ class TestStars:
 
 
 class TestAutoUnpaired:
-    def test_two_groups_use_welch_t(self, two_group_normal):
+    """Auto runs the equal-variance tests, as GraphPad Prism does by default."""
+
+    def test_two_groups_use_the_unpaired_t_test(self, two_group_normal):
         result = _run(two_group_normal)
         a, b = two_group_normal["Control"], two_group_normal["Treatment"]
-        expected = stats.ttest_ind(a, b, equal_var=False).pvalue
-        assert result.pairs[0].test_name == "Welch's t-test"
+        expected = stats.ttest_ind(a, b).pvalue
+        assert result.pairs[0].test_name == "Unpaired t-test"
         assert result.pairs[0].p_value == pytest.approx(expected, abs=1e-12)
         assert result.selection == "Auto"
-        assert result.decision_path == "Auto: 2 groups → Welch's t-test"
+        assert result.decision_path == "Auto: 2 groups → Unpaired t-test"
 
-    def test_skewed_data_still_use_welch(self, two_group_nonnormal):
-        """Auto no longer switches to Mann-Whitney when normality fails."""
+    def test_skewed_data_still_use_the_t_test(self, two_group_nonnormal):
+        """Auto does not switch to Mann-Whitney when normality fails."""
         result = _run(two_group_nonnormal)
-        assert result.pairs[0].test_name == "Welch's t-test"
+        assert result.pairs[0].test_name == "Unpaired t-test"
         assert np.isfinite(result.normality_pvalues["Control"])
 
-    def test_welch_anova_matches_r(self):
+    def test_all_pairs_is_anova_and_tukey(self):
         result = _run(UNPAIRED, comparisons=ComparisonMode.ALL_PAIRS)
+        chosen = _run(UNPAIRED, comparisons=ComparisonMode.ALL_PAIRS,
+                      stats_method=StatsMethod.EQUAL_VARIANCE)
+        assert result.method == "One-way ANOVA + Tukey"
+        assert result.selection == "Auto"
+        assert _ps(result) == _ps(chosen)
+        assert result.omnibus_p == chosen.omnibus_p
+
+    def test_recognised_control_gives_dunnett(self):
+        result = _run(UNPAIRED)
+        assert result.control_group == "Control"
+        assert result.method == "One-way ANOVA + Dunnett"
+        assert result.decision_path == "Auto: 4 groups → One-way ANOVA → Dunnett vs Control"
+        assert ["Chosen by", "Auto"] in result.summary
+
+    def test_figures_made_by_1_5_0_keep_welch(self, two_group_normal):
+        """1.5.0's Auto ran Welch tests; its figures are rebuilt the same way."""
+        result = _run(UNPAIRED, analysis_version="1.5.0")
+        assert result.selection == "Auto"
+        assert result.method == "Welch's ANOVA + Dunnett T3"
+        assert _ps(result) == _ps(_run(UNPAIRED, stats_method=StatsMethod.WELCH))
+        two = _run(two_group_normal, analysis_version="1.5.0")
+        assert two.pairs[0].test_name == "Welch's t-test"
+
+    def test_figures_made_by_1_5_0_keep_scipys_rank_tests(self):
+        """1.5.0 used SciPy's defaults: no exact Kruskal-Wallis or Friedman P,
+        Mann-Whitney and Wilcoxon as SciPy chose. New analyses give the exact P."""
+        a, b, c = [1.1, 2.4, 3.0, 4.2], [2.9, 3.8, 5.1, 6.6], [5.5, 6.1, 7.3, 8.0]
+        three = pd.DataFrame({"A": a, "B": b, "C": c})
+        two = pd.DataFrame({"A": a, "B": b})
+        nonpar = {"stats_method": StatsMethod.NONPARAMETRIC}
+        old = _run(three, analysis_version="1.5.0", **nonpar)
+        assert old.omnibus_p == pytest.approx(stats.kruskal(a, b, c).pvalue, rel=1e-12)
+        assert old.p_exact is None
+        assert _run(three, **nonpar).p_exact is True
+        for paired, test in ((True, stats.wilcoxon), (False, stats.mannwhitneyu)):
+            old = _run(two, analysis_version="1.5.0", paired=paired, **nonpar)
+            expected = test(a, b) if paired else test(a, b, alternative="two-sided")
+            assert old.pairs[0].p_value == pytest.approx(expected.pvalue, rel=1e-12)
+            assert old.p_exact is None
+        friedman = _run(three, analysis_version="1.5.0", paired=True, **nonpar)
+        assert friedman.omnibus_p == pytest.approx(
+            stats.friedmanchisquare(a, b, c).pvalue, rel=1e-12)
+
+
+class TestWelch:
+    def test_welch_anova_matches_r(self):
+        result = _run(UNPAIRED, stats_method=StatsMethod.WELCH,
+                      comparisons=ComparisonMode.ALL_PAIRS)
         assert result.omnibus_test == "Welch's ANOVA"
         assert result.omnibus_statistic == pytest.approx(12.9509566740583, rel=1e-10)
         assert result.omnibus_df[1] == pytest.approx(9.73837848965187, rel=1e-10)
         assert result.omnibus_p == pytest.approx(0.000974796586527856, rel=1e-8)
 
     def test_games_howell_matches_r(self):
-        result = _run(UNPAIRED, comparisons=ComparisonMode.ALL_PAIRS)
+        result = _run(UNPAIRED, stats_method=StatsMethod.WELCH,
+                      comparisons=ComparisonMode.ALL_PAIRS)
         assert result.method == "Welch's ANOVA + Games-Howell"
         assert result.pair_tuples == ALL_PAIRS
         r = [0.0258487838150826, 0.0526152593854896, 0.00796196009588512,
              0.481530447735619, 0.0334246076323089, 0.162532240576822]
         assert _ps(result) == pytest.approx(r, abs=1e-7)
 
+    def test_two_groups_welch_t(self, two_group_normal):
+        result = _run(two_group_normal, stats_method=StatsMethod.WELCH)
+        a, b = two_group_normal["Control"], two_group_normal["Treatment"]
+        assert result.pairs[0].test_name == "Welch's t-test"
+        assert result.pairs[0].p_value == pytest.approx(
+            stats.ttest_ind(a, b, equal_var=False).pvalue, abs=1e-12)
+
     def test_recognised_control_gives_dunnett_t3(self):
-        result = _run(UNPAIRED)
+        result = _run(UNPAIRED, stats_method=StatsMethod.WELCH)
         assert result.control_group == "Control"
         assert result.method == "Welch's ANOVA + Dunnett T3"
         assert result.pair_tuples == [("Control", "Low"), ("Control", "Mid"),
                                       ("Control", "High")]
         assert result.decision_path == (
-            "Auto: 4 groups → Welch's ANOVA → Dunnett T3 vs Control"
+            "User: 4 groups → Welch's ANOVA → Dunnett T3 vs Control"
         )
         # Regression values from XSTARS (exact studentized maximum modulus with
         # the Welch df rounded to a whole number). The distribution is checked
@@ -107,9 +166,11 @@ class TestAutoUnpaired:
         )
 
     def test_vs_control_corrects_for_fewer_comparisons(self):
-        vs_control = _ps(_run(UNPAIRED, posthoc=PostHoc.DUNNETT_T3))
+        vs_control = _ps(_run(UNPAIRED, stats_method=StatsMethod.WELCH,
+                              posthoc=PostHoc.DUNNETT_T3))
         all_pairs = _run(
-            UNPAIRED, comparisons=ComparisonMode.ALL_PAIRS, posthoc=PostHoc.DUNNETT_T3
+            UNPAIRED, stats_method=StatsMethod.WELCH,
+            comparisons=ComparisonMode.ALL_PAIRS, posthoc=PostHoc.DUNNETT_T3,
         )
         for pair, p in zip(all_pairs.pairs[:3], vs_control, strict=True):
             assert p < pair.p_value
@@ -155,26 +216,30 @@ class TestUserChoice:
     def test_mann_whitney(self, two_group_nonnormal):
         result = _run(two_group_nonnormal, stats_method=StatsMethod.NONPARAMETRIC)
         a, b = two_group_nonnormal["Control"], two_group_nonnormal["Treatment"]
-        expected = stats.mannwhitneyu(a, b, alternative="two-sided").pvalue
         assert result.pairs[0].test_name == "Mann-Whitney U"
-        assert result.pairs[0].p_value == pytest.approx(expected, abs=1e-12)
+        assert result.pairs[0].statistic == stats.mannwhitneyu(a, b).statistic
+        # Exact, as in Prism, ties or not (validated against brute force in
+        # test_exact.py and against R's exactRankTests in validation/stats)
+        assert result.p_exact is True
+        assert result.pairs[0].p_value == pytest.approx(mann_whitney_exact_p(a, b), abs=1e-15)
+        assert ["P value", "Exact"] in result.summary
 
     def test_choice_is_recorded_with_what_auto_would_run(self):
-        result = _run(UNPAIRED, stats_method=StatsMethod.EQUAL_VARIANCE)
+        result = _run(UNPAIRED, stats_method=StatsMethod.WELCH)
         assert result.selection == "User"
-        assert result.auto_method == "Welch's ANOVA + Dunnett T3"
-        assert ["Chosen by", "User (Auto: Welch's ANOVA + Dunnett T3)"] in result.summary
+        assert result.auto_method == "One-way ANOVA + Dunnett"
+        assert ["Chosen by", "User (Auto: One-way ANOVA + Dunnett)"] in result.summary
         assert result.decision_path.startswith("User: ")
 
     def test_choosing_only_the_posthoc_counts_as_user(self):
         result = _run(UNPAIRED, comparisons=ComparisonMode.ALL_PAIRS,
-                      posthoc=PostHoc.DUNNETT_T3)
+                      posthoc=PostHoc.HOLM_SIDAK)
         assert result.selection == "User"
-        assert result.method == "Welch's ANOVA + Dunnett T3"
+        assert result.method == "One-way ANOVA + Holm-Šídák"
 
     def test_posthoc_that_does_not_fit_is_refused(self):
-        with pytest.raises(ValueError, match="Tukey does not fit"):
-            _run(UNPAIRED, posthoc=PostHoc.TUKEY)  # vs control under Welch
+        with pytest.raises(ValueError, match="Dunnett T3 does not fit"):
+            _run(UNPAIRED, posthoc=PostHoc.DUNNETT_T3)  # Auto is not Welch
 
     @pytest.mark.parametrize("posthoc", [PostHoc.HOLM_SIDAK, PostHoc.BONFERRONI])
     def test_pooled_t_corrections(self, posthoc):
@@ -184,6 +249,9 @@ class TestUserChoice:
 
     def test_choices_per_setting(self):
         assert posthoc_choices(StatsMethod.AUTO, False, False) == [
+            PostHoc.TUKEY, PostHoc.HOLM_SIDAK, PostHoc.BONFERRONI]
+        assert posthoc_choices(StatsMethod.AUTO, False, True)[0] is PostHoc.DUNNETT
+        assert posthoc_choices(StatsMethod.WELCH, False, False) == [
             PostHoc.GAMES_HOWELL, PostHoc.DUNNETT_T3]
         assert posthoc_choices(StatsMethod.WELCH, False, True) == [PostHoc.DUNNETT_T3]
         assert posthoc_choices(StatsMethod.EQUAL_VARIANCE, False, True)[0] is PostHoc.DUNNETT
@@ -243,10 +311,17 @@ class TestPaired:
         r = [0.00202470179090843, 0.00151312399019865, 0.00373666803215271]
         assert _ps(result) == pytest.approx(r, abs=1e-12)
 
-    def test_friedman_matches_r(self):
+    def test_friedman_statistic_matches_r_and_p_is_exact(self):
         result = _run(PAIRED, paired=True, stats_method=StatsMethod.NONPARAMETRIC)
         assert result.method == "Friedman + Dunn"
-        assert result.omnibus_p == pytest.approx(0.00181664896657232, rel=1e-10)
+        # R's friedman.test gives the same statistic and P = 0.00181664896657232
+        # from the chi-square distribution; (4!)^6 arrangements are few enough
+        # for the exact P, as Prism computes it.
+        assert result.omnibus_statistic == pytest.approx(15.0, rel=1e-12)
+        assert result.p_exact is True
+        complete = PAIRED.dropna().to_numpy()
+        assert result.omnibus_p == pytest.approx(friedman_exact_p(complete), abs=1e-15)
+        assert ["P value", "Exact"] in result.summary
 
     def test_needs_two_complete_rows(self):
         df = pd.DataFrame({"A": [1.0, 2.0, np.nan], "B": [1.0, np.nan, 3.0],
@@ -270,7 +345,7 @@ class TestEdgeCases:
     def test_constant_group_skips_welch_anova_but_compares(self):
         df = UNPAIRED.copy()
         df["Control"] = pd.Series([1.0] * 6)
-        result = _run(df)
+        result = _run(df, stats_method=StatsMethod.WELCH)
         assert result.omnibus_p is None or not np.isfinite(result.omnibus_p)
         assert all(np.isfinite(_ps(result)))
         notes = [row[1] for row in result.summary if row[0] == "Note"]

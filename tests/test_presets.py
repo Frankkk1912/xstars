@@ -810,6 +810,65 @@ class TestViabilityInhibition:
         assert preset.last_result.ic50 == pytest.approx(15.0, rel=0.15)
         assert preset.last_result.ic50_text
 
+    def test_curve_midpoint_is_reported_as_the_relative_ic50(self):
+        """Prism's usual equation reports the midpoint; XSTARS shows both."""
+        result, config = self._analyze(
+            self._frame(self._curve(40, 3)), preset_fit_ic50=True,
+            preset_fit_method=FitMethod.THREE_PL,
+        )
+        (rows,) = self._fit_rows(result, config)
+        assert rows["IC50 (µM)"] == pytest.approx(15.0, rel=0.15)
+        assert rows["Relative IC50 (midpoint) (µM)"] == pytest.approx(3.0, rel=0.1)
+        low, high = (float(v) for v in rows["Relative IC50 95% CI (µM)"].split(" – "))
+        assert low < rows["Relative IC50 (midpoint) (µM)"] < high
+
+    def test_confidence_interval_is_the_profile_likelihood_one(self):
+        """Each end is where the best fit with log IC50 held there reaches
+        SS * (1 + F(0.95; 1, df) / df), as in GraphPad Prism's default."""
+        from scipy import stats as st
+        from scipy.optimize import curve_fit
+
+        from xstars.presets.cck8 import _absolute_fit
+
+        preset = CCK8Preset()
+        df = self._frame(self._curve(30, 3))
+        preset.transform(df, CCK8Options(control_group="Control", fit_ic50=True,
+                                         fit_method="three_pl"))
+        result = preset.last_result
+        log_x = np.repeat(np.log10(self.CONC), 3)
+        y = df.drop(columns="Control").to_numpy().T.ravel()
+        bottom = result.fit_params["bottom"]
+        hill = result.fit_params["hill"]
+        best = float(((y - _absolute_fit(log_x, bottom, np.log10(result.ic50), hill)) ** 2).sum())
+        dof = len(y) - 3
+        limit = best * (1 + st.f.ppf(0.95, 1, dof) / dof)
+        for end in result.ic50_95ci:
+            def fixed(x, b, h, end=end):
+                return _absolute_fit(x, b, np.log10(end), h)
+            (b, h), _ = curve_fit(fixed, log_x, y, p0=[bottom, hill])
+            assert float(((y - fixed(log_x, b, h)) ** 2).sum()) == pytest.approx(limit, rel=1e-6)
+
+    def test_confidence_interval_end_the_data_do_not_determine(self):
+        """A steep fall between 3 and 10 µM: held below 3 µM, the curve can
+        only fit as a step whose Hill slope runs off, so the profile jumps
+        over the threshold at the 3 µM dose rather than crossing it. GraphPad
+        Prism reports that end as undefined; XSTARS does not report 3 µM."""
+        wells = {
+            "0.03": [98.6, 98.9, 101.7], "0.1": [101.3, 108.4, 102.9],
+            "0.3": [94.4, 102.7, 96.8], "1": [100.6, 96.8, 108.1],
+            "3": [76.3, 75.5, 81.0], "10": [11.9, 20.2, 4.7],
+            "30": [0.8, 1.8, 7.4], "100": [10.9, 7.7, 5.0],
+        }
+        df = pd.DataFrame({"Control": [99.0, 100.0, 101.0],
+                           **{f"{dose} µM": values for dose, values in wells.items()}})
+        result, config = self._analyze(df, preset_fit_ic50=True,
+                                       preset_fit_method=FitMethod.THREE_PL)
+        fit = result.preset.last_result
+        assert fit.ic50_95ci[0] is None and fit.midpoint_95ci[0] is None
+        assert fit.ic50_95ci[1] == pytest.approx(5.10, rel=1e-3)
+        (rows,) = self._fit_rows(result, config)
+        assert rows["IC50 95% CI (µM)"] == "not determined – 5.103"
+
     def test_confidence_interval_is_positive_and_contains_ic50(self):
         preset = CCK8Preset()
         preset.transform(

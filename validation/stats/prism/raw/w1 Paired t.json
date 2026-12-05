@@ -1,0 +1,52 @@
+{
+ "sheet": "w1 Paired t",
+ "data_table": "w1",
+ "prism_analysis": "Paired t test of w1",
+ "prism_version": "11.2.0.337",
+ "settings": {
+  "experimental_design": "PAIRED_T_TEST",
+  "use_pratt_method": false,
+  "tails": "P_VALUE_TWO_TAILED"
+ },
+ "results": {
+  "status": "VALID",
+  "pairedTTest": {
+   "status": "VALID",
+   "t": 1.8807279193880573,
+   "df": 7.0,
+   "pValue": {
+    "value": 0.102056662432698,
+    "level": 0.05,
+    "isSignificant": false,
+    "state": "P_VALUE_EQUAL"
+   }
+  },
+  "meanOfDifferences": {
+   "mean": 0.537904933353132,
+   "stdDeviationOfDifferences": 0.8089553456120463,
+   "stdErrorOfDifferences": 0.2860089052796925,
+   "confidenceIntervalOfDifferences": {
+    "lower": -0.13839866024273229,
+    "upper": 1.2142085269489964,
+    "level": 95.0
+   },
+   "rSquared": 0.3356829598640608
+  },
+  "pearsonTest": {
+   "status": "VALID",
+   "r": 0.9462738177696884,
+   "pValue": {
+    "value": 0.00018612373840755543,
+    "level": 0.05,
+    "isSignificant": true,
+    "state": "P_VALUE_EQUAL"
+   },
+   "pValueOneTailed": {
+    "value": 0.00018612373840755543,
+    "level": 0.05,
+    "isSignificant": true,
+    "state": "P_VALUE_EQUAL"
+   }
+  }
+ }
+}

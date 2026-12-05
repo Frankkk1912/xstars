@@ -1,0 +1,50 @@
+{
+ "sheet": "t3 Mann-Whitney",
+ "data_table": "t3",
+ "prism_analysis": "Mann-Whitney test of t3",
+ "prism_version": "11.2.0.337",
+ "settings": {
+  "experimental_design": "MANN_WHITNEY_TEST",
+  "use_pratt_method": false,
+  "tails": "P_VALUE_TWO_TAILED"
+ },
+ "results": {
+  "status": "VALID",
+  "mannWhitneyTest": {
+   "status": "VALID",
+   "tiesStatus": "NO_TIES",
+   "U": 44.0,
+   "sumRanks1": 256.0,
+   "sumRanks2": 122.0,
+   "meanRanks1": 17.066666666666666,
+   "meanRanks2": 10.166666666666666,
+   "differenceOfRankMeans": 6.9,
+   "pValue": {
+    "value": 0.024586944441568212,
+    "level": 0.05,
+    "isSignificant": true,
+    "state": "P_VALUE_EQUAL"
+   },
+   "pValueExact": {
+    "value": 0.024586944441568212,
+    "level": 0.05,
+    "isSignificant": true,
+    "state": "P_VALUE_EQUAL"
+   },
+   "pValueApproximate": {
+    "value": 0.026407049031939713,
+    "level": 0.05,
+    "isSignificant": true,
+    "state": "P_VALUE_EQUAL"
+   }
+  },
+  "differenceOfMedians": {
+   "n1": 15,
+   "median1": 21.476939169914154,
+   "n2": 12,
+   "median2": 18.184987457656998,
+   "actualDifference": 3.2919517122571555,
+   "hodgesLehmannDifference": 3.3938748610737557
+  }
+ }
+}

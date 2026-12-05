@@ -16,7 +16,7 @@ from typing import Any
 
 import pandas as pd
 
-from ..config import PrismConfig
+from ..config import LEGACY_ANALYSIS_VERSION, PrismConfig
 from ..plot_engine import PlotEngine
 from ..presets.cck8 import CCK8FitInfo
 from ..stats_engine import StatsEngine
@@ -66,7 +66,9 @@ def _config_snapshot(config: PrismConfig) -> dict[str, Any]:
 
 
 def _config_from_snapshot(raw: Mapping[str, Any]) -> PrismConfig:
-    config = PrismConfig()
+    # A snapshot without analysis_version was written by 1.5.0 or earlier and
+    # keeps its rules, so an exported figure matches the one in the sheet.
+    config = PrismConfig(analysis_version=LEGACY_ANALYSIS_VERSION)
     allowed = {item.name for item in fields(config)} - {"export_path", "elisa_fit_result"}
     unknown = set(raw) - allowed
     if unknown:

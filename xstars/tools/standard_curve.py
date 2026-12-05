@@ -16,8 +16,12 @@ from scipy.optimize import curve_fit
 
 
 def four_param_logistic(x, bottom, top, ec50, hill):
-    """4-parameter logistic (4PL) curve: bottom + (top - bottom) / (1 + (x/ec50)^hill)."""
-    return bottom + (top - bottom) / (1.0 + (x / ec50) ** hill)
+    """4-parameter logistic (4PL) curve: bottom + (top - bottom) / (1 + (x/ec50)^hill).
+
+    At x = 0 the curve is at its x = 0 plateau (bottom, or top when hill < 0).
+    """
+    with np.errstate(divide="ignore", over="ignore"):
+        return bottom + (top - bottom) / (1.0 + (x / ec50) ** hill)
 
 
 def three_param_logistic(x, bottom, ec50, hill):
@@ -31,7 +35,8 @@ def _three_pl_factory(top: float):
     """Return a 3PL function with a fixed top value."""
 
     def func(x, bottom, ec50, hill):
-        return bottom + (top - bottom) / (1.0 + (x / ec50) ** hill)
+        with np.errstate(divide="ignore", over="ignore"):
+            return bottom + (top - bottom) / (1.0 + (x / ec50) ** hill)
 
     return func
 
@@ -59,10 +64,30 @@ def _r_squared(observed, predicted):
     return 1.0 - ss_res / ss_tot
 
 
+def _to_the_minimum(func, conc, od, popt, bounds):
+    """Run a converged fit on to the minimum itself, where GraphPad Prism ends.
+
+    The first fit stops once it barely improves, up to 1e-6 relative from
+    the minimum; this changes no reported digit but makes the estimates
+    agree with Prism's to 1e-7. The first fit stands if this one fails.
+    """
+    try:
+        with np.errstate(all="ignore"):
+            closer, _ = curve_fit(
+                func, conc, od, p0=popt, bounds=bounds,
+                ftol=1e-15, xtol=1e-15, gtol=1e-15, maxfev=100000,
+            )
+    except (RuntimeError, ValueError):
+        return popt
+    before = np.sum((od - func(conc, *popt)) ** 2)
+    after = np.sum((od - func(conc, *closer)) ** 2)
+    return closer if np.all(np.isfinite(closer)) and after <= before else popt
+
+
 def _fit_four_pl(conc, od) -> CurveFitResult | None:
     """Fit 4PL curve to standard data."""
     try:
-        p0 = [np.min(od), np.max(od), np.median(conc), 1.0]
+        p0 = [np.min(od), np.max(od), np.median(conc[conc > 0]), 1.0]
         bounds = (
             [-np.inf, -np.inf, 1e-20, -np.inf],
             [np.inf, np.inf, np.inf, np.inf],
@@ -70,6 +95,7 @@ def _fit_four_pl(conc, od) -> CurveFitResult | None:
         popt, _ = curve_fit(
             four_param_logistic, conc, od, p0=p0, bounds=bounds, maxfev=10000
         )
+        popt = _to_the_minimum(four_param_logistic, conc, od, popt, bounds)
         bottom, top, ec50, hill = popt
         predicted = four_param_logistic(conc, *popt)
         r2 = _r_squared(od, predicted)
@@ -116,12 +142,13 @@ def _fit_three_pl(conc, od) -> CurveFitResult | None:
     top_val = float(np.max(od))
     func = _three_pl_factory(top_val)
     try:
-        p0 = [np.min(od), np.median(conc), 1.0]
+        p0 = [np.min(od), np.median(conc[conc > 0]), 1.0]
         bounds = (
             [-np.inf, 1e-20, -np.inf],
             [np.inf, np.inf, np.inf],
         )
         popt, _ = curve_fit(func, conc, od, p0=p0, bounds=bounds, maxfev=10000)
+        popt = _to_the_minimum(func, conc, od, popt, bounds)
         bottom, ec50, hill = popt
         predicted = func(conc, *popt)
         r2 = _r_squared(od, predicted)
@@ -310,6 +337,8 @@ def fit_standard_curve(
     conc: np.ndarray,
     od: np.ndarray,
     method: str = "auto",
+    *,
+    zero_standards: bool = True,
 ) -> CurveFitResult:
     """Fit a standard curve to concentration/OD data.
 
@@ -318,6 +347,10 @@ def fit_standard_curve(
     conc : array of known concentrations
     od : array of OD readings (same length as conc)
     method : "auto", "four_pl", "three_pl", "linear", "log_linear_reg", "interpolation"
+    zero_standards : fit the 4PL and 3PL curves to the 0 standards as well,
+        as GraphPad Prism does. False leaves them out, as XSTARS 1.5.0 and
+        earlier did; figures made then are rebuilt that way. The log-based
+        fits cannot use a 0 concentration and always leave it out.
 
     Returns
     -------
@@ -360,18 +393,20 @@ def fit_standard_curve(
                 f"but only {len(conc_pos)} found. Use 'linear' or 'auto' instead."
             )
 
-    # For non-linear methods, fit on positive-concentration data only,
-    # but record the full range (including 0) for back-calculation clipping.
+    # The logistic curves take the 0 standards (see zero_standards); the
+    # log-based fits use the positive concentrations only. The range always
+    # includes 0, for back-calculation clipping.
     full_conc_range = (float(conc.min()), float(conc.max()))
+    conc_logistic, od_logistic = (conc, od) if zero_standards else (conc_pos, od_pos)
 
     if method == "four_pl":
-        result = _fit_four_pl(conc_pos, od_pos)
+        result = _fit_four_pl(conc_logistic, od_logistic)
         if result is None:
             raise ValueError("4PL fitting failed to converge")
         result.conc_range = full_conc_range
         return result
     elif method == "three_pl":
-        result = _fit_three_pl(conc_pos, od_pos)
+        result = _fit_three_pl(conc_logistic, od_logistic)
         if result is None:
             raise ValueError("3PL fitting failed to converge")
         result.conc_range = full_conc_range
@@ -387,7 +422,7 @@ def fit_standard_curve(
         result.conc_range = full_conc_range
         return result
     elif method == "auto":
-        result = _fit_auto(conc_pos, od_pos)
+        result = _fit_auto(conc_logistic, od_logistic, conc_pos, od_pos)
         result.conc_range = full_conc_range
         # If we have zeros and a linear fit might be better overall, compare
         if has_zeros:
@@ -403,17 +438,25 @@ def fit_standard_curve(
         raise ValueError(f"Unknown method: {method}")
 
 
-def _fit_auto(conc, od) -> CurveFitResult:
-    """Try 4PL → 3PL → log-linear regression, pick best R²."""
+def _fit_auto(conc, od, conc_pos, od_pos) -> CurveFitResult:
+    """Try 4PL → 3PL → log-linear regression, pick best R².
+
+    The logistic curves are fitted to *conc*, *od*; the log-linear fit and
+    the interpolation fallback to the positive concentrations.
+    """
     candidates = []
-    for fit_fn in (_fit_four_pl, _fit_three_pl, _fit_log_linear_reg):
-        result = fit_fn(conc, od)
+    for fit_fn, x, y in (
+        (_fit_four_pl, conc, od),
+        (_fit_three_pl, conc, od),
+        (_fit_log_linear_reg, conc_pos, od_pos),
+    ):
+        result = fit_fn(x, y)
         if result is not None and result.r_squared is not None:
             candidates.append(result)
 
     if not candidates:
         # Fallback to interpolation
-        return _fit_interpolation(conc, od)
+        return _fit_interpolation(conc_pos, od_pos)
 
     return max(candidates, key=lambda r: r.r_squared)
 

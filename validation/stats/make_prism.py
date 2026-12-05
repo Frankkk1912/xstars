@@ -6,7 +6,10 @@
 Writes, into the output folder:
 - validation_data.pzfx: one Column table per data set (open in Prism).
 - validation_data.xlsx: the same tables, to paste if the .pzfx will not open.
-- analyses.csv: every analysis to run in Prism, with its settings.
+- analyses.csv: every analysis to run in Prism, with its settings. Round 1
+  (2026-12-02) covered the one-way ANOVA family on d1-d3 and p1-p2; round 2
+  (2026-12-05) the two-group tests (t1-t4, w1-w2) and the exact P values of
+  Kruskal-Wallis and Friedman (k1-k32, f1-f7).
 """
 from __future__ import annotations
 
@@ -36,6 +39,40 @@ PAIRED = [
     ("RM Bonferroni ctrl", "One-way ANOVA", "Each row is matched; Gaussian: yes; sphericity: no (Geisser-Greenhouse)", "Each column with the control (first) column", "Bonferroni", False),
     ("Friedman Dunn ctrl", "One-way ANOVA", "Each row is matched; Gaussian: no (Friedman)", "Each column with the control (first) column", "Dunn's", False),
 ]
+
+# Round 2. Two groups: Analyze > t tests (and nonparametric tests).
+TWO_UNPAIRED = [
+    ("Welch t", "t tests", "Unpaired; Gaussian: yes; Unpaired t test with Welch's correction (do not assume equal SDs)", "", "", True),
+    ("Student t", "t tests", "Unpaired; Gaussian: yes; Unpaired t test (assume both populations have the same SD)", "", "", True),
+    ("Mann-Whitney", "t tests", "Unpaired; Gaussian: no; Mann-Whitney test", "", "", True),
+]
+TWO_PAIRED = [
+    ("Paired t", "t tests", "Paired; Gaussian: yes; Paired t test", "", "", True),
+    ("Wilcoxon", "t tests", "Paired; Gaussian: no; Wilcoxon matched-pairs signed rank test (rows with identical values: as Prism offers it)", "", "", True),
+]
+# w2 has three pairs with identical values: the other way of handling them
+WILCOXON_OTHER = ("Wilcoxon other", "t tests", "As Wilcoxon, with the other choice for rows with identical values", "", "", True)
+# Only the overall test: is the P exact, and where does Prism stop computing it exactly
+KW_ONLY = [("KW", "One-way ANOVA", "No matching; Gaussian: no (Kruskal-Wallis)", "No multiple comparisons", "", True)]
+FRIEDMAN_ONLY = [("Friedman", "One-way ANOVA", "Each row is matched; Gaussian: no (Friedman)", "No multiple comparisons", "", True)]
+
+
+def analyses_for(name: str, entry: dict) -> tuple[int, list[tuple]]:
+    """(round, analyses) for a data set, by its name."""
+    kind = name[0]
+    if kind == "d":
+        return 1, UNPAIRED
+    if kind == "p":
+        return 1, PAIRED
+    if kind == "t":
+        return 2, TWO_UNPAIRED
+    if kind == "w":
+        return 2, TWO_PAIRED + ([WILCOXON_OTHER] if name == "w2" else [])
+    if kind == "k":
+        return 2, KW_ONLY
+    if kind == "f":
+        return 2, FRIEDMAN_ONLY
+    raise ValueError(name)
 
 
 def read(path: str) -> dict[str, dict]:
@@ -108,15 +145,17 @@ def write_analyses(sets: dict[str, dict], path: Path) -> None:
     with open(path, "w", newline="", encoding="utf-8") as handle:
         writer = csv.writer(handle)
         writer.writerow(["sheet", "data_table", "analysis", "experimental_design",
-                         "multiple_comparisons", "test", "priority"])
-        for core_first in (True, False):
-            for name, entry in sets.items():
-                for suffix, analysis, design, comparisons, test, core in (
-                    PAIRED if entry["paired"] else UNPAIRED
-                ):
-                    if core is core_first:
-                        writer.writerow([f"{name} {suffix}", name, analysis, design,
-                                         comparisons, test, "core" if core else "extra"])
+                         "multiple_comparisons", "test", "priority", "round"])
+        for round_ in (1, 2):
+            for core_first in (True, False):
+                for name, entry in sets.items():
+                    number, analyses = analyses_for(name, entry)
+                    if number != round_:
+                        continue
+                    for suffix, analysis, design, comparisons, test, core in analyses:
+                        if core is core_first:
+                            writer.writerow([f"{name} {suffix}", name, analysis, design, comparisons,
+                                             test, "core" if core else "extra", round_])
 
 
 def main() -> None:

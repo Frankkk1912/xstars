@@ -74,18 +74,18 @@ Quick Run repeats the last analysis you ran from the settings window, with the s
 
 ## ✅ Validation — Checked against R and GraphPad Prism
 
-The statistics for three or more groups were run on the same five data sets in XSTARS, R and GraphPad Prism 11.2, and every number was compared:
+The statistics and the preset curve fits were run on the same data sets in XSTARS, R and GraphPad Prism 11.2, and every number was compared:
 
 | Reference | Compared | Result |
 | --- | --- | --- |
-| R 4.5 (rstatix, multcomp, car, mvtnorm) | 167 p-values and statistics | all agree |
-| GraphPad Prism 11.2 | 216 p-values, statistics and epsilons | all agree |
+| R 4.5 (rstatix, multcomp, car, mvtnorm, exactRankTests) | 401 p-values and statistics | all agree |
+| GraphPad Prism 11.2 | 431 p-values, statistics and epsilons | all agree |
+| GraphPad Prism 11.2, curve fits | 63 IC50 and 4PL parameters, confidence limits and interpolated samples | all agree |
 
-- **Compared:** Welch's ANOVA with Games-Howell or Dunnett T3; one-way ANOVA with Tukey, Dunnett, Holm-Šídák or Bonferroni; Kruskal-Wallis with Dunn; repeated-measures ANOVA (Geisser-Greenhouse) with paired t-tests; Friedman with Dunn.
-- **One difference:** for small Kruskal-Wallis and Friedman tests without ties, Prism gives an exact p-value; XSTARS, like R, uses the chi-square approximation. The test statistics agree.
-- **Two groups:** the t-tests, Mann-Whitney and Wilcoxon call SciPy directly.
-- **Presets:** the fold change, ΔΔCt, IC50 and standard-curve calculations are covered by the test suite but have not been compared with another program.
-- **Check it yourself:** the data, scripts, R and Prism output and the tolerances are in [validation/stats](validation/stats/README.md). The test suite reruns both comparisons.
+- **Compared:** Welch's, Student's and paired t-tests; Mann-Whitney and Wilcoxon; Welch's ANOVA with Games-Howell or Dunnett T3; one-way ANOVA with Tukey, Dunnett, Holm-Šídák or Bonferroni; Kruskal-Wallis with Dunn; repeated-measures ANOVA (Geisser-Greenhouse) with paired t-tests; Friedman with Dunn.
+- **Exact p-values:** like Prism, XSTARS computes exact p-values for Mann-Whitney, Wilcoxon, Kruskal-Wallis and Friedman on small samples, ties included, up to the same sample sizes as Prism, and says in the results whether a p-value is exact.
+- **Presets:** the CCK-8 IC50 curve and the ELISA 4PL standard curve, 0 standards included, agree with Prism to 2e-8, and the 95 % CIs of the IC50 (profile likelihood, Prism's default) to 1e-12. XSTARS reports both the IC50 where the curve crosses 50 % (Prism's absolute IC50) and the curve's midpoint (Prism's usual, relative IC50) ([validation/curves](validation/curves/README.md)). Fold change and ΔΔCt are covered by the test suite.
+- **Check it yourself:** the data, scripts, R and Prism output and the tolerances are in [validation/stats](validation/stats/README.md) and [validation/curves](validation/curves/README.md). The test suite reruns every comparison.
 
 ---
 
@@ -99,18 +99,18 @@ The statistics for three or more groups were run on the same five data sets in X
 
 ### 🤖 Automatic Statistical Testing
 
-No more guessing which test to use. By default (Auto) XSTARS uses tests that stay correct when the group SDs differ:
+No more guessing which test to use. By default (Auto) XSTARS starts where GraphPad Prism does:
 
 | | 2 Groups | ≥ 3 Groups |
 | --- | --- | --- |
-| Unpaired | Welch's t-test | Welch's ANOVA + Games-Howell (all pairs) or Dunnett T3 (vs control) |
+| Unpaired | Unpaired t-test | One-way ANOVA + Tukey (all pairs) or Dunnett (vs control) |
 | Paired | Paired t-test | Repeated-measures ANOVA (Geisser-Greenhouse) + paired t-tests with Holm |
 
-Shapiro-Wilk and Brown-Forsythe are reported in the results but do not pick the test: with a few values per group they are unreliable, and switching tests on their outcome distorts the error rate.
+With three values per group, Welch's tests, which do not assume equal SDs, find a real difference far less often: in simulations, 21 % of true pairwise differences instead of 36 %. When the SDs clearly differ, choose **Parametric, unequal SD**. Shapiro-Wilk and Brown-Forsythe are reported in the results but do not pick the test: with a few values per group they are unreliable, and switching tests on their outcome distorts the error rate.
 
 **Choose the test** in Run Analysis → Figure → **Statistics**:
 
-- **Test:** Auto, Parametric (unequal SD), Parametric (equal SD) for the classic t-test and ANOVA + Tukey or Dunnett, or Nonparametric (Mann–Whitney, Kruskal–Wallis + Dunn; Wilcoxon or Friedman + Dunn when paired).
+- **Test:** Auto, Parametric (unequal SD) for Welch's t-test and Welch's ANOVA + Games-Howell or Dunnett T3, Parametric (equal SD), or Nonparametric (Mann–Whitney, Kruskal–Wallis + Dunn; Wilcoxon or Friedman + Dunn when paired).
 - **Post-hoc:** only the tests that fit the other choices. There is no uncorrected option.
 - **Compare:** each group vs the control, or all pairs. When exactly one group is named like a control (Control, Vehicle, NC, siNC, DMSO, Mock, 对照组, …), or a preset names one, new figures compare with it; otherwise all pairs. Comparisons with a control are corrected for those comparisons only.
 - **Paired:** each row is one subject or experiment, for any number of groups. Rows with a missing value are left out and counted.
@@ -154,7 +154,7 @@ Built-in workflows for common lab assays — no manual calculation needed:
 - Blank subtraction → viability % or inhibition %
 - Group comparison (Bar + Scatter / Violin / Line), dose-response curve, or both at once
 - Concentrations are read from the column headers (`0.1uM`, `10 µM`, `5 µg/mL`); nM and µM can be mixed
-- Optional IC50 with 95% CI (3-parameter logistic, top fixed at 100%, or log-linear interpolation). IC50 is where the curve crosses 50%; if it is never reached, XSTARS reports `>100` or `<0.1` instead of extrapolating
+- Optional IC50 with 95% CI (3-parameter logistic, top fixed at 100%, or log-linear interpolation). IC50 is where the curve crosses 50%; if it is never reached, XSTARS reports `>100` or `<0.1` instead of extrapolating. The 3PL fit also reports the curve's midpoint (relative IC50); both CIs are profile-likelihood intervals
 - Optional box plot at each dose (5 or more wells per dose)
 
 🧫 **ELISA**
@@ -220,7 +220,7 @@ XSTARS provides a standalone distribution for **Kingsoft WPS Spreadsheet**:
 
 ### macOS: 📦 Installer (Recommended — no Python needed)
 
-On an Apple Silicon Mac, download `XSTARS_MacOS_Setup_v1.5.0.pkg`, double-click it, and follow Installer. The per-user package includes Python 3.12, all dependencies, the Excel startup add-in, and the xlwings bridge—there is no Python environment or manual VBA import to prepare. See the [macOS Installer Guide](docs/macos-installer.md) for requirements, unsigned-package release options, and uninstall instructions. WPS for Mac is not supported.
+On an Apple Silicon Mac, download `XSTARS_MacOS_Setup_v1.5.1.pkg`, double-click it, and follow Installer. The per-user package includes Python 3.12, all dependencies, the Excel startup add-in, and the xlwings bridge—there is no Python environment or manual VBA import to prepare. See the [macOS Installer Guide](docs/macos-installer.md) for requirements, unsigned-package release options, and uninstall instructions. WPS for Mac is not supported.
 
 #### macOS Developer Mode (source-debugging fallback)
 

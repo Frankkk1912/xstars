@@ -1,0 +1,68 @@
+{
+ "sheet": "c1 relative",
+ "data_table": "c1",
+ "prism_analysis": "Nonlin fit of c1",
+ "prism_version": "11.2.0.337",
+ "settings": {
+  "equation": "log(inhibitor) vs. response -- Variable slope (four parameters)",
+  "constraints": {
+   "Top": 100.0
+  },
+  "ci_method": "WALD",
+  "convergence": "STRICT"
+ },
+ "status": "COMPLETED",
+ "parameters": {
+  "Bottom": {
+   "estimate": 8.80212613670366,
+   "se": 2.2529724857680713,
+   "ci_lower": 4.116813363509842,
+   "ci_upper": 13.487438909897477,
+   "status": "REGULAR"
+  },
+  "Top": {
+   "estimate": 100.0,
+   "se": "undefined",
+   "ci_lower": "undefined",
+   "ci_upper": "undefined",
+   "status": "CONSTANT"
+  },
+  "LogIC50": {
+   "estimate": 0.2424845265324862,
+   "se": 0.04162166046740085,
+   "ci_lower": 0.15592754518392463,
+   "ci_upper": 0.3290415078810478,
+   "status": "REGULAR"
+  },
+  "HillSlope": {
+   "estimate": -1.1022387955047321,
+   "se": 0.09616868414344566,
+   "ci_lower": -1.302232522478685,
+   "ci_upper": -0.9022450685307792,
+   "status": "REGULAR"
+  },
+  "IC50": {
+   "estimate": 1.7477709900188567,
+   "se": null,
+   "ci_lower": 1.4319489824565605,
+   "ci_upper": 2.1332487895700303,
+   "status": "REGULAR"
+  },
+  "Span": {
+   "estimate": 91.19787386329634,
+   "se": 2.2529724857680713,
+   "ci_lower": 86.51256109010252,
+   "ci_upper": 95.88318663649015,
+   "status": "REGULAR"
+  }
+ },
+ "goodness_of_fit": {
+  "df": 21.0,
+  "r2": 0.9868611287406515,
+  "ss": 405.12802291273033,
+  "syx": 4.392244371035373,
+  "adj_r2": 0.9856098076683325,
+  "rmse": 4.196934817908289,
+  "aicc": 77.93284618425452
+ }
+}

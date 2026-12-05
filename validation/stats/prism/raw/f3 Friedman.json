@@ -1,0 +1,40 @@
+{
+ "sheet": "f3 Friedman",
+ "data_table": "f3",
+ "prism_analysis": "Friedman test of f3",
+ "prism_version": "11.2.0.337",
+ "settings": {
+  "experimental_design": "FRIEDMAN_TEST",
+  "multiple_comparisons": "NO_TESTS"
+ },
+ "results": {
+  "status": "VALID",
+  "friedmanTest": {
+   "status": "VALID",
+   "statistic": 4.200000000000003,
+   "levelCount": 3,
+   "pValue": {
+    "value": 0.13519459209724127,
+    "level": 0.05,
+    "isSignificant": false,
+    "state": "P_VALUE_EQUAL"
+   },
+   "pValueExact": {
+    "value": 0.13519459209724127,
+    "level": 0.05,
+    "isSignificant": false,
+    "state": "P_VALUE_EQUAL"
+   },
+   "pValueApproximate": {
+    "value": 0.12245642825298174,
+    "level": 0.05,
+    "isSignificant": false,
+    "state": "P_VALUE_EQUAL"
+   }
+  },
+  "dataSummary": {
+   "levelCount": 3,
+   "matchedCount": 10
+  }
+ }
+}

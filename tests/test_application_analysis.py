@@ -218,7 +218,7 @@ class ApplicationAnalysisTests(unittest.TestCase):
         # The test summary sits below the comparisons, then the picture.
         summary = result.writeback_plan.tables[1]
         self.assertEqual(summary.start_cell, "D13")
-        self.assertEqual(summary.values[0], ["Test", "Welch's t-test"])
+        self.assertEqual(summary.values[0], ["Test", "Unpaired t-test"])
         self.assertEqual(summary.values[1], ["Chosen by", "Auto"])
         self.assertEqual(result.writeback_plan.images[0].anchor_cell, "D18")
         self.assertEqual(result.writeback_plan.images[0].name, "XSTARS_Plot_7")
@@ -804,7 +804,35 @@ class QPCRLogSpaceExtendedTests(unittest.TestCase):
     def test_constant_dct_group_keeps_welch_comparisons(self):
         """A constant ΔCt group has no spread in log space either. Welch's
         ANOVA cannot weight it, so it is reported as not computed with a
-        note, while the comparisons against the control still run."""
+        note, while the comparisons against the control still run. (Auto
+        pools the variances, so it computes the ANOVA: see the next test.)"""
+        payload = SelectionPayload(
+            values=[
+                ["Control", "siRNA", "OE"],
+                [5.0, 7.5, 3.0],
+                [5.0, 8.0, 2.5],
+                [5.0, 7.8, 2.8],
+                [5.0, 7.9, 2.7],
+            ],
+            address="A1:C5",
+            sheet="qPCR",
+        )
+        config = PrismConfig(
+            experiment_preset=ExperimentPreset.QPCR,
+            preset_input_format="delta_ct",
+            preset_control_group="Control",
+            stats_method=StatsMethod.WELCH,
+        )
+        result = analyze_selection(payload, config, output_start_cell="A10")
+        stats = result.stats_result
+        self.assertIn("Welch's ANOVA", stats.decision_path)
+        self.assertIsNone(stats.omnibus_df)
+        self.assertEqual(stats.control_group, "Control")
+        self.assertEqual([p.test_name for p in stats.pairs], ["Dunnett T3"] * 2)
+        self.assertTrue(all(p.p_value < 0.001 for p in stats.pairs))
+        self.assertIn("Note", [row[0] for row in stats.summary])
+
+    def test_constant_dct_control_under_auto_pools_the_variances(self):
         payload = SelectionPayload(
             values=[
                 ["Control", "siRNA", "OE"],
@@ -821,14 +849,10 @@ class QPCRLogSpaceExtendedTests(unittest.TestCase):
             preset_input_format="delta_ct",
             preset_control_group="Control",
         )
-        result = analyze_selection(payload, config, output_start_cell="A10")
-        stats = result.stats_result
-        self.assertIn("Welch's ANOVA", stats.decision_path)
-        self.assertIsNone(stats.omnibus_df)
-        self.assertEqual(stats.control_group, "Control")
-        self.assertEqual([p.test_name for p in stats.pairs], ["Dunnett T3"] * 2)
+        stats = analyze_selection(payload, config, output_start_cell="A10").stats_result
+        self.assertEqual(stats.method, "One-way ANOVA + Dunnett")
+        self.assertIsNotNone(stats.omnibus_df)
         self.assertTrue(all(p.p_value < 0.001 for p in stats.pairs))
-        self.assertIn("Note", [row[0] for row in stats.summary])
 
     # ------------------------------------------------------------------
     # Fix 3c — _qpcr_bars sets x tick labels even when show_points=False
