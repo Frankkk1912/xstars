@@ -70,7 +70,8 @@ def ic50_rows(folder: Path, raw: Path, add) -> None:
 
         rel = prism(raw, f"{ds} relative")
         add(ds, "relative", "Bottom", bottom, estimate(rel, "Bottom"))
-        add(ds, "relative", "LogIC50 (curve midpoint)", log_mid, estimate(rel, "LogIC50"))
+        add(ds, "relative", "LogIC50 (curve midpoint)", log_mid, estimate(rel, "LogIC50"), log10=True,
+            note="compared as concentrations: a log near 0 inflates a relative difference")
         add(ds, "relative", "HillSlope", -hill, estimate(rel, "HillSlope"), note="XSTARS hill = -HillSlope")
         add(ds, "relative", "sum of squares", ss, rel["goodness_of_fit"]["ss"], rtol=SS_RTOL)
         add(ds, "relative", "Relative IC50 (curve midpoint)", fit.midpoint, estimate(rel, "IC50"))
@@ -137,14 +138,17 @@ def main() -> None:
     folder, raw = Path(sys.argv[1]), Path(sys.argv[2])
     rows = []
 
-    def add(ds, fit, quantity, mine, theirs, rtol=RTOL, check=True, note=""):
+    def add(ds, fit, quantity, mine, theirs, rtol=RTOL, check=True, note="", log10=False):
         mine = float("nan") if mine is None else mine
         if np.isnan(mine) or np.isnan(theirs):
             # an interval end the data do not determine: both must say so
             ok = bool(np.isnan(mine) and np.isnan(theirs))
             diff = 0.0 if ok else np.inf
         else:
-            diff = abs(mine - theirs) / abs(theirs) if theirs else abs(mine - theirs)
+            if log10:
+                diff = abs(10.0 ** (mine - theirs) - 1.0)
+            else:
+                diff = abs(mine - theirs) / abs(theirs) if theirs else abs(mine - theirs)
             ok = diff <= rtol
         rows.append((ds, fit, quantity, mine, theirs, diff, ok if check else None, note))
 
