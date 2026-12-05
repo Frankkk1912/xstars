@@ -1,0 +1,40 @@
+{
+ "sheet": "f2 Friedman",
+ "data_table": "f2",
+ "prism_analysis": "Friedman test of f2",
+ "prism_version": "11.2.0.337",
+ "settings": {
+  "experimental_design": "FRIEDMAN_TEST",
+  "multiple_comparisons": "NO_TESTS"
+ },
+ "results": {
+  "status": "VALID",
+  "friedmanTest": {
+   "status": "VALID",
+   "statistic": 6.199999999999989,
+   "levelCount": 4,
+   "pValue": {
+    "value": 0.10810494128568673,
+    "level": 0.05,
+    "isSignificant": false,
+    "state": "P_VALUE_EQUAL"
+   },
+   "pValueExact": {
+    "value": 0.10810494128568673,
+    "level": 0.05,
+    "isSignificant": false,
+    "state": "P_VALUE_EQUAL"
+   },
+   "pValueApproximate": {
+    "value": 0.1022750265468761,
+    "level": 0.05,
+    "isSignificant": false,
+    "state": "P_VALUE_EQUAL"
+   }
+  },
+  "dataSummary": {
+   "levelCount": 4,
+   "matchedCount": 6
+  }
+ }
+}

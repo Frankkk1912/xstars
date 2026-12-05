@@ -20,7 +20,8 @@ from .config import ExperimentPreset, PrismConfig, ViabilityReadout
 LAST_RUN_PATH = Path.home() / ".xstars" / "last_run.json"
 
 # Not repeated: a file export, and objects that only live for one run.
-_NOT_SAVED = frozenset({"export_path", "ic50_fit_info", "elisa_fit_result"})
+# analysis_version: Quick Run is a new analysis, so it follows the current rules
+_NOT_SAVED = frozenset({"export_path", "ic50_fit_info", "elisa_fit_result", "analysis_version"})
 # Set from the ribbon as well as the settings window; the newest choice wins.
 _THEME_FIELDS = (
     "journal_preset", "base_theme", "palette_preset", "journal_palette", "palette",

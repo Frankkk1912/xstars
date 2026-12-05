@@ -45,7 +45,7 @@ class AnnotationFormat(Enum):
 class StatsMethod(Enum):
     """Which tests to run. Auto does not test assumptions to choose."""
 
-    AUTO = "auto"  # unpaired: Welch tests; paired: paired t / repeated measures
+    AUTO = "auto"  # unpaired: equal-variance tests; paired: paired t / repeated measures
     WELCH = "welch"  # parametric, unequal variances
     EQUAL_VARIANCE = "equal_variance"  # parametric, equal variances
     NONPARAMETRIC = "nonparametric"
@@ -85,10 +85,51 @@ POSTHOC_LABELS: dict[PostHoc, str] = {
 }
 
 
+# The analysis rules a figure was made with. Figures keep their rules when
+# they are rebuilt or exported again; new analyses use the current ones.
+ANALYSIS_VERSION = "1.5.1"
+# Figures that do not record a version were made before 1.5.1.
+LEGACY_ANALYSIS_VERSION = "1.5.0"
+
+
+def auto_method(version: str = ANALYSIS_VERSION) -> StatsMethod:
+    """What Auto runs on unpaired data under the rules of *version*.
+
+    1.5.0 ran Welch tests. From 1.5.1 Auto runs the equal-variance tests, as
+    GraphPad Prism does by default: with three values per group Welch tests
+    find a real difference far less often.
+    """
+    return StatsMethod.WELCH if version == LEGACY_ANALYSIS_VERSION else StatsMethod.EQUAL_VARIANCE
+
+
+def exact_rank_tests(version: str = ANALYSIS_VERSION) -> bool:
+    """Whether the rank tests follow the 1.5.1 rules under *version*.
+
+    From 1.5.1 Mann-Whitney, Wilcoxon, Kruskal-Wallis and Friedman give an
+    exact P value where GraphPad Prism does, and the normal approximations
+    of Mann-Whitney and Wilcoxon have a continuity correction. 1.5.0 used
+    SciPy's defaults.
+    """
+    return version != LEGACY_ANALYSIS_VERSION
+
+
+def keeps_zero_standards(version: str = ANALYSIS_VERSION) -> bool:
+    """Whether ELISA's 4PL and 3PL fits use the 0 standards under *version*.
+
+    1.5.0 left them out; from 1.5.1 they are fitted, as in GraphPad Prism.
+    """
+    return version != LEGACY_ANALYSIS_VERSION
+
+
 def posthoc_choices(
     method: StatsMethod, paired: bool, vs_control: bool
 ) -> list[PostHoc]:
-    """Multiple-comparison tests that fit *method*; the first is recommended."""
+    """Multiple-comparison tests that fit *method*; the first is recommended.
+
+    For Auto these are the choices of the current Auto method.
+    """
+    if method is StatsMethod.AUTO:
+        method = auto_method()
     if method is StatsMethod.NONPARAMETRIC:
         return [PostHoc.DUNN]
     if paired:
@@ -223,6 +264,9 @@ class PrismConfig:
     # Comparisons whose brackets are not drawn, as [group_a, group_b] pairs.
     # Display only: statistics and the stats table keep every comparison.
     hidden_comparisons: list[list[str]] = field(default_factory=list)
+    # Rules the analysis follows (see ANALYSIS_VERSION). Not a setting: a
+    # figure restored without it was made by 1.5.0 or earlier.
+    analysis_version: str = ANALYSIS_VERSION
 
     # Labels
     y_label: str = "Value"
@@ -328,6 +372,7 @@ class PrismConfig:
             "comparisons",
             "control_group",
             "hidden_comparisons",
+            "analysis_version",
             "preset_control_group",
             "preset_has_reference",
             "preset_reference_protein",
@@ -392,6 +437,7 @@ class PrismConfig:
                 "comparisons",
                 "control_group",
                 "hidden_comparisons",
+                "analysis_version",
                 "preset_control_group",
                 "preset_has_reference",
                 "preset_reference_protein",

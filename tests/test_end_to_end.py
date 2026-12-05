@@ -83,7 +83,7 @@ class TestPipelinePython:
         fig = PlotEngine(config).plot(three_group_normal, result)
 
         assert len(result.pairs) == 3       # C(3, 2)
-        assert result.omnibus_test == "Welch's ANOVA"
+        assert result.omnibus_test == "One-way ANOVA"
         plt.close(fig)
 
     def test_three_group_nonnormal(self, three_group_nonnormal):

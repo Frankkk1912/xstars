@@ -1,0 +1,40 @@
+{
+ "sheet": "f7 Friedman",
+ "data_table": "f7",
+ "prism_analysis": "Friedman test of f7",
+ "prism_version": "11.2.0.337",
+ "settings": {
+  "experimental_design": "FRIEDMAN_TEST",
+  "multiple_comparisons": "NO_TESTS"
+ },
+ "results": {
+  "status": "VALID",
+  "friedmanTest": {
+   "status": "VALID",
+   "statistic": 11.333333333333329,
+   "levelCount": 8,
+   "pValue": {
+    "value": 0.12472562137533268,
+    "level": 0.05,
+    "isSignificant": false,
+    "state": "P_VALUE_EQUAL"
+   },
+   "pValueExact": {
+    "value": "undefined",
+    "level": 0.05,
+    "isSignificant": false,
+    "state": "P_VALUE_EQUAL"
+   },
+   "pValueApproximate": {
+    "value": 0.12472562137533268,
+    "level": 0.05,
+    "isSignificant": false,
+    "state": "P_VALUE_EQUAL"
+   }
+  },
+  "dataSummary": {
+   "levelCount": 8,
+   "matchedCount": 2
+  }
+ }
+}

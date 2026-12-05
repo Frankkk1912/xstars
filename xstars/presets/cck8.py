@@ -3,16 +3,22 @@
 Wells are normalised between a 100 % reference (control) and a 0 % reference
 (blank), and reported as viability or inhibition. The dose-response fit always
 runs on the viability scale, so both readouts give the same IC50.
+
+The IC50 is the dose where the curve crosses 50 % viability (GraphPad Prism's
+"absolute IC50"). The curve's midpoint between its plateaus, Prism's usual
+("relative") IC50, is reported beside it. Both have the profile-likelihood
+95 % confidence interval, Prism's default.
 """
 
 from __future__ import annotations
 
+import warnings
 from dataclasses import dataclass, field
 
 import numpy as np
 import pandas as pd
 from scipy import stats
-from scipy.optimize import curve_fit
+from scipy.optimize import OptimizeWarning, brentq, curve_fit
 
 from ..config import MIN_BOX_WELLS, DoseFigure, ExperimentPreset, ViabilityReadout
 from ..tools.concentration import DoseHeaders, parse_dose_headers
@@ -64,7 +70,11 @@ class CCK8Result:
     ic50: float | None = None
     # (">", 100.0) when the curve never reaches 50 % within the tested doses.
     ic50_bound: tuple[str, float] | None = None
-    ic50_95ci: tuple[float, float] | None = None
+    # An end is None when the data do not determine it.
+    ic50_95ci: tuple[float | None, float | None] | None = None
+    # The 3PL curve's midpoint between bottom and 100 % (Prism's relative IC50)
+    midpoint: float | None = None
+    midpoint_95ci: tuple[float | None, float | None] | None = None
     r_squared: float | None = None
     fit_params: dict | None = None
 
@@ -127,6 +137,92 @@ def _log_fit(log_x, bottom, log_mid, hill):
 def _log_ic50(bottom: float, log_mid: float, hill: float) -> float:
     """log10 of the concentration where the 3PL curve equals 50 %."""
     return log_mid + np.log10(IC50_LEVEL / (IC50_LEVEL - bottom)) / hill
+
+
+def _absolute_fit(log_x, bottom, log_ic50, hill):
+    """The 3PL curve with log10(IC50), its 50 % crossing, as a parameter."""
+    with np.errstate(divide="ignore", invalid="ignore"):
+        log_mid = log_ic50 - np.log10(IC50_LEVEL / (IC50_LEVEL - bottom)) / hill
+    return _log_fit(log_x, bottom, log_mid, hill)
+
+
+# Least squares run to the precision of the arithmetic, so that the interval
+# ends do not depend on where an optimiser chose to stop.
+_TIGHT = {"ftol": 1e-15, "xtol": 1e-15, "gtol": 1e-15, "maxfev": 100000}
+# A parameter on a log10 scale whose interval runs this far is unbounded.
+_PROFILE_LIMIT = 30.0
+# Distance (log10 units) from a profile end at which the profile is checked
+_NEAR = 1e-8
+
+
+def _sum_of_squares(model, log_x, y, params) -> float:
+    residuals = y - model(log_x, *params)
+    return float(residuals @ residuals) if np.all(np.isfinite(residuals)) else np.inf
+
+
+def _profile_ci(model, log_x, y, popt, index: int, se: float) -> tuple[float | None, float | None] | None:
+    """95 % profile-likelihood interval of parameter *index*.
+
+    The interval holds the values for which the best fit with that value
+    held fixed has a sum of squares below SS * (1 + F(0.95; 1, df) / df),
+    as in GraphPad Prism. An end is None when the data do not determine it:
+    the profile never reaches the threshold, or only jumps over it (a steep
+    curve whose Hill slope runs off towards a step between two doses), as
+    Prism reports such an end as undefined. None when neither end is found.
+    """
+    dof = len(y) - len(popt)
+    best = _sum_of_squares(model, log_x, y, popt)
+    if dof < 1 or not np.isfinite(best):
+        return None
+    limit = best * (1.0 + stats.f.ppf(0.95, 1, dof) / dof)
+    free = [i for i in range(len(popt)) if i != index]
+
+    def excess(value: float) -> float:
+        def fixed(x, *rest):
+            params = list(rest)
+            params.insert(index, value)
+            return model(x, *params)
+
+        try:
+            # A steep curve may run off towards a step (no covariance): only
+            # the sum of squares is needed here.
+            with np.errstate(all="ignore"), warnings.catch_warnings():
+                warnings.simplefilter("ignore", OptimizeWarning)
+                rest, _ = curve_fit(fixed, log_x, y, p0=popt[free], **_TIGHT)
+        except (RuntimeError, ValueError, TypeError):
+            return np.inf
+        return _sum_of_squares(fixed, log_x, y, rest) - limit
+
+    def end(side: float) -> float | None:
+        inside, step = centre, start
+        while excess(centre + side * step) < 0:
+            inside = centre + side * step
+            step *= 2.0
+            if step > _PROFILE_LIMIT:
+                return None  # the profile stays below the threshold
+        outside = centre + side * step
+        if not np.isfinite(excess(outside)):
+            return None  # the curve cannot be evaluated there
+        root = brentq(excess, inside, outside, xtol=1e-12)
+        # A crossing is continuous: just either side of it the profile is
+        # at the threshold. A jump over it is not an end the data determine.
+        near = max(abs(excess(root - _NEAR)), abs(excess(root + _NEAR)))
+        return float(root) if near <= 1e-3 * (limit - best) else None
+
+    centre = float(popt[index])
+    start = se if np.isfinite(se) and se > 0 else 0.1
+    ends = (end(-1.0), end(1.0))
+    return None if ends == (None, None) else ends
+
+
+
+def _power_of_ten(
+    interval: tuple[float | None, float | None] | None,
+) -> tuple[float | None, float | None] | None:
+    """An interval on log10(concentration) as concentrations."""
+    if interval is None:
+        return None
+    return tuple(None if end is None else float(10.0**end) for end in interval)  # type: ignore[return-value]
 
 
 @register_preset(ExperimentPreset.CCK8)
@@ -270,9 +366,13 @@ class CCK8Preset(BasePreset):
             )
         except (RuntimeError, ValueError, TypeError):
             return False
-        bottom, log_mid, hill = (float(value) for value in popt)
-        if not np.all(np.isfinite(popt)) or hill == 0 or abs(log_mid) > 300:
+        if not np.all(np.isfinite(popt)) or popt[2] == 0 or abs(popt[1]) > 300:
             return False
+        try:  # run on to the minimum itself, where GraphPad Prism ends too
+            popt, pcov = curve_fit(_log_fit, log_x, y, p0=popt, **_TIGHT)
+        except (RuntimeError, ValueError, TypeError):
+            pass
+        bottom, log_mid, hill = (float(value) for value in popt)
 
         # R² describes the curve through the dose means, as it always has.
         means = viability_df.mean().to_numpy()
@@ -292,7 +392,15 @@ class CCK8Preset(BasePreset):
         if result.ic50_bound is None:
             log_ic50 = _log_ic50(bottom, log_mid, hill)
             result.ic50 = float(10.0**log_ic50)
-            result.ic50_95ci = self._log_scale_ci(popt, pcov, log_ic50, len(y))
+            absolute = np.array([bottom, log_ic50, hill])
+            result.ic50_95ci = _power_of_ten(_profile_ci(
+                _absolute_fit, log_x, y, absolute, 1,
+                self._log_ic50_se(popt, pcov),
+            ))
+        result.midpoint = float(10.0**log_mid)
+        result.midpoint_95ci = _power_of_ten(_profile_ci(
+            _log_fit, log_x, y, popt, 1, float(np.sqrt(pcov[1, 1]))
+        ))
         result.fit_params = {
             "method": "three_pl",
             "bottom": bottom,
@@ -304,13 +412,8 @@ class CCK8Preset(BasePreset):
         return True
 
     @staticmethod
-    def _log_scale_ci(
-        popt: np.ndarray, pcov: np.ndarray, log_ic50: float, n: int
-    ) -> tuple[float, float] | None:
-        """95% CI of the IC50, built on log10(IC50) so it stays positive."""
-        dof = n - len(popt)
-        if dof < 1 or not np.all(np.isfinite(pcov)):
-            return None
+    def _log_ic50_se(popt: np.ndarray, pcov: np.ndarray) -> float:
+        """Standard error of log10(IC50); it sets the first step of the search."""
         bottom, _, hill = popt
         ln10 = np.log(10.0)
         gradient = np.array([
@@ -318,10 +421,8 @@ class CCK8Preset(BasePreset):
             1.0,
             -np.log10(IC50_LEVEL / (IC50_LEVEL - bottom)) / hill**2,
         ])
-        half = stats.t.ppf(0.975, dof) * np.sqrt(gradient @ pcov @ gradient)
-        if not np.isfinite(half) or half > 100:
-            return None
-        return (float(10.0 ** (log_ic50 - half)), float(10.0 ** (log_ic50 + half)))
+        with np.errstate(all="ignore"):
+            return float(np.sqrt(gradient @ pcov @ gradient))
 
     def _fit_log_linear(self, viability_df: pd.DataFrame, conc: np.ndarray) -> None:
         """Connect the dose means and find IC50 by log-linear interpolation."""
@@ -335,6 +436,7 @@ class CCK8Preset(BasePreset):
             None if ic50 is not None else _bound(means.min(), means.max(), conc)
         )
         result.ic50_95ci = None
+        result.midpoint = result.midpoint_95ci = None
         result.r_squared = None
         result.fit_params = {
             "method": "log_linear",

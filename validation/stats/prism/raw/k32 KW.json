@@ -1,0 +1,40 @@
+{
+ "sheet": "k32 KW",
+ "data_table": "k32",
+ "prism_analysis": "Kruskal-Wallis test of k32",
+ "prism_version": "11.2.0.337",
+ "settings": {
+  "experimental_design": "KRUSKAL_WALLIS_TEST",
+  "multiple_comparisons": "NO_TESTS"
+ },
+ "results": {
+  "status": "VALID",
+  "kruskalWallisTest": {
+   "status": "VALID",
+   "statistic": 6.352941176470587,
+   "levelCount": 6,
+   "pValue": {
+    "value": 0.2733747340532158,
+    "level": 0.05,
+    "isSignificant": false,
+    "state": "P_VALUE_EQUAL"
+   },
+   "pValueExact": {
+    "value": "undefined",
+    "level": 0.05,
+    "isSignificant": false,
+    "state": "P_VALUE_EQUAL"
+   },
+   "pValueApproximate": {
+    "value": 0.2733747340532158,
+    "level": 0.05,
+    "isSignificant": false,
+    "state": "P_VALUE_EQUAL"
+   }
+  },
+  "dataSummary": {
+   "levelCount": 6,
+   "pointCount": 16
+  }
+ }
+}

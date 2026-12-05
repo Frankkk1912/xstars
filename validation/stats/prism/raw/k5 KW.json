@@ -1,0 +1,40 @@
+{
+ "sheet": "k5 KW",
+ "data_table": "k5",
+ "prism_analysis": "Kruskal-Wallis test of k5",
+ "prism_version": "11.2.0.337",
+ "settings": {
+  "experimental_design": "KRUSKAL_WALLIS_TEST",
+  "multiple_comparisons": "NO_TESTS"
+ },
+ "results": {
+  "status": "VALID",
+  "kruskalWallisTest": {
+   "status": "VALID",
+   "statistic": 9.625965996908816,
+   "levelCount": 3,
+   "pValue": {
+    "value": 0.002136752136752137,
+    "level": 0.05,
+    "isSignificant": true,
+    "state": "P_VALUE_EQUAL"
+   },
+   "pValueExact": {
+    "value": 0.002136752136752137,
+    "level": 0.05,
+    "isSignificant": true,
+    "state": "P_VALUE_EQUAL"
+   },
+   "pValueApproximate": {
+    "value": 0.008123590859744007,
+    "level": 0.05,
+    "isSignificant": true,
+    "state": "P_VALUE_EQUAL"
+   }
+  },
+  "dataSummary": {
+   "levelCount": 3,
+   "pointCount": 16
+  }
+ }
+}
