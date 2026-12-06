@@ -66,7 +66,7 @@
 | **🤖 自动选择统计方法** | ✅ | ❌ 手动 | ❌ 手动 |
 | **📐 显著性标注** | ✅ 自动 | ⚠️ 手动放置 | ❌ 需写代码 |
 | **🧪 实验预设** | ✅ WB、qPCR、CCK-8、ELISA | ❌ | ❌ 自己搭建 |
-| **🎨 期刊匹配主题** | ✅ 超过 1500 种风格组合 | ⚠️ 有限 | ❌ 需写代码 |
+| **🎨 期刊匹配主题** | ✅ 3 种风格 × 3 种尺寸 × 6 套配色，功能区一点即换 | ⚠️ 有限 | ❌ 需写代码 |
 | **⏱️ 上手时间** | 🟢 几分钟 | 🟡 几小时 | 🔴 几周 |
 
 > 💬 XSTARS 并非要在所有场景下取代 Prism。它聚焦于**最常见的实验室场景**：你做完实验，数据在 Excel 里，你需要一张带有正确统计的发表级图表 —— 越快越好。
@@ -180,16 +180,17 @@
 
 ![ELISA 演示](assets/elisa.gif)
 
-### 🎨 期刊级主题系统
+### 🎨 图形风格、尺寸与配色
 
-四个独立控件，**超过 1500 种风格组合**，总有一款匹配你的目标期刊：
+三个控件，在功能区的 **Figure** 组和设置窗口里都能选：
 
 | 控件 | 选项 |
 | ------ | ------ |
-| **🖌️ Base Theme** | Classic · B&W · Minimal · Dark |
-| **📐 Layout** | 期刊排版预设 — Nature · Science · Cell · Lancet · NEJM · JAMA · BMJ（图表宽度、字体、字号） |
-| **🎨 Palette** | 期刊风格配色方案（ggsci 风格） |
-| **💧 Color Style** | 柔和 · 深色 · 鲜艳 · 低饱和 · 色盲友好 |
+| **🖌️ Style** | Tint（浅色填充）· Open（只描边）· Solid（实心）· 可选 Frame 外框 |
+| **📐 Size** | Paper · Standard · Slides（字号、线宽和点一起缩放） |
+| **🎨 Palette** | XSTARS · Colorblind · Gray · NPG · Lancet · NEJM |
+
+选了马上保存，下次 Run Analysis 和 Quick Run 都会用。1.6 以前做的图重画时仍保持原来的样子。
 
 ### 📤 导出
 
@@ -279,7 +280,7 @@ pip install "xstars[excel]"
 | 选项卡 | 内容 |
 | -------- | ------ |
 | **⚡ Figure** | 图表类型、误差线、数据点、标注格式、统计（检验、事后检验、比较方式、配对） |
-| **🎨 主题** | Base Theme · Layout · Palette · Color Style（均可从功能区独立调整） |
+| **🎨 主题** | Style · Frame · Size · Palette（也可在功能区的 Figure 菜单里选） |
 | **🧪 预设** | 实验类型（WB / qPCR / CCK-8 / ELISA）及专属选项 |
 | **📤 导出** | 输出格式、DPI、文件路径 |
 

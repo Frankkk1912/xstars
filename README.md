@@ -65,7 +65,7 @@ Quick Run repeats the last analysis you ran from the settings window, with the s
 | **🤖 Auto stat test selection** | ✅ | ❌ Manual | ❌ Manual |
 | **📐 Significance brackets** | ✅ Automatic | ⚠️ Manual placement | ❌ Code required |
 | **🧪 Experiment presets** | ✅ WB, qPCR, CCK-8, ELISA | ❌ | ❌ Build your own |
-| **🎨 Journal-matched themes** | ✅ 1,500+ style combinations | ⚠️ Limited | ❌ Code required |
+| **🎨 Journal-matched themes** | ✅ 3 styles × 3 sizes × 6 palettes, set from the ribbon | ⚠️ Limited | ❌ Code required |
 | **⏱️ Learning time** | 🟢 Minutes | 🟡 Hours | 🔴 Weeks |
 
 > 💬 XSTARS is not trying to replace Prism for every use case. It focuses on the **most common lab scenario**: you finished an experiment, your data is in Excel, and you need a publication-quality figure with correct statistics — fast.
@@ -179,18 +179,17 @@ Group comparison · dose-response curve with IC50 · with box plots · inhibitio
 
 ![ELISA Demo](assets/elisa.gif)
 
-### 🎨 Journal-Ready Theme System
+### 🎨 Figure Style, Size and Palette
 
-Four independent controls — **1,500+ style combinations** to match any journal, any aesthetic:
+Three controls, on the ribbon's **Figure** group and in the settings window:
 
 | Control | Options |
 | --------- | --------- |
-| **🖌️ Base Theme** | Classic · B&W · Minimal · Dark |
-| **📐 Layout** | Journal typography presets — Nature · Science · Cell · Lancet · NEJM · JAMA · BMJ (figure width, font, size) |
-| **🎨 Palette** | Journal-inspired color palettes (ggsci-style) |
-| **💧 Color Style** | Pastel · Deep · Vibrant · Muted · Colorblind-safe |
+| **🖌️ Style** | Tint (light fill) · Open (outline only) · Solid (filled) · optional Frame around the plot |
+| **📐 Size** | Paper · Standard · Slides (text, lines and points scaled together) |
+| **🎨 Palette** | XSTARS · Colorblind · Gray · NPG · Lancet · NEJM |
 
-1,500+ figure styles — Mix Base Theme × Layout × Palette × Color Style to match any journal, any aesthetic, any preference.
+A choice is saved at once and used by the next Run Analysis and Quick Run. Figures made before 1.6 keep their own look when they are redrawn.
 
 ### 📤 Export
 
@@ -280,7 +279,7 @@ All options are in a tabbed dialog:
 | Tab | Options |
 | ----- | --------- |
 | **⚡ Figure** | Chart type, error bars, data points, annotation format, statistics (test, post-hoc, comparisons, paired) |
-| **🎨 Theme** | Base Theme · Layout · Palette · Color Style (each independently adjustable from the ribbon) |
+| **🎨 Theme** | Style · Frame · Size · Palette (also on the ribbon's Figure menus) |
 | **🧪 Preset** | Experiment type (WB / qPCR / CCK-8 / ELISA) and specific options |
 | **📤 Export** | Output format, DPI, file path |
 

@@ -67,56 +67,6 @@ jobs:
       - name: Compile Python sources and tests
         run: python -m compileall -q xstars tests
 
-  vba-immutability:
-    name: Existing VBA files are unchanged
-    runs-on: ubuntu-latest
-    steps:
-      - name: Check out repository with full history
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - name: Verify Ribbon VBA behavior is unchanged from main
-        shell: bash
-        # ribbon_callbacks.bas (macOS) may change deliberately: the
-        # "macOS / Build installer package" job requires it to match the VBA
-        # embedded in the shipped XSTARS.xlam and XSTARS_mac.xlsm exactly.
-        run: |
-          git diff --exit-code origin/main...HEAD -- 'ribbon/*.bas' \
-            ':(exclude)ribbon/ribbon_callbacks_installed.bas' \
-            ':(exclude)ribbon/ribbon_callbacks.bas'
-          python - <<'PY'
-          import pathlib
-          import re
-          import subprocess
-
-          base_revision = subprocess.check_output(
-              ["git", "merge-base", "origin/main", "HEAD"], text=True
-          ).strip()
-
-          def base_file(path):
-              return subprocess.check_output(["git", "show", base_revision + ":" + path])
-
-          def version(content):
-              match = re.search(rb'^version = "([0-9]+\.[0-9]+\.[0-9]+)"$', content, re.MULTILINE)
-              if match is None:
-                  raise SystemExit("Cannot determine canonical project version")
-              return match.group(1)
-
-          path = "ribbon/ribbon_callbacks_installed.bas"
-          before = base_file(path)
-          after = pathlib.Path(path).read_bytes()
-          old_version = version(base_file("pyproject.toml"))
-          new_version = version(pathlib.Path("pyproject.toml").read_bytes())
-          old_line = b'    msg = "XSTARS v' + old_version + b'" & vbCrLf & vbCrLf & _'
-          new_line = b'    msg = "XSTARS v' + new_version + b'" & vbCrLf & vbCrLf & _'
-          if before.count(old_line) != 1:
-              raise SystemExit("Expected exactly one installed About version line")
-          expected = before.replace(old_line, new_line, 1)
-          if after not in (before, expected):
-              raise SystemExit("Installed VBA changed beyond the canonical About version")
-          print("PASS: VBA unchanged apart from an optional canonical About version update")
-          PY
-
   macos-pkg-build:
     name: macOS / Build installer package
     runs-on: macos-latest

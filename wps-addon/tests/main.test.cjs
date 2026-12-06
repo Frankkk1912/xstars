@@ -256,12 +256,14 @@ test("Ribbon callbacks expose the approved controls and self-owned icon paths", 
   assert.equal(controls.xstarsTransform, "run_transform_only");
   assert.equal(controls.xstarsStandardCurve, "run_standard_curve");
   assert.equal(controls.xstarsExport, "run_export");
-  assert.equal(controls.xstarsThemeNature, "run_set_theme_nature");
+  assert.equal(controls.xstarsStyleOpen, "run_set_style_open");
+  assert.equal(controls.xstarsFrameOn, "run_set_frame_on");
+  assert.equal(controls.xstarsSizeSlides, "run_set_size_slides");
   assert.equal(
-    controls.xstarsJournalPaletteNature,
-    "run_set_journal_palette_nature",
+    controls.xstarsFigurePaletteNPG,
+    "run_set_figure_palette_nature",
   );
-  assert.equal(controls.xstarsPaletteColorblind, "run_set_palette_colorblind");
+  assert.equal(controls.xstarsThemeNature, undefined);
   assert.equal(controls.xstarsResetSettings, "run_reset_settings");
 });
 
@@ -770,4 +772,29 @@ test("ADDIN_VERSION matches package.json and the ribbon has an About button", ()
   assert.equal(context.window.XstarsWpsAddin.ADDIN_VERSION, pkg.version);
   const ribbon = fs.readFileSync(path.join(__dirname, "..", "ribbon.xml"), "utf8");
   assert.match(ribbon, /<button id="xstarsAbout"[^>]*onAction="OnAction"/);
+});
+
+test("every ribbon control runs a command and has its own icon", () => {
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const root = path.join(__dirname, "..");
+  const ribbon = fs.readFileSync(path.join(root, "ribbon.xml"), "utf8");
+  const { context } = loadAddin(
+    () => jsonResponse({ ok: false }, false, 500),
+    makeHost().application,
+  );
+  const addin = context.window.XstarsWpsAddin;
+  const actions = [...ribbon.matchAll(/<button id="(\w+)"[^>]*onAction=/g)].map((m) => m[1]);
+  for (const id of actions) {
+    assert.ok(addin.CONTROL_COMMANDS[id], `${id} has no command`);
+  }
+  const imaged = [...ribbon.matchAll(/<(?:button|menu) id="(\w+)"[^>]*getImage=/g)].map((m) => m[1]);
+  const icons = new Set();
+  for (const id of imaged) {
+    const file = context.window.GetImage({ Id: id });
+    assert.ok(addin.CONTROL_IMAGES[id], `${id} has no icon`);
+    assert.ok(fs.existsSync(path.join(root, file)), file);
+    icons.add(file);
+  }
+  assert.equal(icons.size, imaged.length);
 });

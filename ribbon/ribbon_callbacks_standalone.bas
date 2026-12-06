@@ -57,6 +57,11 @@ Sub ResetSettings(control As IRibbonControl)
     RunCmd "run_reset_settings"
 End Sub
 
+' Figure menus (from 1.6): the control id is the xstars.exe command, e.g. run_set_style_tint.
+Sub SetFigure(control As IRibbonControl)
+    RunCmd control.Id
+End Sub
+
 ' --- Base Theme ---
 Sub SetBaseThemeClassic(control As IRibbonControl)
     RunCmd "run_set_base_theme_classic"

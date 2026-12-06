@@ -70,6 +70,22 @@ class Command(str, Enum):
     PALETTE_DEEP = "run_set_palette_deep"
     PALETTE_MUTED = "run_set_palette_muted"
 
+    # The Figure menus (from 1.6); xstars.figure_settings applies them.
+    STYLE_TINT = "run_set_style_tint"
+    STYLE_OPEN = "run_set_style_open"
+    STYLE_SOLID = "run_set_style_solid"
+    FRAME_ON = "run_set_frame_on"
+    FRAME_OFF = "run_set_frame_off"
+    SIZE_PAPER = "run_set_size_paper"
+    SIZE_STANDARD = "run_set_size_standard"
+    SIZE_SLIDES = "run_set_size_slides"
+    FIGURE_PALETTE_XSTARS = "run_set_figure_palette_xstars"
+    FIGURE_PALETTE_COLORBLIND = "run_set_figure_palette_colorblind"
+    FIGURE_PALETTE_GRAY = "run_set_figure_palette_gray"
+    FIGURE_PALETTE_NATURE = "run_set_figure_palette_nature"
+    FIGURE_PALETTE_LANCET = "run_set_figure_palette_lancet"
+    FIGURE_PALETTE_NEJM = "run_set_figure_palette_nejm"
+
 
 class ArtifactFormat(str, Enum):
     PNG = "png"

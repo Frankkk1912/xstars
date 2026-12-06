@@ -28,6 +28,7 @@ _NOT_SAVED = frozenset({
 # Set from the ribbon as well as the settings window; the newest choice wins.
 _THEME_FIELDS = (
     "journal_preset", "base_theme", "palette_preset", "journal_palette", "palette",
+    "figure_style", "frame", "figure_size",
 )
 _PRESET_NAMES = {
     ExperimentPreset.NONE: "no preset",

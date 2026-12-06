@@ -32,6 +32,7 @@ from ..config import (
 )
 from ..data_handler import DataHandler
 from ..error_log import log_error
+from ..figure_settings import FIGURE_COMMANDS, apply_figure_setting
 from ..last_run import clear_last_run, quick_run_config, quick_status
 from ..plot_engine import export_figure
 from ..styles import get_palette
@@ -510,6 +511,10 @@ def _execute_setting(command: Command, config: PrismConfig) -> dict[str, Any]:
                 status_message=f"XSTARS v{__version__} — offline WPS support"
             ),
         )
+    if command.value in FIGURE_COMMANDS:
+        message = apply_figure_setting(command.value, config)
+        config.save()
+        return _success(command, WritebackPlan(status_message=message))
     field_name, value = _SETTING_VALUES[command]
     setattr(config, field_name, value)
     if field_name in {"palette_preset", "journal_palette"}:
@@ -669,7 +674,11 @@ def execute_request(
     _check_cancelled(cancel_path)
     config = _apply_config_overrides(PrismConfig.load(), request.get("config"))
 
-    if command in _SETTING_VALUES or command in {Command.RESET_SETTINGS, Command.ABOUT}:
+    if (
+        command in _SETTING_VALUES
+        or command.value in FIGURE_COMMANDS
+        or command in {Command.RESET_SETTINGS, Command.ABOUT}
+    ):
         return _execute_setting(command, config)
     if command is Command.EXPORT:
         export_request = request.get("export")

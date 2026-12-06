@@ -85,7 +85,7 @@ command -v xlwings
 
 ## 4. Import the existing XSTARS callbacks and xlwings support modules
 
-XSTARS reuses [`ribbon/ribbon_callbacks.bas`](../ribbon/ribbon_callbacks.bas) unchanged on Windows and macOS. Do not create a separate Mac callback module and do not edit the existing `.bas` file.
+XSTARS uses the same [`ribbon/ribbon_callbacks.bas`](../ribbon/ribbon_callbacks.bas) on Windows and macOS. Do not create a separate Mac callback module; when the module changes, rebuild `installer/mac/assets/` so the embedded copies match it.
 
 VBA unqualified calls such as `RunPython` do **not** cross project boundaries, so the workbook must also embed the xlwings support modules that the xlwings add-in alone does not provide to other projects. On macOS the xlwings module additionally requires the `Dictionary` class (VBA-Dictionary), which ships inside the installed `xlwings.xlam` add-in.
 

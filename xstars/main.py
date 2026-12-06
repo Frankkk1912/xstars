@@ -1758,6 +1758,43 @@ def run_set_palette_muted() -> None:
     run_set_palette("muted")
 
 
+def run_figure_setting(command: str) -> None:
+    """A Figure menu item on the ribbon: save the choice for the next figure.
+
+    The macOS add-in calls this through RunPython with the control's id; the
+    Windows add-in runs the same-named wrapper below through xstars.exe.
+    """
+    book = xw.Book.caller()
+    try:
+        from .figure_settings import apply_figure_setting
+
+        config = PrismConfig.load()
+        message = apply_figure_setting(command, config)
+        config.save()
+        book.app.status_bar = message
+    except Exception:
+        _show_error(book, traceback.format_exc(), is_unexpected=True)
+
+
+def _figure_setting_wrapper(command: str):
+    def run() -> None:
+        run_figure_setting(command)
+
+    run.__name__ = run.__qualname__ = command
+    run.__doc__ = f"Ribbon Figure menu: {command}."
+    return run
+
+
+def _add_figure_setting_wrappers() -> None:
+    from .figure_settings import FIGURE_COMMANDS
+
+    for command in FIGURE_COMMANDS:
+        globals()[command] = _figure_setting_wrapper(command)
+
+
+_add_figure_setting_wrappers()
+
+
 def run_about() -> None:
     """Ribbon About button. The macOS add-in calls this through RunPython."""
     book = xw.Book.caller()
