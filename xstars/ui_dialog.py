@@ -133,6 +133,7 @@ class ThemeControls:
     def __init__(self, ttk: Any, parent: Any, config: PrismConfig, pad: dict) -> None:
         self.style = tk.StringVar(value=config.figure_style.value)
         self.frame = tk.BooleanVar(value=config.frame)
+        self.points = tk.BooleanVar(value=config.show_points)
         self.size = tk.StringVar(value=config.figure_size.value)
         self.palette = tk.StringVar(value=config.journal_palette.value)
 
@@ -150,6 +151,9 @@ class ThemeControls:
             ).pack(side="left", padx=8)
         ttk.Checkbutton(style_frame, text="Frame", variable=self.frame).pack(
             anchor="w", padx=8, pady=(4, 0)
+        )
+        ttk.Checkbutton(style_frame, text="Data points", variable=self.points).pack(
+            anchor="w", padx=8, pady=(2, 0)
         )
 
         size_frame = ttk.Labelframe(parent, text="Size", padding=6)
@@ -179,6 +183,7 @@ class ThemeControls:
     def reset(self, defaults: PrismConfig) -> None:
         self.style.set(defaults.figure_style.value)
         self.frame.set(defaults.frame)
+        self.points.set(defaults.show_points)
         self.size.set(defaults.figure_size.value)
         self.palette.set(defaults.journal_palette.value)
 
@@ -195,6 +200,7 @@ class ThemeControls:
         return {
             "figure_style": FigureStyle(self.style.get()),
             "frame": self.frame.get(),
+            "show_points": self.points.get(),
             "figure_size": FigureSize(self.size.get()),
             "journal_palette": palette,
             "palette_preset": PalettePreset.DEFAULT,
@@ -313,7 +319,7 @@ class SettingsDialog:
         chart_frame.pack(fill="x", **pad)
         self._chart_var = tk.StringVar(value=self.config.chart_type.value)
         chart_labels = {
-            ChartType.BAR_SCATTER: "Bar + Scatter",
+            ChartType.BAR_SCATTER: "Bar",
             ChartType.VIOLIN: "Violin",
             ChartType.BOX: "Box",
             ChartType.LINE: "Line",
@@ -367,24 +373,11 @@ class SettingsDialog:
         self._error_space_combo.pack(side="left", padx=(8, 0))
         self._data_control_states[self._error_space_combo] = "disabled"
 
-        # -- Options --
-        opts_frame = ttk.Labelframe(general_frame, text="Options", padding=6)
-        opts_frame.pack(fill="x", **pad)
-
-        self._points_var = tk.BooleanVar(value=self.config.show_points)
-        ttk.Checkbutton(
-            opts_frame, text="Show data points", variable=self._points_var
-        ).pack(anchor="w", padx=8)
-
-        self._ns_var = tk.BooleanVar(value=self.config.show_ns)
-        self._ns_check = ttk.Checkbutton(
-            opts_frame, text='Show "ns" labels', variable=self._ns_var
-        )
-        self._ns_check.pack(anchor="w", padx=8)
-
+        # ===================== Statistics tab =====================
+        stats_tab, stats_frame = self._make_scrollable(notebook)
 
         # -- Annotation Format --
-        annot_frame = ttk.Labelframe(general_frame, text="Annotation Format", padding=6)
+        annot_frame = ttk.Labelframe(stats_frame, text="Annotation Format", padding=6)
         annot_frame.pack(fill="x", **pad)
         self._annot_var = tk.StringVar(value=self.config.annotation_format.value)
         annot_row = ttk.Frame(annot_frame)
@@ -397,9 +390,14 @@ class SettingsDialog:
             annot_row, text="Scientific (p=1.2e-4)", variable=self._annot_var,
             value=AnnotationFormat.SCIENTIFIC.value,
         ).pack(side="left", padx=8)
+        self._ns_var = tk.BooleanVar(value=self.config.show_ns)
+        self._ns_check = ttk.Checkbutton(
+            annot_frame, text='Show "ns" labels', variable=self._ns_var
+        )
+        self._ns_check.pack(anchor="w", padx=8, pady=(4, 0))
 
         # -- Statistics: test, post-hoc, comparisons, pairing --
-        comp_frame = ttk.Labelframe(general_frame, text="Statistics", padding=6)
+        comp_frame = ttk.Labelframe(stats_frame, text="Statistics", padding=6)
         comp_frame.pack(fill="x", **pad)
         stats_grid = ttk.Frame(comp_frame)
         stats_grid.pack(fill="x", padx=8, pady=(0, 4))
@@ -525,7 +523,7 @@ class SettingsDialog:
         exp_labels = {
             ExperimentPreset.NONE: "None",
             ExperimentPreset.WB: "Western Blot",
-            ExperimentPreset.QPCR: "qPCR (\u0394\u0394Ct)",
+            ExperimentPreset.QPCR: "qPCR",
             ExperimentPreset.CCK8: "Viability / Inhibition",
             ExperimentPreset.ELISA: "ELISA",
         }
@@ -800,15 +798,17 @@ class SettingsDialog:
             self._toggle_export()
             self._export_check.configure(state="disabled")
 
-        # Preset first: this dialog is for a quick figure. Figure and Theme
-        # then decide the chart content and appearance. Export stays last.
+        # Preset first: this dialog is for a quick figure. Statistics, then
+        # Figure and Theme decide the tests, chart content and appearance.
+        # Export stays last.
         notebook.add(preset_tab, text="  Preset  ")
+        notebook.add(stats_tab, text="  Statistics  ")
         notebook.add(general_tab, text="  Figure  ")
         notebook.add(theme_tab, text="  Theme  ")
         notebook.add(export_tab, text="  Export  ")
         notebook.select(preset_tab)
         self._notebook = notebook
-        self._data_tabs = (preset_tab, general_tab, theme_tab, export_tab)
+        self._data_tabs = (preset_tab, stats_tab, general_tab, theme_tab, export_tab)
 
         # --- OK / Cancel buttons ---
         btn_frame = ttk.Frame(root)
@@ -1311,7 +1311,6 @@ class SettingsDialog:
         self._hidden_pairs.clear()
         self._update_bracket_summary()
         self._eb_var.set(defaults.error_bar.value)
-        self._points_var.set(defaults.show_points)
         self._paired_var.set(defaults.paired)
         self._data_type_var.set(DATA_TYPE_LABELS[defaults.data_type])
         self._method_var.set(self._method_labels[StatsMethod.AUTO])
@@ -1399,7 +1398,6 @@ class SettingsDialog:
             fig_width=self.config.fig_width,
             fig_height=self.config.fig_height,
             error_bar=ErrorBarType(self._eb_var.get()),
-            show_points=self._points_var.get(),
             paired=self._paired_var.get(),
             stats_method=self._selected_method(),
             data_type=self._selected_data_type(),
@@ -1513,7 +1511,7 @@ class TransformOnlyDialog:
         exp_labels = {
             ExperimentPreset.NONE: "None",
             ExperimentPreset.WB: "Western Blot",
-            ExperimentPreset.QPCR: "qPCR (ΔΔCt)",
+            ExperimentPreset.QPCR: "qPCR",
             ExperimentPreset.CCK8: "Viability / Inhibition",
             ExperimentPreset.ELISA: "ELISA",
         }

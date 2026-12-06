@@ -15,6 +15,7 @@ otherwise mix them.
 from __future__ import annotations
 
 import colorsys
+import logging
 import threading
 from collections.abc import Iterator, Sequence
 from contextlib import AbstractContextManager, contextmanager
@@ -34,6 +35,12 @@ from .config import (
 )
 
 STYLE_LOCK = threading.RLock()
+
+# matplotlib warns when a font lacks the normal weight, e.g. "Failed to find
+# font weight normal for Hiragino Sans GB, now using 300", and uses the
+# nearest weight anyway. xlwings on macOS shows anything on stderr as an
+# Error box, so only errors are logged.
+logging.getLogger("matplotlib.font_manager").setLevel(logging.ERROR)
 
 # For characters the chosen font lacks, such as Chinese group names; the
 # first installed one is used. macOS, Windows, then Linux.

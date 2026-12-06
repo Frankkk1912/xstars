@@ -120,7 +120,7 @@ class ELISADialog:
         chart_frame.pack(fill="x", **pad)
         self._chart_var = tk.StringVar(value=self.config.chart_type.value)
         chart_labels = {
-            ChartType.BAR_SCATTER: "Bar + Scatter",
+            ChartType.BAR_SCATTER: "Bar",
             ChartType.VIOLIN: "Violin",
             ChartType.BOX: "Box",
             ChartType.LINE: "Line",
@@ -148,11 +148,6 @@ class ELISADialog:
         # -- Options --
         opts_frame = ttk.Labelframe(general_frame, text="Options", padding=6)
         opts_frame.pack(fill="x", **pad)
-
-        self._points_var = tk.BooleanVar(value=self.config.show_points)
-        ttk.Checkbutton(
-            opts_frame, text="Show data points", variable=self._points_var
-        ).pack(anchor="w", padx=8)
 
         self._ns_var = tk.BooleanVar(value=self.config.show_ns)
         ttk.Checkbutton(
@@ -571,7 +566,6 @@ class ELISADialog:
             fig_width=self.config.fig_width,
             fig_height=self.config.fig_height,
             error_bar=ErrorBarType(self._eb_var.get()),
-            show_points=self._points_var.get(),
             show_ns=self._ns_var.get(),
             annotation_format=AnnotationFormat(self._annot_var.get()),
             **self._theme.fields(self.config),

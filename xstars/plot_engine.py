@@ -399,9 +399,14 @@ class PlotEngine:
         if plan is None:
             return
         data_top = float(ax.dataLim.y1)
-        overflow_pt = plan.band_pt - _TOP_PAD_ABOVE_AXIS_PT - _room_above_pt(ax, data_top)
-        if overflow_pt > 0:
-            _grow_top(fig, ax, overflow_pt + _TOP_PAD_ABOVE_AXIS_PT)
+        # Brackets reaching above the axis top, in points (negative: room left)
+        above_pt = plan.band_pt - _room_above_pt(ax, data_top)
+        if ax.get_title():
+            # The title sits just above the axis: lift it over the brackets.
+            if above_pt > 0:
+                _grow_top(fig, ax, above_pt + _TOP_PAD_ABOVE_AXIS_PT)
+        elif above_pt > _TOP_PAD_ABOVE_AXIS_PT:
+            _grow_top(fig, ax, above_pt)
         ann.draw_brackets(ax, plan, data_top)
         ann.record_layout(ax, plan, data_top, warn=False)
 
@@ -713,6 +718,9 @@ class PlotEngine:
         data_per_pt = (top - bottom) / height_pt
         if brackets:
             ann.draw_over_groups(ax, brackets, data_per_pt, look)
+            if ax.get_title() and needed > top:
+                # Brackets above the axis: the title goes over them.
+                ax.set_title(ax.get_title(), y=1.0 + (needed - top) / (top - bottom))
         return data_per_pt
 
     def _error_bars_sized(
