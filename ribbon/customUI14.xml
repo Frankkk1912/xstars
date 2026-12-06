@@ -1,7 +1,7 @@
 <customUI xmlns="http://schemas.microsoft.com/office/2009/07/customui">
   <ribbon>
     <tabs>
-      <tab id="tabXSTARS" label="XSTARS" insertAfterMso="TabData">
+      <tab id="tabXSTARS" label="XSTARS" insertAfterMso="TabData" getVisible="RibbonCallbacks.TabVisible">
         <group id="grpAnalysis" label="Analysis">
           <button id="btnRun"
                   label="Run Analysis"

@@ -192,3 +192,11 @@ Sub ShowAbout(control As IRibbonControl)
           "https://github.com/Frankkk1912/xstars"
     MsgBox msg, vbInformation, "About XSTARS"
 End Sub
+
+' WPS also loads this Excel add-in but cannot show its icons; it has its own
+' XSTARS tab, so the Excel tab hides there. WPS reports itself as Microsoft
+' Excel, so the install folder tells them apart.
+Sub TabVisible(control As IRibbonControl, ByRef returnedVal)
+    returnedVal = InStr(1, Application.Path, "WPS Office", vbTextCompare) = 0 And _
+                  InStr(1, Application.Path, "Kingsoft", vbTextCompare) = 0
+End Sub

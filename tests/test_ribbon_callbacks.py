@@ -37,6 +37,16 @@ def test_every_ribbon_action_has_a_callback(module):
     assert actions <= subs, actions - subs
 
 
+@pytest.mark.parametrize("module", MODULES[1:])  # the Windows add-in and workbook
+def test_the_tab_hides_itself_in_wps(module):
+    root = ET.parse(RIBBON / "customUI14.xml").getroot()
+    tab = root.find(".//ui:tab", NS)
+    assert tab.get("getVisible") == "RibbonCallbacks.TabVisible"
+    source = (RIBBON / module).read_text(encoding="utf-8")
+    assert re.search(r"^Sub TabVisible\(control As IRibbonControl, ByRef returnedVal\)", source, re.MULTILINE)
+    assert '"WPS Office", vbTextCompare' in source
+
+
 def test_figure_menu_items_are_the_figure_commands():
     ids = [node.get("id") for node in _controls() if node.get("onAction").endswith(".SetFigure")]
     assert ids == list(FIGURE_COMMANDS)
