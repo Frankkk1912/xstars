@@ -10,6 +10,10 @@ Geisser-Greenhouse correction followed by paired t-tests with Holm's
 correction. Shapiro-Wilk and Brown-Forsythe still run and are
 reported. The method and the multiple-comparison test can also be chosen.
 
+From 1.6 Auto runs the rank tests on scores (ordinal data): values the
+user marks as Ordinal, or that look like scores under Auto-detect (see
+data_type.py). Figures made earlier keep their tests.
+
 Comparisons against a control are corrected for the k - 1 comparisons made,
 not for every pair.
 
@@ -32,14 +36,17 @@ from scipy import integrate, stats
 from .config import (
     POSTHOC_LABELS,
     ComparisonMode,
+    DataType,
     PostHoc,
     PrismConfig,
     StatsMethod,
     auto_method,
+    detects_ordinal,
     exact_rank_tests,
     posthoc_choices,
 )
 from .control import find_control_group
+from .data_type import Levels, ordinal_levels
 from .exact import (
     friedman_exact_p,
     kruskal_exact_p,
@@ -109,6 +116,11 @@ class StatsResult:
     summary: list[list[str]] = field(default_factory=list)  # label, value rows
     # Added in 1.5.1: whether a rank test's P value is exact (None: no rank test)
     p_exact: bool | None = None
+    # Added in 1.6: whether the data were analysed as ordinal (scores), and
+    # the Data type row of the summary ("" for figures made earlier)
+    ordinal: bool = False
+    data_type: str = ""
+    auto_reason: str = ""  # why Auto ran what it ran, e.g. "ordinal data detected"
 
     def to_dataframe(self) -> pd.DataFrame:
         """Return a summary DataFrame of pairwise results."""
@@ -295,11 +307,6 @@ class StatsEngine:
 
         control = resolve_control(cfg, names)
         paired = cfg.paired
-        auto = auto_method(cfg.analysis_version)
-        # What runs: Auto stands for the method of the figure's rules
-        method = auto if cfg.stats_method is StatsMethod.AUTO else cfg.stats_method
-        parametric = method is not StatsMethod.NONPARAMETRIC
-        posthoc = self._posthoc(method, paired, control is not None) if k > 2 else None
 
         excluded = 0
         if paired:
@@ -314,13 +321,26 @@ class StatsEngine:
             arrays = [values[:, j] for j in range(k)]
         else:
             arrays = [df_wide[g].dropna().to_numpy(dtype=float) for g in names]
-            if parametric:
-                small = [str(g) for g, a in zip(names, arrays) if len(a) < 2]
-                if small:
-                    raise ValueError(
-                        "Each group needs at least 2 values for a t-test or ANOVA: "
-                        + ", ".join(small) + "."
-                    )
+
+        # Scores (ordinal data) get the rank tests under Auto from 1.6.
+        detect = detects_ordinal(cfg.analysis_version)
+        levels = ordinal_levels(arrays) if detect else None
+        ordinal = cfg.data_type is DataType.ORDINAL or (
+            cfg.data_type is DataType.AUTO and levels is not None
+        )
+        auto = StatsMethod.NONPARAMETRIC if ordinal else auto_method(cfg.analysis_version)
+        # What runs: Auto stands for the method of the figure's rules
+        method = auto if cfg.stats_method is StatsMethod.AUTO else cfg.stats_method
+        parametric = method is not StatsMethod.NONPARAMETRIC
+        posthoc = self._posthoc(method, paired, control is not None) if k > 2 else None
+
+        if not paired and parametric:
+            small = [str(g) for g, a in zip(names, arrays) if len(a) < 2]
+            if small:
+                raise ValueError(
+                    "Each group needs at least 2 values for a t-test or ANOVA: "
+                    + ", ".join(small) + "."
+                )
         data = _Groups(names, arrays)
 
         result = StatsResult(
@@ -329,15 +349,24 @@ class StatsEngine:
             control_group=control if k > 2 else None,
             paired_rows=len(arrays[0]) if paired else None,
             excluded_rows=excluded,
+            ordinal=ordinal and not parametric,
         )
         notes: list[str] = []
+        if detect or cfg.data_type is not DataType.AUTO:
+            result.data_type = _data_type_text(cfg.data_type, levels)
+        if ordinal and parametric:
+            rank = (
+                _two_group_name(paired, StatsMethod.NONPARAMETRIC) if k == 2
+                else f"{_omnibus_name(paired, StatsMethod.NONPARAMETRIC)} + Dunn"
+            )
+            notes.append(f"These values look like scores; {rank} usually fits them better.")
         self._assumptions(data, paired, result)
 
         if k == 2:
             test_name = self._two_groups(data, paired, method, control, result, notes)
             result.method = test_name
             result.auto_method = _two_group_name(paired, auto)
-            path = f"2 groups{', paired' if paired else ''} → {test_name}"
+            path = f"2 groups{', paired' if paired else ''}{_ordinal_tag(ordinal)} → {test_name}"
         else:
             assert posthoc is not None
             comparisons = _comparison_set(names, control)
@@ -351,10 +380,18 @@ class StatsEngine:
                 f"{POSTHOC_LABELS[auto_posthoc]}"
             )
             target = f" vs {control}" if control is not None else ""
-            path = f"{k} groups{', paired' if paired else ''} → {omnibus} → {label}{target}"
+            path = (
+                f"{k} groups{', paired' if paired else ''}{_ordinal_tag(ordinal)}"
+                f" → {omnibus} → {label}{target}"
+            )
 
         user = cfg.stats_method is not StatsMethod.AUTO or cfg.posthoc is not PostHoc.AUTO
         result.selection = "User" if user else "Auto"
+        result.auto_reason = (
+            "" if not ordinal
+            else "Data type set to Ordinal" if cfg.data_type is DataType.ORDINAL
+            else "ordinal data detected"
+        )
         result.decision_path = f"{result.selection}: {path}"
         result.summary = self._summary(result, k, notes)
         return result
@@ -367,6 +404,13 @@ class StatsEngine:
         choices = posthoc_choices(method, paired, vs_control)
         chosen = self.config.posthoc
         if chosen is PostHoc.AUTO:
+            return choices[0]
+        if (
+            chosen not in choices
+            and self.config.stats_method is StatsMethod.AUTO
+            and method is StatsMethod.NONPARAMETRIC
+        ):
+            # Auto found scores after a parametric post-hoc test was picked
             return choices[0]
         if chosen not in choices:
             allowed = ", ".join(POSTHOC_LABELS[c] for c in choices)
@@ -611,8 +655,12 @@ class StatsEngine:
         rows = [["Test", result.method]]
         if result.selection == "User":
             rows.append(["Chosen by", f"User (Auto: {result.auto_method})"])
+        elif result.auto_reason:
+            rows.append(["Chosen by", f"Auto ({result.auto_reason})"])
         else:
             rows.append(["Chosen by", "Auto"])
+        if result.data_type:
+            rows.append(["Data type", result.data_type])
         if k > 2:
             rows.append([
                 "Comparisons",
@@ -654,6 +702,20 @@ _P_KIND = {
     (False, False): "Approximate (normal distribution)",
     (True, False): "Approximate (chi-square distribution)",
 }
+
+
+def _data_type_text(data_type: DataType, levels: Levels | None) -> str:
+    if data_type is DataType.ORDINAL:
+        return "Ordinal (set by user)"
+    if data_type is DataType.CONTINUOUS:
+        return "Continuous (set by user)"
+    if levels is not None:
+        return f"Ordinal (detected: {levels.describe()})"
+    return "Continuous (detected)"
+
+
+def _ordinal_tag(ordinal: bool) -> str:
+    return ", ordinal" if ordinal else ""
 
 
 def _exact_or(exact: float | None, approximate: float, result: StatsResult) -> float:

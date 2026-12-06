@@ -37,6 +37,8 @@ from .config import (
     AnnotationFormat,
     ChartType,
     ComparisonMode,
+    DATA_TYPE_LABELS,
+    DataType,
     DoseAxisScale,
     DoseFigure,
     ErrorBarType,
@@ -58,31 +60,31 @@ from .last_run import save_last_run
 from .presets.reference import find_reference
 from .tools.concentration import DoseHeaders, parse_dose_headers
 
-METHOD_LABELS = {
-    StatsMethod.AUTO: "Auto",
-    StatsMethod.WELCH: "Parametric, unequal SD",
-    StatsMethod.EQUAL_VARIANCE: "Parametric, equal SD",
-    StatsMethod.NONPARAMETRIC: "Nonparametric",
-}
-# Paired tests work on the differences, so one parametric choice is enough.
-PAIRED_METHOD_LABELS = {
-    StatsMethod.AUTO: "Auto",
-    StatsMethod.WELCH: "Parametric",
-    StatsMethod.NONPARAMETRIC: "Nonparametric",
-}
-_METHOD_BY_LABEL = {
-    label: method
-    for labels in (METHOD_LABELS, PAIRED_METHOD_LABELS)
-    for method, label in labels.items()
-}
+_DATA_TYPE_BY_LABEL = {label: data_type for data_type, label in DATA_TYPE_LABELS.items()}
 _POSTHOC_BY_LABEL = {label: posthoc for posthoc, label in POSTHOC_LABELS.items()}
 
 
-def method_label(method: StatsMethod, paired: bool) -> str:
-    """Dialog label for *method*; paired data have one parametric choice."""
-    if paired and method is StatsMethod.EQUAL_VARIANCE:
-        method = StatsMethod.WELCH
-    return (PAIRED_METHOD_LABELS if paired else METHOD_LABELS)[method]
+def method_labels(paired: bool, groups: int, ordinal: bool) -> dict[StatsMethod, str]:
+    """Test choices named by the test they run; Auto names the one it picks.
+
+    Paired tests work on the differences, so one parametric choice is enough
+    (stored as WELCH). *ordinal*: Auto runs the rank test.
+    """
+    many = groups != 2
+    if paired:
+        parametric = {
+            StatsMethod.WELCH: "Repeated-measures ANOVA" if many else "Paired t-test",
+        }
+        rank = "Friedman" if many else "Wilcoxon"
+        auto = rank if ordinal else parametric[StatsMethod.WELCH]
+    else:
+        parametric = {
+            StatsMethod.EQUAL_VARIANCE: "One-way ANOVA" if many else "Unpaired t-test",
+            StatsMethod.WELCH: "Welch's ANOVA" if many else "Welch's t-test",
+        }
+        rank = "Kruskal-Wallis" if many else "Mann-Whitney"
+        auto = rank if ordinal else parametric[StatsMethod.EQUAL_VARIANCE]
+    return {StatsMethod.AUTO: f"Auto ({auto})", **parametric, StatsMethod.NONPARAMETRIC: rank}
 
 
 READOUT_LABELS = {
@@ -106,6 +108,8 @@ class SelectionSummary:
     payload: Any
     # Labels in the first column (protein / gene names), in sheet order.
     row_labels: list[str] = field(default_factory=list)
+    # The values look like scores (see xstars.data_type)
+    looks_ordinal: bool = False
 
 
 def selection_banner(groups: list[str], sizes: dict[str, int], label: str | None) -> str:
@@ -221,9 +225,11 @@ class SettingsDialog:
         selection_label: str | None = None,
         request_selection: Callable[[], SelectionSummary | None] | None = None,
         row_labels: list[str] | None = None,
+        looks_ordinal: bool = False,
     ) -> None:
         self.group_names = group_names
         self.group_sizes = group_sizes
+        self.looks_ordinal = looks_ordinal
         self.row_labels = list(dict.fromkeys(row_labels or []))
         self.selection_label = selection_label
         self.request_selection = request_selection
@@ -398,17 +404,27 @@ class SettingsDialog:
         stats_grid = ttk.Frame(comp_frame)
         stats_grid.pack(fill="x", padx=8, pady=(0, 4))
         stats_grid.columnconfigure(1, weight=1)
-        for row, text in enumerate(("Test", "Post-hoc", "Compare")):
+        for row, text in enumerate(("Data type", "Test", "Post-hoc", "Compare")):
             ttk.Label(stats_grid, text=text).grid(row=row, column=0, sticky="w", pady=2)
 
+        self._data_type_var = tk.StringVar(value=DATA_TYPE_LABELS[self.config.data_type])
+        self._data_type_combo = ttk.Combobox(
+            stats_grid, textvariable=self._data_type_var, state="readonly", width=30,
+            values=list(DATA_TYPE_LABELS.values()),
+        )
+        self._data_type_combo.grid(row=0, column=1, sticky="ew", padx=(8, 0), pady=2)
+        self._data_type_combo.bind(
+            "<<ComboboxSelected>>", lambda _event: self._sync_test_choices(), add="+",
+        )
         self._paired_var = tk.BooleanVar(value=self.config.paired)
+        self._method_labels = self._current_method_labels()
         self._method_var = tk.StringVar(
-            value=method_label(self.config.stats_method, self.config.paired)
+            value=self._label_for(self.config.stats_method)
         )
         self._method_combo = ttk.Combobox(
-            stats_grid, textvariable=self._method_var, state="readonly", width=26,
+            stats_grid, textvariable=self._method_var, state="readonly", width=30,
         )
-        self._method_combo.grid(row=0, column=1, sticky="ew", padx=(8, 0), pady=2)
+        self._method_combo.grid(row=1, column=1, sticky="ew", padx=(8, 0), pady=2)
         self._method_combo.bind(
             "<<ComboboxSelected>>", lambda _event: self._sync_posthoc(), add="+",
         )
@@ -418,9 +434,9 @@ class SettingsDialog:
             value=POSTHOC_LABELS.get(self.config.posthoc, "")
         )
         self._posthoc_combo = ttk.Combobox(
-            stats_grid, textvariable=self._posthoc_var, state="readonly", width=26,
+            stats_grid, textvariable=self._posthoc_var, state="readonly", width=30,
         )
-        self._posthoc_combo.grid(row=1, column=1, sticky="ew", padx=(8, 0), pady=2)
+        self._posthoc_combo.grid(row=2, column=1, sticky="ew", padx=(8, 0), pady=2)
         self._posthoc_combo.bind(
             "<<ComboboxSelected>>", lambda _event: self._on_posthoc_picked(), add="+",
         )
@@ -430,14 +446,18 @@ class SettingsDialog:
         choices = ["All pairwise"] + list(self.group_names)
         self._control_combo = ttk.Combobox(
             stats_grid, textvariable=self._control_var,
-            values=choices, state="readonly", width=26,
+            values=choices, state="readonly", width=30,
         )
-        self._control_combo.grid(row=2, column=1, sticky="ew", padx=(8, 0), pady=2)
+        self._control_combo.grid(row=3, column=1, sticky="ew", padx=(8, 0), pady=2)
         self._paired_check = ttk.Checkbutton(
             stats_grid, text="Paired", variable=self._paired_var,
             command=self._sync_test_choices,
         )
-        self._paired_check.grid(row=3, column=0, columnspan=2, sticky="w", pady=2)
+        self._paired_check.grid(row=4, column=0, columnspan=2, sticky="w", pady=2)
+        # One line, shown only while Auto runs the rank tests on detected scores
+        self._ordinal_hint = ttk.Label(stats_grid, text="", foreground="gray", wraplength=360)
+        self._ordinal_hint.grid(row=5, column=0, columnspan=2, sticky="w", pady=(2, 0))
+        self._ordinal_hint.grid_remove()
         if len(self.group_names) < 2:
             self._paired_check.grid_remove()
         # Follows the preset's or a recognised control until the user picks.
@@ -854,6 +874,7 @@ class SettingsDialog:
         had_data = bool(self.group_names)
         self.group_names = summary.group_names
         self.group_sizes = summary.group_sizes
+        self.looks_ordinal = summary.looks_ordinal
         self.row_labels = list(dict.fromkeys(summary.row_labels))
         self.selection_label = summary.label
         self.selected_payload = summary.payload
@@ -1040,20 +1061,46 @@ class SettingsDialog:
         self._update_bracket_summary()
         self._sync_posthoc()
 
+    def _selected_data_type(self) -> DataType:
+        return _DATA_TYPE_BY_LABEL.get(self._data_type_var.get(), DataType.AUTO)
+
+    def _auto_ordinal(self) -> bool:
+        """Whether Auto runs the rank tests on the selected data."""
+        data_type = self._selected_data_type()
+        return data_type is DataType.ORDINAL or (
+            data_type is DataType.AUTO and self.looks_ordinal
+        )
+
+    def _current_method_labels(self) -> dict[StatsMethod, str]:
+        return method_labels(
+            bool(self._paired_var.get()), len(self.group_names), self._auto_ordinal(),
+        )
+
+    def _label_for(self, method: StatsMethod) -> str:
+        """The label of *method* among the current choices."""
+        labels = self._method_labels
+        if method not in labels:  # the one parametric choice of paired data
+            method = (
+                StatsMethod.WELCH if method is StatsMethod.EQUAL_VARIANCE
+                else StatsMethod.AUTO
+            )
+        return labels[method]
+
     def _selected_method(self) -> StatsMethod:
-        method = _METHOD_BY_LABEL.get(self._method_var.get(), StatsMethod.AUTO)
-        if self._paired_var.get() and method is StatsMethod.EQUAL_VARIANCE:
-            return StatsMethod.WELCH
-        return method
+        chosen = self._method_var.get()
+        for method, label in self._method_labels.items():
+            if label == chosen:
+                return method
+        return StatsMethod.AUTO
 
     def _sync_test_choices(self) -> None:
-        """Offer the methods that fit Paired, then the matching post-hoc tests."""
+        """Name the tests for the data, Paired and Data type, then the post-hoc tests."""
         if not hasattr(self, "_method_combo"):
             return  # widgets not built yet
-        paired = bool(self._paired_var.get())
-        labels = PAIRED_METHOD_LABELS if paired else METHOD_LABELS
-        self._method_combo.configure(values=list(labels.values()))
-        self._method_var.set(method_label(self._selected_method(), paired))
+        method = self._selected_method()
+        self._method_labels = self._current_method_labels()
+        self._method_combo.configure(values=list(self._method_labels.values()))
+        self._method_var.set(self._label_for(method))
         self._sync_posthoc()
 
     def _posthoc_options(self) -> list[PostHoc]:
@@ -1063,9 +1110,35 @@ class SettingsDialog:
             self._selected_method(),
             bool(self._paired_var.get()),
             self._control_combo.get() in self.group_names,
+            ordinal=self._auto_ordinal(),
         )
 
+    def ordinal_hint(self) -> str:
+        """Why Auto runs the rank tests, while it does so on detected scores."""
+        if not (
+            self.looks_ordinal
+            and self._selected_data_type() is DataType.AUTO
+            and self._selected_method() is StatsMethod.AUTO
+        ):
+            return ""
+        parametric = "a t-test" if len(self.group_names) == 2 else "ANOVA"
+        return (
+            "Ordinal data detected, using rank tests. "
+            f"Set Data type to Continuous for {parametric}."
+        )
+
+    def _sync_ordinal_hint(self) -> None:
+        if not hasattr(self, "_ordinal_hint"):
+            return  # widgets not built yet
+        text = self.ordinal_hint()
+        self._ordinal_hint.configure(text=text)
+        if text:
+            self._ordinal_hint.grid()
+        else:
+            self._ordinal_hint.grid_remove()
+
     def _sync_posthoc(self) -> None:
+        self._sync_ordinal_hint()
         if not hasattr(self, "_posthoc_combo"):
             return  # widgets not built yet
         options = [POSTHOC_LABELS[p] for p in self._posthoc_options()]
@@ -1240,7 +1313,8 @@ class SettingsDialog:
         self._eb_var.set(defaults.error_bar.value)
         self._points_var.set(defaults.show_points)
         self._paired_var.set(defaults.paired)
-        self._method_var.set(method_label(defaults.stats_method, defaults.paired))
+        self._data_type_var.set(DATA_TYPE_LABELS[defaults.data_type])
+        self._method_var.set(self._method_labels[StatsMethod.AUTO])
         self._posthoc_picked = False
         self._ns_var.set(defaults.show_ns)
         self._annot_var.set(defaults.annotation_format.value)
@@ -1328,6 +1402,7 @@ class SettingsDialog:
             show_points=self._points_var.get(),
             paired=self._paired_var.get(),
             stats_method=self._selected_method(),
+            data_type=self._selected_data_type(),
             posthoc=self._selected_posthoc(),
             show_ns=self._ns_var.get(),
             annotation_format=AnnotationFormat(self._annot_var.get()),

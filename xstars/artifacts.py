@@ -33,6 +33,7 @@ from .config import (
     CanvasMode,
     ChartType,
     ComparisonMode,
+    DataType,
     DoseAxisScale,
     DoseFigure,
     ErrorBarType,
@@ -584,6 +585,7 @@ def _config_from_dict(snapshot: Any) -> PrismConfig:
         "look_version",
         "analysis_version",
         "figure_style", "frame", "figure_size",
+        "data_type",
     })
     missing = sorted(expected_fields - snapshot.keys() - optional_fields)
     if missing:
@@ -609,6 +611,7 @@ def _config_from_dict(snapshot: Any) -> PrismConfig:
         "preset_dose_figure": DoseFigure,
         "preset_qpcr_error_space": QPCRErrorSpace,
         "stats_method": StatsMethod,
+        "data_type": DataType,
         "posthoc": PostHoc,
         "comparisons": ComparisonMode,
         "look_version": LookVersion,
@@ -691,6 +694,9 @@ def _stats_to_dict(stats_result: StatsResult | None) -> dict[str, Any] | None:
         "excluded_rows": stats_result.excluded_rows,
         "summary": _json_safe(stats_result.summary),
         "p_exact": stats_result.p_exact,
+        "ordinal": stats_result.ordinal,
+        "data_type": stats_result.data_type,
+        "auto_reason": stats_result.auto_reason,
     }
 
 
@@ -757,6 +763,10 @@ def _stats_from_dict(snapshot: Any) -> StatsResult | None:
             excluded_rows=int(snapshot.get("excluded_rows", 0)),
             summary=_json_restore(snapshot.get("summary", [])),
             p_exact=snapshot.get("p_exact"),  # added in 1.5.1
+            # Added in 1.6
+            ordinal=bool(snapshot.get("ordinal", False)),
+            data_type=snapshot.get("data_type", ""),
+            auto_reason=snapshot.get("auto_reason", ""),
         )
     except (KeyError, TypeError, ValueError) as exc:
         raise CorruptArtifactError(

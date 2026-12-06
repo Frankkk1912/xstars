@@ -393,6 +393,6 @@ def test_worker_export_fallback_to_auto_name_when_tk_unavailable(tmp_path):
 def test_render_payloads_without_analysis_rules_keep_those_of_1_5_0():
     """An export of a figure made by 1.5.0 runs the same tests as the figure."""
     snapshot = _export._config_snapshot(PrismConfig())
-    assert _export._config_from_snapshot(snapshot).analysis_version == "1.5.1"
+    assert _export._config_from_snapshot(snapshot).analysis_version == "1.6"
     del snapshot["analysis_version"]
     assert _export._config_from_snapshot(snapshot).analysis_version == "1.5.0"
