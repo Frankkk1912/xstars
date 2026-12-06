@@ -19,6 +19,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "XSTARS_Templates.xlsx"
 VERSION = "1.6"
+# Columns from one example to the next, so results do not run into each other.
+BLOCK_COLUMNS = 9
+FONT_SIZE = 12
+ROW_HEIGHT = 20
 
 
 @dataclass
@@ -124,35 +128,43 @@ def _sheets() -> list[Sheet]:
         [two, three],
     ))
 
-    paired_data = {
-        "Control": [100, 85, 120, 92, 110, 97],
-        "Drug_1uM": [118, 99, 134, 108, 121, 115],
-        "Drug_10uM": [135, 117, 160, 121, 143, 130],
-    }
-    h, r = _columns(paired_data)
-    paired = Block(
-        "Paired: each row is one experiment",
+    day1 = [100, 85, 120, 92, 110, 97]
+    day3 = [118, 99, 134, 108, 121, 115]
+    day7 = [135, 117, 160, 121, 143, 130]
+    h, r = _columns({"Day 1": day1, "Day 3": day3})
+    paired_two = Block(
+        "Paired, two time points: each row is one mouse",
         [
-            "1. Select → Run Analysis → OK: One-way ANOVA + Dunnett,",
-            "Drug_1uM is not significant (ns).",
-            "2. Run Analysis again and tick Paired: Repeated-measures ANOVA",
-            "+ paired t-tests (Holm). Pairing removes the day-to-day",
-            "differences, and both drugs differ from Control.",
+            "1. Select → Run Analysis → OK: Unpaired t-test.",
+            "2. Run Analysis again, Statistics → tick Paired → OK:",
+            "Paired t-test. A line joins each mouse's two values, and",
+            "pairing removes the differences between mice.",
         ],
         h, r,
-        expected=[({}, "One-way ANOVA + Dunnett"),
+        expected=[({}, "Unpaired t-test"), ({"paired": True}, "Paired t-test")],
+    )
+    h, r = _columns({"Day 1": day1, "Day 3": day3, "Day 7": day7})
+    paired_three = Block(
+        "Paired, three time points",
+        [
+            "Statistics → tick Paired → OK: Repeated-measures ANOVA",
+            "+ paired t-tests (Holm), with a line for each mouse.",
+            "Without Paired: One-way ANOVA + Tukey.",
+        ],
+        h, r,
+        expected=[({}, "One-way ANOVA + Tukey"),
                   ({"paired": True},
                    "Repeated-measures ANOVA (Geisser-Greenhouse) + Holm")],
     )
     h, r = _columns({"Control": [5.1, 5.3, 4.9, 5.2, 5.0, 5.1],
                      "Treatment": [7.9, 12.4, 6.1, 10.8, 15.2, 8.3]})
     unequal = Block(
-        "Choose the test: unequal SDs",
+        "Unequal SDs: choose Welch's t-test yourself",
         [
-            "1. Select → Run Analysis. The Test list names each test:",
-            "Auto (Unpaired t-test), Unpaired t-test, Welch's t-test,",
-            "Mann-Whitney.",
-            "2. The SDs clearly differ here: choose Welch's t-test → OK.",
+            "Auto runs the Unpaired t-test, as GraphPad Prism does, even",
+            "when the SDs differ. Here they clearly do (Treatment varies",
+            "much more), so pick the test yourself:",
+            "Statistics → Test → Welch's t-test → OK.",
             "Chosen by then says User (Auto: Unpaired t-test).",
         ],
         h, r,
@@ -161,9 +173,9 @@ def _sheets() -> list[Sheet]:
     )
     sheets.append(Sheet(
         "Statistics",
-        "The Statistics box in Run Analysis → Figure: Test, Data type, "
-        "Post-hoc, Compare and Paired.",
-        [paired, unequal],
+        "The Statistics tab of Run Analysis: Data type, Test, Post-hoc, "
+        "Compare and Paired.",
+        [paired_two, paired_three, unequal],
     ))
 
     h, r = _columns({
@@ -282,13 +294,13 @@ def _sheets() -> list[Sheet]:
 
     )
     raw = Block(
-        "Raw Ct input",
-        ["Top half of the rows = target Ct, bottom half = reference Ct.",
-         "Select → qPCR → Input format: Raw Ct."],
-        ["Control", "siRNA", "OE"],
-        [[22.5, 25.8, 19.6], [23.1, 26.2, 20.1], [22.8, 25.5, 19.8],
-         [17.3, 17.4, 17.2], [18.0, 17.9, 17.8], [17.5, 17.6, 17.5]],
-
+        "Raw Ct input: one gene + a reference",
+        ["First column = gene name; GAPDH rows = reference.",
+         "Select → qPCR: ΔCt to GAPDH, then 2^(−ΔΔCt) vs Control."],
+        ["Gene", "Control", "siRNA", "OE"],
+        [["Target", 22.5, 25.8, 19.6], ["Target", 23.1, 26.2, 20.1],
+         ["Target", 22.8, 25.5, 19.8], ["GAPDH", 17.3, 17.4, 17.2],
+         ["GAPDH", 18.0, 17.9, 17.8], ["GAPDH", 17.5, 17.6, 17.5]],
     )
     q_labeled = Block(
         "Several genes + a reference",
@@ -420,8 +432,8 @@ RIBBON = [
 SHEET_GUIDE = {
     "Basics": ("Two and three groups: t-test, ANOVA + Dunnett vs Control.",
                "两组与三组：t 检验、ANOVA + Dunnett（与对照比较）。"),
-    "Statistics": ("Paired rows and unequal SDs: how the Test list changes the result.",
-                   "配对数据与方差不齐：Test 列表如何改变结果。"),
+    "Statistics": ("Paired time points with a line per subject, and unequal SDs.",
+                   "配对的时间点（每个个体连线）与方差不齐。"),
     "Scores": ("Injury and histology scores: Auto picks the rank tests.",
                "损伤、病理评分：Auto 自动改用秩和检验。"),
     "Figure Look": ("Style, Size and Palette from the ribbon.",
@@ -471,8 +483,8 @@ def build(path: Path = OUTPUT) -> Path:
     from openpyxl.utils import get_column_letter
 
     accent = "1F4E79"
-    title_font = Font(bold=True, size=18, color=accent)
-    h2 = Font(bold=True, size=13, color=accent)
+    title_font = Font(bold=True, size=20, color=accent)
+    h2 = Font(bold=True, size=15, color=accent)
     bold = Font(bold=True)
     muted = Font(color="595959")
     new_font = Font(bold=True, color="C00000")
@@ -579,23 +591,27 @@ def build(path: Path = OUTPUT) -> Path:
             start.cell(row - 1, 3).value = f"{button}  ★"
     row += 1
 
-    heading("Statistics box (Run Analysis → Figure)  ·  统计设置")
+    heading("Statistics tab (Run Analysis)  ·  统计设置")
     table_head("Choice", "", "What it does", "说明")
     for name, new, en, zh in STATISTICS:
-        lines = -(-len(en) // 75)
+        lines = -(-len(en) // 68)
         table_row([f"{name}  ★" if new else name, None, en, zh], new=new,
-                  height=16 * lines + 4)
+                  height=18 * lines + 6)
         start.merge_cells(start_row=row - 1, start_column=2, end_row=row - 1, end_column=3)
     row += 1
 
     heading("Settings window tabs  ·  设置窗口")
     for tab, en, zh in [
-        ("Figure", "Chart type, error bars, data points, labels, statistics.",
-         "图表类型、误差线、数据点、标注、统计。"),
-        ("Theme", "Style, Frame, Size, Palette (also on the ribbon).",
-         "Style、Frame、Size、Palette（功能区上也有）。"),
         ("Preset", "Western Blot, qPCR, CCK-8, ELISA and their options.",
          "WB、qPCR、CCK-8、ELISA 及其选项。"),
+        ("Statistics", ("Data type, test, post-hoc, comparisons, Paired, brackets, "
+         "star or p-value labels."),
+         "数据类型、检验、事后检验、比较方式、配对、显著性标注。"),
+        ("Figure", "Chart type (Bar, Violin, Box, Line), error bars, title, y-axis label.",
+         "图表类型（Bar、Violin、Box、Line）、误差线、标题、纵轴标签。"),
+        ("Theme", ("Style, Frame, Data points, Size, Palette (Style, Size and "
+         "Palette are also on the ribbon)."),
+         "Style、Frame、Data points（散点）、Size、Palette（功能区上也有）。"),
         ("Export", "Format, DPI and folder.", "格式、DPI 和保存位置。"),
     ]:
         table_row([tab, en, None, zh])
@@ -624,7 +640,8 @@ def build(path: Path = OUTPUT) -> Path:
             c = block.column = next_column
             longest = max(len(t) for t in [block.title, *block.steps])
             span = max(len(block.header), -(-longest // 12))
-            next_column += span + 1
+            # Results under a block take 6 columns, and their text runs on.
+            next_column += max(span + 1, BLOCK_COLUMNS)
             ws.cell(4, c, block.title).font = bold
             for k in range(span):
                 ws.cell(4, c + k).fill = note_fill
@@ -642,6 +659,19 @@ def build(path: Path = OUTPUT) -> Path:
                 for j, value in enumerate(values):
                     if value is not None:
                         ws.cell(header_row + 1 + i, c + j, value)
+
+    # Larger type and rows than Excel's default 11 pt, also for what XSTARS
+    # writes into the sheets later (the Normal style).
+    for ws in wb.worksheets:
+        ws.sheet_format.defaultRowHeight = ROW_HEIGHT
+        ws.sheet_format.customHeight = True
+        for row_cells in ws.iter_rows():
+            for cell in row_cells:
+                if cell.value is not None and (cell.font.sz or 11) <= 11:
+                    cell.font = cell.font.copy(sz=FONT_SIZE)
+    for style in wb._named_styles:
+        if style.name == "Normal":
+            style.font = Font(name="Calibri", size=FONT_SIZE)
 
     for ws in wb.worksheets:  # print each sheet one page wide
         ws.page_setup.orientation = "landscape"
