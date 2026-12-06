@@ -214,14 +214,17 @@ class ApplicationAnalysisTests(unittest.TestCase):
         )
         self.assertEqual(len(result.stats_result.pairs), 1)
         self.assertIsNotNone(result.figure)
-        self.assertEqual(result.writeback_plan.tables[0].start_cell, "D10")
-        # The test summary sits below the comparisons, then the picture.
+        # The picture first, then the comparisons and the test summary.
+        image = result.writeback_plan.images[0]
+        self.assertEqual(image.anchor_cell, "D10")
+        rows = image.rows
+        self.assertGreater(rows, 5)
+        self.assertEqual(result.writeback_plan.tables[0].start_cell, f"D{10 + rows}")
         summary = result.writeback_plan.tables[1]
-        self.assertEqual(summary.start_cell, "D13")
+        self.assertEqual(summary.start_cell, f"D{13 + rows}")
         self.assertEqual(summary.values[0], ["Test", "Unpaired t-test"])
         self.assertEqual(summary.values[1], ["Chosen by", "Auto"])
         self.assertEqual(summary.values[2], ["Data type", "Continuous (detected)"])
-        self.assertEqual(result.writeback_plan.images[0].anchor_cell, "D19")
         self.assertEqual(result.writeback_plan.images[0].name, "XSTARS_Plot_7")
         self.assertEqual(result.writeback_plan.images[0].source_key, "primary_figure")
         self.assertTrue(result.writeback_plan.status_message.startswith("XSTARS: "))
@@ -443,8 +446,9 @@ class ApplicationAnalysisTests(unittest.TestCase):
         self.assertEqual(elisa.render_config.experiment_preset, ExperimentPreset.ELISA)
         self.assertEqual(list(elisa.transformed_data.columns), ["Control", "Treatment"])
         self.assertEqual(
-            elisa.writeback_plan.tables[0].values, [["Standard Curve Results"]]
+            elisa.writeback_plan.tables[0].values[0], ["Standard Curve Results", None]
         )
+        self.assertEqual(elisa.writeback_plan.images[0].anchor_cell, "A8")
         self.assertIn("ELISA (linear", elisa.writeback_plan.status_message)
 
     def test_standard_curve_selected_fit_can_back_calculate_samples(self):

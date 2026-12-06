@@ -122,8 +122,15 @@ def test_quick_run_writes_stats_below_selection_and_inserts_named_picture():
     with patch.object(PrismConfig, "load", return_value=config):
         main._run_quick_impl(book)
 
-    # Header + 3 data rows => four selected rows; output starts at row 11.
-    stats_values = ranges[(11, 3)].value
+    # Header + 3 data rows => four selected rows; output starts at row 11:
+    # the picture, then the statistics below it.
+    written = sorted(
+        key for key, rng in ranges.items()
+        if isinstance(key, tuple) and isinstance(rng.value, list)
+    )
+    stats_row, stats_col = written[0]
+    assert stats_col == 3 and stats_row > 11
+    stats_values = ranges[(stats_row, stats_col)].value
     assert stats_values[0] == [
         "Group A",
         "Group B",
@@ -134,7 +141,6 @@ def test_quick_run_writes_stats_below_selection_and_inserts_named_picture():
     ]
     assert stats_values[1][0:2] == ["Control", "Treatment"]
 
-    # One stats row + header, then one blank row => plot anchor row 14.
     sheet.pictures.add.assert_called_once()
     figure, = sheet.pictures.add.call_args.args
     kwargs = sheet.pictures.add.call_args.kwargs
@@ -145,7 +151,7 @@ def test_quick_run_writes_stats_below_selection_and_inserts_named_picture():
         "top": 240.0,
         "export_options": {"bbox_inches": figure.bbox_inches, "dpi": 200},
     }
-    assert (14, 3) in ranges
+    assert (11, 3) in ranges  # the picture's anchor
     assert str(book.app.status_bar).startswith("XSTARS: ")
 
 
@@ -562,3 +568,44 @@ def test_second_viability_picture_never_covers_the_first():
     groups, curve = (call.args[5] for call in register.call_args_list)
     assert groups.ic50_fit_info is None
     assert curve.ic50_fit_info is not None
+
+
+def test_tables_move_below_a_picture_taller_than_its_rows():
+    from types import SimpleNamespace
+
+    from xstars.application.contracts import (
+        ImageWriteback,
+        TableWriteback,
+        WritebackPlan,
+    )
+
+    written = {}
+
+    class Cell:
+        def __init__(self, row, column):
+            self.row, self.column = row, column
+            self.left, self.top = 0.0, (row - 1) * 13.5  # rows shorter than 15 pt
+
+        @property
+        def value(self):
+            return written.get((self.row, self.column))
+
+        @value.setter
+        def value(self, values):
+            written[(self.row, self.column)] = values
+
+    picture = SimpleNamespace(top=121.5, height=150.0)
+    sheet = MagicMock()
+    sheet.range.side_effect = lambda key: Cell(*key)
+    sheet.pictures.add.return_value = picture
+    plan = WritebackPlan(
+        tables=[TableWriteback(start_cell="B22", values=[["Group A"]])],
+        images=[ImageWriteback(anchor_cell="B10", name="XSTARS_Plot_1",
+                               source_key="primary_figure", rows=12)],
+        status_message="XSTARS: done",
+    )
+    result = SimpleNamespace(writeback_plan=plan, figure_sources={"primary_figure": object()})
+    with patch.object(main, "canvas_export_options", return_value={}):
+        main._execute_analysis_writeback(MagicMock(), sheet, result)
+    # The picture ends at 271.5 pt; with the 15 pt gap the table starts at row 23.
+    assert written == {(23, 2): [["Group A"]]}

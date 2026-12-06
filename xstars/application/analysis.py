@@ -7,6 +7,7 @@ for reading a selection, presenting dialogs, and executing a WritebackPlan.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 from math import ceil
 from pathlib import Path
@@ -14,6 +15,7 @@ from typing import Any, cast
 
 import numpy as np
 import pandas as pd
+from matplotlib.figure import Figure
 
 from ..annotations import layout_notice
 from ..config import (
@@ -58,7 +60,6 @@ from .contracts import (
     cell_to_a1,
     parse_cell,
 )
-
 
 DOSE_CURVE_SOURCE = "dose_response_figure"
 
@@ -504,6 +505,16 @@ def _append_stats_summary(
     return row + len(rows) + 1
 
 
+# Default row height the plans assume; hosts move the tables further down
+# when their rows are shorter (see ImageWriteback.rows).
+ROW_POINTS = 15.0
+
+
+def picture_rows(figure: Figure) -> int:
+    """Rows a figure covers at the default row height, plus one row of space."""
+    return ceil(figure.get_size_inches()[1] * 72 / ROW_POINTS) + 1
+
+
 def build_analysis_writeback_plan(
     result: AnalysisResult,
     *,
@@ -514,18 +525,50 @@ def build_analysis_writeback_plan(
     processed_data_title: str = "Processed Data",
     curve_image_name: str = "XSTARS_Plot_Curve_1",
     processed_data: pd.DataFrame | None = None,
+    extra_images: Sequence[tuple[str, str]] = (),
+    lead_tables: Sequence[list[list[Any]]] = (),
 ) -> WritebackPlan:
-    """Describe existing Excel table spacing, picture anchor, and status text.
+    """Figures under the data, then the statistics and processed tables.
 
     Uses ``result.render_config``, the settings the analysis ran with.
     *processed_data* replaces the transformed values in the processed table,
     e.g. ELISA concentrations with the values outside the standards marked.
+    *extra_images* are (name, source key) pairs of further figures in
+    ``result.extra_figures``, placed under the main one. *lead_tables*
+    come between the figures and the statistics.
     """
     config = result.render_config
     shown = result.transformed_data if processed_data is None else processed_data
     processed_data_title += processed_data_suffix(config)
     tables: list[TableWriteback] = []
+    images: list[ImageWriteback] = []
     current_row = start_row
+
+    figures = [(image_name, "primary_figure", result.figure)]
+    if DOSE_CURVE_SOURCE in result.extra_figures:
+        figures.append(
+            (curve_image_name, DOSE_CURVE_SOURCE, result.extra_figures[DOSE_CURVE_SOURCE])
+        )
+    figures.extend((name, key, result.extra_figures[key]) for name, key in extra_images)
+    for name, key, figure in figures:
+        rows = picture_rows(figure)
+        images.append(
+            ImageWriteback(
+                anchor_cell=cell_to_a1(current_row, start_column),
+                name=name,
+                source_key=key,
+                rows=rows,
+            )
+        )
+        current_row += rows
+
+    for values in lead_tables:
+        width = max(len(line) for line in values)
+        values = [[*line, *[None] * (width - len(line))] for line in values]
+        tables.append(
+            TableWriteback(start_cell=cell_to_a1(current_row, start_column), values=values)
+        )
+        current_row += len(values) + 1
 
     if config.output_stats:
         stats_frame = result.stats_result.to_dataframe()
@@ -571,27 +614,9 @@ def build_analysis_writeback_plan(
 
     plan = WritebackPlan(
         tables=tables,
-        images=[
-            ImageWriteback(
-                anchor_cell=cell_to_a1(current_row, start_column),
-                name=image_name,
-                source_key="primary_figure",
-            )
-        ],
+        images=images,
         status_message=f"XSTARS: {result.stats_result.decision_path}",
     )
-    if DOSE_CURVE_SOURCE in result.extra_figures:
-        # Same stacking as labeled results: picture height plus 15 points.
-        height_points = result.figure.get_size_inches()[1] * 72
-        plan.images.append(
-            ImageWriteback(
-                anchor_cell=cell_to_a1(
-                    current_row + ceil(height_points / 15) + 1, start_column
-                ),
-                name=curve_image_name,
-                source_key=DOSE_CURVE_SOURCE,
-            )
-        )
     notice = layout_notice(result.figure)
     if notice:
         plan.status_message += f" | {notice}"
@@ -652,6 +677,7 @@ def _analyze_labeled(
 
     targets: list[TargetAnalysisResult] = []
     tables: list[TableWriteback] = []
+    images: list[ImageWriteback] = []
     current_row = start_row
     for index, (target_name, transformed) in enumerate(target_frames, start=1):
         DataHandler.validate(transformed)
@@ -677,6 +703,21 @@ def _analyze_labeled(
             render_config=render_config,
         )
         targets.append(target)
+
+        # Each target: its figure, then its tables, under the data.
+        width_inches, height_inches = figure.get_size_inches()
+        rows = picture_rows(figure)
+        images.append(
+            ImageWriteback(
+                anchor_cell=cell_to_a1(current_row, start_column),
+                name=f"XSTARS_Plot_{target.name}",
+                source_key=f"target_figure_{index}",
+                width=width_inches * 72,
+                height=height_inches * 72,
+                rows=rows,
+            )
+        )
+        current_row += rows
 
         if config.output_stats:
             stats_frame = stats_result.to_dataframe()
@@ -717,25 +758,6 @@ def _analyze_labeled(
                 )
             )
             current_row += len(transformed) + 2
-
-    images: list[ImageWriteback] = []
-    image_row = current_row
-    for index, target in enumerate(targets, start=1):
-        width_inches, height_inches = target.figure.get_size_inches()
-        width_points = width_inches * 72
-        height_points = height_inches * 72
-        images.append(
-            ImageWriteback(
-                anchor_cell=cell_to_a1(image_row, start_column),
-                name=f"XSTARS_Plot_{target.name}",
-                source_key=f"target_figure_{index}",
-                width=width_points,
-                height=height_points,
-            )
-        )
-        # WPS anchors pictures to cells; approximate Excel's image-height +
-        # 15-point vertical stacking using the default 15-point row height.
-        image_row += ceil(height_points / 15) + 1
 
     preset_label, kind = (
         ("WB", "target")
@@ -856,7 +878,9 @@ def standard_curve_selection(
     if frame.shape[1] < 2:
         raise ValueError("Select at least two concentration columns.")
     fit, figure = plot_standard_curve(frame, config, fit_result=fit_result)
-    row, column = parse_cell(output_start_cell)
+    image_row, column = parse_cell(output_start_cell)
+    image_rows = picture_rows(figure)
+    row = image_row + image_rows  # the chart first, then the tables
     parameter_values = _curve_parameter_values(fit)
     tables = [
         TableWriteback(
@@ -887,9 +911,10 @@ def standard_curve_selection(
         tables=tables,
         images=[
             ImageWriteback(
-                anchor_cell=cell_to_a1(current_row, column),
+                anchor_cell=cell_to_a1(image_row, column),
                 name=image_name,
                 source_key="primary_figure",
+                rows=image_rows,
             )
         ],
         status_message=(
@@ -984,41 +1009,26 @@ def elisa_selections(
     parameter_values = _curve_parameter_values(fit)
     if calculation is not None:
         parameter_values += calculation.range_rows()
-    build_analysis_writeback_plan(
-        result,
-        start_row=row + len(parameter_values) + 2,
-        start_column=column,
-        image_name=image_name,
-        include_processed_data=True,
-        processed_data_title="Back-Calculated Concentrations",
-        processed_data=calculation.shown if calculation is not None else None,
-    )
-    result.writeback_plan.tables[0:0] = [
-        TableWriteback(
-            start_cell=cell_to_a1(row, column), values=[["Standard Curve Results"]]
-        ),
-        TableWriteback(start_cell=cell_to_a1(row + 1, column), values=parameter_values),
-    ]
-    r2 = f", R²={fit.r_squared:.4f}" if fit.r_squared is not None else ""
+    extra_images: list[tuple[str, str]] = []
     if show_fit_curve:
         _curve_fit, curve_figure = plot_standard_curve(
             standard_frame, config, fit_result=fit
         )
         result.extra_figures["standard_curve_figure"] = curve_figure
         result.extra_render_data["standard_curve_figure"] = standard_frame
-        analysis_image = result.writeback_plan.images[0]
-        analysis_row, _analysis_column = parse_cell(analysis_image.anchor_cell)
-        # get_size_inches() already yields a numeric scalar; the float() cast
-        # tripped the lint gate without adding value.
-        height_points = result.figure.get_size_inches()[1] * 72
-        curve_anchor_row = analysis_row + ceil(height_points / 15) + 1
-        result.writeback_plan.images.append(
-            ImageWriteback(
-                anchor_cell=cell_to_a1(curve_anchor_row, column),
-                name="XSTARS_ELISA_StdCurve_1",
-                source_key="standard_curve_figure",
-            )
-        )
+        extra_images.append(("XSTARS_ELISA_StdCurve_1", "standard_curve_figure"))
+    build_analysis_writeback_plan(
+        result,
+        start_row=row,
+        start_column=column,
+        image_name=image_name,
+        include_processed_data=True,
+        processed_data_title="Back-Calculated Concentrations",
+        processed_data=calculation.shown if calculation is not None else None,
+        extra_images=extra_images,
+        lead_tables=[[["Standard Curve Results"], *parameter_values]],
+    )
+    r2 = f", R²={fit.r_squared:.4f}" if fit.r_squared is not None else ""
     result.writeback_plan.status_message = (
         f"XSTARS: ELISA ({fit.method}{r2}) — {result.stats_result.decision_path}"
     )

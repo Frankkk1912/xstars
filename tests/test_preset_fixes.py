@@ -279,7 +279,7 @@ def test_wps_elisa_writes_marks_and_says_how_many():
     result = _analysis.elisa_selections(_standards(), _samples(rows), PrismConfig(),
                                         output_start_cell="A20")
     tables = [table.values for table in result.writeback_plan.tables]
-    assert ["Standard range", "0 – 1000"] in tables[1]
+    assert ["Standard range", "0 – 1000"] in tables[0]
     processed = tables[-1]
     assert processed[0] == ["Control", "Treated"]
     assert processed[3][1] == ">1000"

@@ -216,30 +216,67 @@ def _selection_output_row(selection, data_rows: int) -> int:
     return selection.row + row_count + 2
 
 
+# Space between a picture and what follows it, in points.
+_PICTURE_GAP_PT = 15
+
+
+def _row_below(sheet, row: int, column: int, bottom: float) -> int:
+    """The first row at or after *row* that starts at or below *bottom* (points)."""
+    for candidate in range(row, row + 1000):
+        top = sheet.range((candidate, column)).top
+        if not isinstance(top, (int, float)) or top >= bottom:
+            return candidate
+    return row + 1000
+
+
+def _row_after_picture(sheet, row: int, column: int, picture) -> int:
+    """The row where content can start under *picture*."""
+    try:
+        bottom = float(picture.top) + float(picture.height) + _PICTURE_GAP_PT
+    except (AttributeError, TypeError, ValueError):
+        return row
+    return _row_below(sheet, row, column, bottom)
+
+
 def _execute_analysis_writeback(book, sheet, result) -> list:
     """Execute a host-neutral WritebackPlan through the Excel adapter.
+
+    Items go down the sheet in planned order. When a picture covers more
+    rows than the plan reserved (``rows``), everything planned below it
+    moves down by the difference.
 
     Returns the pictures inserted for writeback-plan images, in plan order,
     so callers can register rebuild payloads against the actual Excel-assigned
     picture names.
     """
+    plan = result.writeback_plan
+    items = sorted(
+        [(_application_analysis.parse_cell(i.anchor_cell)[0], 0, n, i)
+         for n, i in enumerate(plan.images)]
+        + [(_application_analysis.parse_cell(t.start_cell)[0], 1, n, t)
+           for n, t in enumerate(plan.tables)],
+        key=lambda item: item[:3],
+    )
     inserted_pictures: list = []
-    for table in result.writeback_plan.tables:
-        row, column = _application_analysis.parse_cell(table.start_cell)
-        sheet.range((row, column)).value = table.values
-
-    for image in result.writeback_plan.images:
-        row, column = _application_analysis.parse_cell(image.anchor_cell)
+    shift = 0
+    for planned_row, is_table, _order, item in items:
+        row = planned_row + shift
+        if is_table:
+            column = _application_analysis.parse_cell(item.start_cell)[1]
+            sheet.range((row, column)).value = item.values
+            continue
+        image = item
+        column = _application_analysis.parse_cell(image.anchor_cell)[1]
         source = (
             image.artifact.path
             if image.artifact is not None
             else result.figure_sources[image.source_key]
         )
         top = sheet.range((row, column)).top
-        if inserted_pictures:
+        if inserted_pictures and image.rows is None:
             # Rows may be shorter than the plan assumed; never cover a picture.
             previous = inserted_pictures[-1]
-            top = max(top, previous.top + previous.height + 15)
+            top = max(top, previous.top + previous.height + _PICTURE_GAP_PT)
         kwargs = {
             "name": image.name,
             "left": sheet.range((row, column)).left,
@@ -251,9 +288,13 @@ def _execute_analysis_writeback(book, sheet, result) -> list:
             kwargs["width"] = image.width
         if image.height is not None:
             kwargs["height"] = image.height
-        inserted_pictures.append(sheet.pictures.add(source, **kwargs))
+        picture = sheet.pictures.add(source, **kwargs)
+        inserted_pictures.append(picture)
+        if image.rows is not None:
+            needed = _row_after_picture(sheet, row, column, picture) - row
+            shift += max(0, needed - image.rows)
 
-    book.app.status_bar = result.writeback_plan.status_message
+    book.app.status_bar = plan.status_message
     return inserted_pictures
 
 
@@ -560,9 +601,48 @@ def _run_elisa_impl(book: Any) -> None:
     if config.export_path:
         export_figure(fig, config.export_path, config.export_dpi)
 
-    # 6. Write output tables below selection
+    # 6. Under the selection: the figures, then the tables
     out_row = sel.row + sel.rows.count + 2
     out_col = sel.column
+
+    pic_name = _next_plot_name(sheet, book=book)
+    pic = sheet.pictures.add(
+        fig,
+        name=pic_name,
+        left=sheet.range((out_row, out_col)).left,
+        top=sheet.range((out_row, out_col)).top,
+        export_options=canvas_export_options(fig),
+    )
+    _register_artifact_best_effort(
+        book, sheet, pic, pic_name, conc_df, config, stats_result
+    )
+    out_row = _row_after_picture(sheet, out_row, out_col, pic)
+
+    # Optional standard curve chart below the analysis chart
+    if dlg_result.show_fit_curve:
+        renderer_params = artifacts.standard_curve_renderer_params(conc, od, fit)
+        fig_std = artifacts.build_standard_curve_figure(
+            conc, od, renderer_params["fit"], config
+        )
+        std_name = _next_plot_name(sheet, "XSTARS_ELISA_StdCurve", book=book)
+        std_pic = sheet.pictures.add(
+            fig_std,
+            export_options=canvas_export_options(fig_std),
+            name=std_name,
+            left=sheet.range((out_row, out_col)).left,
+            top=sheet.range((out_row, out_col)).top,
+        )
+        _register_artifact_best_effort(
+            book,
+            sheet,
+            std_pic,
+            std_name,
+            df_std,
+            config,
+            renderer_kind=artifacts.RendererKind.STANDARD_CURVE,
+            renderer_params=renderer_params,
+        )
+        out_row = _row_after_picture(sheet, out_row, out_col, std_pic)
 
     # Standard curve parameters
     sheet.range((out_row, out_col)).value = "Standard Curve Results"
@@ -590,47 +670,6 @@ def _run_elisa_impl(book: Any) -> None:
     if config.output_data:
         out_row = _write_transformed_data(
             sheet, out_row, out_col, calculation.shown, "Back-Calculated Concentrations"
-        )
-
-    # 7. Insert analysis chart below tables
-    insert_left = sheet.range((out_row, out_col)).left
-    insert_top = sheet.range((out_row, out_col)).top
-    pic_name = _next_plot_name(sheet, book=book)
-    pic = sheet.pictures.add(
-        fig,
-        name=pic_name,
-        left=insert_left,
-        top=insert_top,
-        export_options=canvas_export_options(fig),
-    )
-    _register_artifact_best_effort(
-        book, sheet, pic, pic_name, conc_df, config, stats_result
-    )
-    current_top = insert_top + pic.height + 15
-
-    # 8. Optional standard curve chart below analysis chart
-    if dlg_result.show_fit_curve:
-        renderer_params = artifacts.standard_curve_renderer_params(conc, od, fit)
-        fig_std = artifacts.build_standard_curve_figure(
-            conc, od, renderer_params["fit"], config
-        )
-        std_name = _next_plot_name(sheet, "XSTARS_ELISA_StdCurve", book=book)
-        std_pic = sheet.pictures.add(
-            fig_std,
-            export_options=canvas_export_options(fig_std),
-            name=std_name,
-            left=insert_left,
-            top=current_top,
-        )
-        _register_artifact_best_effort(
-            book,
-            sheet,
-            std_pic,
-            std_name,
-            df_std,
-            config,
-            renderer_kind=artifacts.RendererKind.STANDARD_CURVE,
-            renderer_params=renderer_params,
         )
 
     r2_str = f", R²={fit.r_squared:.4f}" if fit.r_squared else ""
@@ -863,11 +902,7 @@ def _run_wb_labeled(
         config = replace(config, y_label=preset.default_y_label)
 
     sel = handler._selection_ref
-    insert_cell = handler.get_insertion_cell(sheet)
-    base_left = sheet.range(insert_cell).left
-    current_top = sheet.range(insert_cell).top
-
-    # Track where to place stats tables (below data selection)
+    # Each target under the data: its figure, then its tables.
     stats_start_row = sel.row + sel.rows.count + 2
     stats_col = sel.column
 
@@ -900,8 +935,8 @@ def _run_wb_labeled(
             export_options=canvas_export_options(fig),
             name=pic_name,
             update=update_picture,
-            left=base_left,
-            top=current_top,
+            left=sheet.range((stats_start_row, stats_col)).left,
+            top=sheet.range((stats_start_row, stats_col)).top,
         )
         _register_artifact_best_effort(
             book, sheet, pic, pic_name, fold_df, plot_config, stats_result
@@ -914,8 +949,7 @@ def _run_wb_labeled(
             export_path = str(p.with_stem(f"{p.stem}_{protein_name}"))
             export_figure(fig, export_path, config.export_dpi)
 
-        # Move top down for the next figure using actual picture height
-        current_top += pic.height + 15
+        stats_start_row = _row_after_picture(sheet, stats_start_row, stats_col, pic)
 
         # Stats table
         if config.output_stats:
@@ -968,11 +1002,7 @@ def _run_qpcr_labeled(
         config = replace(config, y_label=preset.default_y_label)
 
     sel = handler._selection_ref
-    insert_cell = handler.get_insertion_cell(sheet)
-    base_left = sheet.range(insert_cell).left
-    current_top = sheet.range(insert_cell).top
-
-    # Track where to place stats tables (below data selection)
+    # Each target under the data: its figure, then its tables.
     stats_start_row = sel.row + sel.rows.count + 2
     stats_col = sel.column
 
@@ -1007,8 +1037,8 @@ def _run_qpcr_labeled(
             export_options=canvas_export_options(fig),
             name=pic_name,
             update=update_picture,
-            left=base_left,
-            top=current_top,
+            left=sheet.range((stats_start_row, stats_col)).left,
+            top=sheet.range((stats_start_row, stats_col)).top,
         )
         _register_artifact_best_effort(
             book, sheet, pic, pic_name, fold_df, plot_config, stats_result
@@ -1021,8 +1051,7 @@ def _run_qpcr_labeled(
             export_path = str(p.with_stem(f"{p.stem}_{gene_name}"))
             export_figure(fig, export_path, config.export_dpi)
 
-        # Move top down for the next figure
-        current_top += pic.height + 15
+        stats_start_row = _row_after_picture(sheet, stats_start_row, stats_col, pic)
 
         # Stats table
         if config.output_stats:
@@ -1880,7 +1909,31 @@ def _run_standard_curve_impl(book: Any) -> None:
     out_row = sel.row + sel.rows.count + 2
     out_col = sel.column
 
-    # 1. Parameter table
+    # 1. The standard curve chart
+    cfg = PrismConfig.load()
+    renderer_params = artifacts.standard_curve_renderer_params(conc, od, fit)
+    fig = artifacts.build_standard_curve_figure(conc, od, renderer_params["fit"], cfg)
+    pic_name = _next_plot_name(sheet, "XSTARS_StdCurve", book=book)
+    pic = sheet.pictures.add(
+        fig,
+        name=pic_name,
+        left=sheet.range((out_row, out_col)).left,
+        top=sheet.range((out_row, out_col)).top,
+        export_options=canvas_export_options(fig),
+    )
+    out_row = _row_after_picture(sheet, out_row, out_col, pic)
+    _register_artifact_best_effort(
+        book,
+        sheet,
+        pic,
+        pic_name,
+        df_wide,
+        cfg,
+        renderer_kind=artifacts.RendererKind.STANDARD_CURVE,
+        renderer_params=renderer_params,
+    )
+
+    # 2. Parameter table
     sheet.range((out_row, out_col)).value = [["Standard Curve Results"]]
     out_row += 1
 
@@ -1894,7 +1947,7 @@ def _run_standard_curve_impl(book: Any) -> None:
     sheet.range((out_row, out_col)).value = param_data
     out_row += len(param_data) + 1
 
-    # 2. Back-calculate from a second selection if requested
+    # 3. Back-calculate from a second selection if requested
     range_note = ""
     if config.back_calculate:
         sample_df = _select_sample_data(book, sheet)
@@ -1908,29 +1961,6 @@ def _run_standard_curve_impl(book: Any) -> None:
                 "Back-Calculated Concentrations",
             )
             range_note = calculation.note(statistics=False)
-
-    # 3. Insert standard curve chart
-    cfg = PrismConfig.load()
-    renderer_params = artifacts.standard_curve_renderer_params(conc, od, fit)
-    fig = artifacts.build_standard_curve_figure(conc, od, renderer_params["fit"], cfg)
-    pic_name = _next_plot_name(sheet, "XSTARS_StdCurve", book=book)
-    pic = sheet.pictures.add(
-        fig,
-        name=pic_name,
-        left=sheet.range((out_row, out_col)).left,
-        top=sheet.range((out_row, out_col)).top,
-        export_options=canvas_export_options(fig),
-    )
-    _register_artifact_best_effort(
-        book,
-        sheet,
-        pic,
-        pic_name,
-        df_wide,
-        cfg,
-        renderer_kind=artifacts.RendererKind.STANDARD_CURVE,
-        renderer_params=renderer_params,
-    )
 
     r2_str = f", R²={fit.r_squared:.4f}" if fit.r_squared else ""
     book.app.status_bar = f"XSTARS: Standard curve fitted ({fit.method}{r2_str})" + (

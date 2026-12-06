@@ -405,9 +405,16 @@ class ImageWriteback:
     width: float | None = None
     height: float | None = None
     picture_id: str | None = None
+    # Rows the plan reserved for the picture (from 1.6). The tables planned
+    # below it move down when the picture covers more rows than that.
+    rows: int | None = None
 
     def __post_init__(self) -> None:
         parse_cell(self.anchor_cell)
+        if self.rows is not None and (
+            not isinstance(self.rows, int) or isinstance(self.rows, bool) or self.rows < 1
+        ):
+            raise ContractError(ErrorCode.INVALID_REQUEST, "image rows must be a positive integer")
         if not isinstance(self.name, str) or not self.name.strip() or len(self.name) > 255:
             raise ContractError(ErrorCode.INVALID_REQUEST, "image name is invalid")
         if self.artifact is None and self.source_key is None:
@@ -432,6 +439,8 @@ class ImageWriteback:
             result["height"] = self.height
         if self.picture_id is not None:
             result["pictureId"] = self.picture_id
+        if self.rows is not None:
+            result["rows"] = self.rows
         return result
 
     @classmethod
@@ -446,6 +455,7 @@ class ImageWriteback:
                 width=data.get("width"),
                 height=data.get("height"),
                 picture_id=data.get("pictureId"),
+                rows=data.get("rows"),
             )
         except KeyError as exc:
             raise ContractError(ErrorCode.INVALID_REQUEST, f"Missing field: {exc.args[0]}") from exc
