@@ -454,6 +454,10 @@ class SettingsDialog:
             command=self._sync_test_choices,
         )
         self._paired_check.grid(row=4, column=0, columnspan=2, sticky="w", pady=2)
+        # One line, shown only while Auto runs the rank tests on detected scores
+        self._ordinal_hint = ttk.Label(stats_grid, text="", foreground="gray", wraplength=360)
+        self._ordinal_hint.grid(row=5, column=0, columnspan=2, sticky="w", pady=(2, 0))
+        self._ordinal_hint.grid_remove()
         if len(self.group_names) < 2:
             self._paired_check.grid_remove()
         # Follows the preset's or a recognised control until the user picks.
@@ -1109,7 +1113,32 @@ class SettingsDialog:
             ordinal=self._auto_ordinal(),
         )
 
+    def ordinal_hint(self) -> str:
+        """Why Auto runs the rank tests, while it does so on detected scores."""
+        if not (
+            self.looks_ordinal
+            and self._selected_data_type() is DataType.AUTO
+            and self._selected_method() is StatsMethod.AUTO
+        ):
+            return ""
+        parametric = "a t-test" if len(self.group_names) == 2 else "ANOVA"
+        return (
+            "Ordinal data detected, using rank tests. "
+            f"Set Data type to Continuous for {parametric}."
+        )
+
+    def _sync_ordinal_hint(self) -> None:
+        if not hasattr(self, "_ordinal_hint"):
+            return  # widgets not built yet
+        text = self.ordinal_hint()
+        self._ordinal_hint.configure(text=text)
+        if text:
+            self._ordinal_hint.grid()
+        else:
+            self._ordinal_hint.grid_remove()
+
     def _sync_posthoc(self) -> None:
+        self._sync_ordinal_hint()
         if not hasattr(self, "_posthoc_combo"):
             return  # widgets not built yet
         options = [POSTHOC_LABELS[p] for p in self._posthoc_options()]

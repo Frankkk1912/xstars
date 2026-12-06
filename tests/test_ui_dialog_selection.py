@@ -497,7 +497,9 @@ def test_settings_window_has_no_explanatory_text(selection_dialog, preset):
     dialog._cck8_curve_var.set(True)
     dialog._cck8_ic50_var.set(True)
     dialog._sync_cck8()
-    reports = (dialog._summary_label, dialog._cck8_dose_label)
+    # Reports on the data, not explanations: the selection, the doses, and
+    # the one line on detected scores
+    reports = (dialog._summary_label, dialog._cck8_dose_label, dialog._ordinal_hint)
 
     def labels(widget):
         for child in widget.winfo_children():
@@ -629,6 +631,30 @@ def test_scores_make_auto_run_the_rank_tests(selection_dialog):
     assert result.stats_method is StatsMethod.AUTO
     assert result.data_type is DataType.AUTO
     assert result.posthoc is PostHoc.AUTO
+
+
+def test_one_line_says_why_auto_runs_rank_tests(selection_dialog):
+    dialog = selection_dialog
+    scored_groups(dialog)
+    assert dialog._ordinal_hint.winfo_manager() == "grid"
+    assert dialog._ordinal_hint.cget("text") == (
+        "Ordinal data detected, using rank tests. Set Data type to Continuous for ANOVA."
+    )
+    dialog._data_type_var.set("Continuous")
+    dialog._sync_test_choices()
+    assert dialog._ordinal_hint.winfo_manager() == ""
+    dialog._data_type_var.set("Auto-detect")
+    dialog._sync_test_choices()
+    dialog._method_var.set("One-way ANOVA")  # a chosen test needs no reason
+    dialog._sync_posthoc()
+    assert dialog._ordinal_hint.winfo_manager() == ""
+    dialog._apply_data(SelectionSummary(
+        ["Sham", "MCAO"], {"Sham": 8, "MCAO": 8}, "A1", False, object(), looks_ordinal=True))
+    dialog._method_var.set("Auto (Mann-Whitney)")
+    dialog._sync_posthoc()
+    assert str(dialog._ordinal_hint.cget("text")).endswith("for a t-test.")
+    three_groups(dialog)  # measurements
+    assert dialog._ordinal_hint.winfo_manager() == ""
 
 
 def test_data_type_overrides_what_auto_runs(selection_dialog):
