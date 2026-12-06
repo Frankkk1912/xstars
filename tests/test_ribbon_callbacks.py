@@ -8,7 +8,6 @@ from pathlib import Path
 
 import pytest
 
-from xstars import main
 from xstars.application.contracts import Command
 from xstars.figure_settings import FIGURE_COMMANDS
 
@@ -42,9 +41,16 @@ def test_figure_menu_items_are_the_figure_commands():
     ids = [node.get("id") for node in _controls() if node.get("onAction").endswith(".SetFigure")]
     assert ids == list(FIGURE_COMMANDS)
     for command in ids:
-        assert callable(getattr(main, command))  # xstars.exe runs it by name
         assert Command(command).value == command  # and the WPS worker
         assert re.fullmatch(r"[a-z_]+", command)  # safe inside the RunPython string
+
+
+def test_figure_commands_have_exe_entry_points():
+    pytest.importorskip("xlwings")  # xstars.main needs it; the Linux core job has none
+    from xstars import main
+
+    for command in FIGURE_COMMANDS:
+        assert callable(getattr(main, command))  # xstars.exe runs it by name
 
 
 def test_old_theme_menus_are_gone():
