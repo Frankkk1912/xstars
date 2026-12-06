@@ -528,7 +528,7 @@ def build_analysis_writeback_plan(
     extra_images: Sequence[tuple[str, str]] = (),
     lead_tables: Sequence[list[list[Any]]] = (),
 ) -> WritebackPlan:
-    """Figures under the data, then the statistics and processed tables.
+    """Figures under the data, then the processed values, then the statistics.
 
     Uses ``result.render_config``, the settings the analysis ran with.
     *processed_data* replaces the transformed values in the processed table,
@@ -570,6 +570,22 @@ def build_analysis_writeback_plan(
         )
         current_row += len(values) + 1
 
+    if include_processed_data and config.output_data:
+        tables.append(
+            TableWriteback(
+                start_cell=cell_to_a1(current_row, start_column),
+                values=[[processed_data_title]],
+            )
+        )
+        current_row += 1
+        tables.append(
+            TableWriteback(
+                start_cell=cell_to_a1(current_row, start_column),
+                values=dataframe_values(shown),
+            )
+        )
+        current_row += len(shown) + 2
+
     if config.output_stats:
         stats_frame = result.stats_result.to_dataframe()
         if config.experiment_preset is ExperimentPreset.QPCR:
@@ -595,22 +611,6 @@ def build_analysis_writeback_plan(
             )
         )
         current_row += len(fit_rows) + 2
-
-    if include_processed_data and config.output_data:
-        tables.append(
-            TableWriteback(
-                start_cell=cell_to_a1(current_row, start_column),
-                values=[[processed_data_title]],
-            )
-        )
-        current_row += 1
-        tables.append(
-            TableWriteback(
-                start_cell=cell_to_a1(current_row, start_column),
-                values=dataframe_values(shown),
-            )
-        )
-        current_row += len(shown) + 2
 
     plan = WritebackPlan(
         tables=tables,
@@ -719,6 +719,24 @@ def _analyze_labeled(
         )
         current_row += rows
 
+        if config.output_data:
+            tables.append(
+                TableWriteback(
+                    start_cell=cell_to_a1(current_row, start_column),
+                    values=[
+                        [f"Processed Data — {target.name}{_qpcr_title_suffix(preset)}"]
+                    ],
+                )
+            )
+            current_row += 1
+            tables.append(
+                TableWriteback(
+                    start_cell=cell_to_a1(current_row, start_column),
+                    values=dataframe_values(transformed),
+                )
+            )
+            current_row += len(transformed) + 2
+
         if config.output_stats:
             stats_frame = stats_result.to_dataframe()
             if isinstance(preset, QPCRPreset):
@@ -740,24 +758,6 @@ def _analyze_labeled(
             current_row = _append_stats_summary(
                 tables, stats_result, current_row, start_column
             )
-
-        if config.output_data:
-            tables.append(
-                TableWriteback(
-                    start_cell=cell_to_a1(current_row, start_column),
-                    values=[
-                        [f"Processed Data — {target.name}{_qpcr_title_suffix(preset)}"]
-                    ],
-                )
-            )
-            current_row += 1
-            tables.append(
-                TableWriteback(
-                    start_cell=cell_to_a1(current_row, start_column),
-                    values=dataframe_values(transformed),
-                )
-            )
-            current_row += len(transformed) + 2
 
     preset_label, kind = (
         ("WB", "target")
@@ -1072,6 +1072,23 @@ def transform_selection(
         tables: list[TableWriteback] = []
         current_row = row
         for target_name, transformed in target_data:
+            tables.extend(
+                [
+                    TableWriteback(
+                        start_cell=cell_to_a1(current_row, column),
+                        values=[
+                            [
+                                f"Processed Data — {target_name}{_qpcr_title_suffix(preset)}"
+                            ]
+                        ],
+                    ),
+                    TableWriteback(
+                        start_cell=cell_to_a1(current_row + 1, column),
+                        values=dataframe_values(transformed),
+                    ),
+                ]
+            )
+            current_row += len(transformed) + 3
             if include_stats:
                 stats = (
                     StatsEngine(config)
@@ -1093,23 +1110,6 @@ def transform_selection(
                     ]
                 )
                 current_row += len(stats) + 3
-            tables.extend(
-                [
-                    TableWriteback(
-                        start_cell=cell_to_a1(current_row, column),
-                        values=[
-                            [
-                                f"Processed Data — {target_name}{_qpcr_title_suffix(preset)}"
-                            ]
-                        ],
-                    ),
-                    TableWriteback(
-                        start_cell=cell_to_a1(current_row + 1, column),
-                        values=dataframe_values(transformed),
-                    ),
-                ]
-            )
-            current_row += len(transformed) + 3
         normalized_targets = [(str(name), data) for name, data in target_data]
         return TransformResult(
             transformed_data=normalized_targets[0][1],
@@ -1126,6 +1126,18 @@ def transform_selection(
     title += processed_data_suffix(config)
     tables = []
     current_row = row
+    tables.extend(
+        [
+            TableWriteback(
+                start_cell=cell_to_a1(current_row, column), values=[[title]]
+            ),
+            TableWriteback(
+                start_cell=cell_to_a1(current_row + 1, column),
+                values=dataframe_values(transformed),
+            ),
+        ]
+    )
+    current_row += len(transformed) + 3
     if include_stats:
         stats = (
             StatsEngine(config)
@@ -1141,17 +1153,6 @@ def transform_selection(
             )
         )
         current_row += len(stats) + 2
-    tables.extend(
-        [
-            TableWriteback(
-                start_cell=cell_to_a1(current_row, column), values=[[title]]
-            ),
-            TableWriteback(
-                start_cell=cell_to_a1(current_row + 1, column),
-                values=dataframe_values(transformed),
-            ),
-        ]
-    )
     suffix = " with statistics" if include_stats else ""
     return TransformResult(
         transformed_data=transformed,

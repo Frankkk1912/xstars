@@ -658,6 +658,12 @@ def _run_elisa_impl(book: Any) -> None:
     sheet.range((out_row, out_col)).value = param_data
     out_row += len(param_data) + 1
 
+    # Concentration data
+    if config.output_data:
+        out_row = _write_transformed_data(
+            sheet, out_row, out_col, calculation.shown, "Back-Calculated Concentrations"
+        )
+
     # Stats table
     if config.output_stats:
         stats_df = stats_result.to_dataframe()
@@ -665,12 +671,6 @@ def _run_elisa_impl(book: Any) -> None:
         dest.value = [stats_df.columns.tolist()] + stats_df.values.tolist()
         out_row += len(stats_df) + 2
         out_row = _write_stats_summary(sheet, out_row, out_col, stats_result)
-
-    # Concentration data
-    if config.output_data:
-        out_row = _write_transformed_data(
-            sheet, out_row, out_col, calculation.shown, "Back-Calculated Concentrations"
-        )
 
     r2_str = f", R²={fit.r_squared:.4f}" if fit.r_squared else ""
     book.app.status_bar = (
@@ -951,6 +951,16 @@ def _run_wb_labeled(
 
         stats_start_row = _row_after_picture(sheet, stats_start_row, stats_col, pic)
 
+        # Write processed data
+        if config.output_data:
+            stats_start_row = _write_transformed_data(
+                sheet,
+                stats_start_row,
+                stats_col,
+                fold_df,
+                f"Processed Data — {protein_name}",
+            )
+
         # Stats table
         if config.output_stats:
             stats_df = stats_result.to_dataframe()
@@ -962,16 +972,6 @@ def _run_wb_labeled(
             stats_start_row += len(stats_df) + 2
             stats_start_row = _write_stats_summary(
                 sheet, stats_start_row, stats_col, stats_result
-            )
-
-        # Write processed data
-        if config.output_data:
-            stats_start_row = _write_transformed_data(
-                sheet,
-                stats_start_row,
-                stats_col,
-                fold_df,
-                f"Processed Data — {protein_name}",
             )
 
     book.app.status_bar = quick_status(
@@ -1053,6 +1053,16 @@ def _run_qpcr_labeled(
 
         stats_start_row = _row_after_picture(sheet, stats_start_row, stats_col, pic)
 
+        # Write processed data
+        if config.output_data:
+            stats_start_row = _write_transformed_data(
+                sheet,
+                stats_start_row,
+                stats_col,
+                fold_df,
+                f"Processed Data — {gene_name}{_application_analysis.PROCESSED_DATA_SUFFIX}",
+            )
+
         # Stats table
         if config.output_stats:
             stats_df = _application_analysis.qpcr_stats_table(
@@ -1066,16 +1076,6 @@ def _run_qpcr_labeled(
             stats_start_row += len(stats_df) + 2
             stats_start_row = _write_stats_summary(
                 sheet, stats_start_row, stats_col, stats_result
-            )
-
-        # Write processed data
-        if config.output_data:
-            stats_start_row = _write_transformed_data(
-                sheet,
-                stats_start_row,
-                stats_col,
-                fold_df,
-                f"Processed Data — {gene_name}{_application_analysis.PROCESSED_DATA_SUFFIX}",
             )
 
     book.app.status_bar = quick_status(
@@ -2187,6 +2187,13 @@ def _run_transform_only_impl(book: Any) -> None:
 
         current_row = start_row
         for target_name, fold_df in target_dfs:
+            title = f"Processed Data — {target_name}"
+            if preset_type is ExperimentPreset.QPCR:
+                title += _application_analysis.PROCESSED_DATA_SUFFIX
+            current_row = _write_transformed_data(
+                sheet, current_row, start_col, fold_df, title
+            )
+
             if include_stats:
                 engine = StatsEngine(config)
                 stats_result = engine.analyze(
@@ -2204,12 +2211,6 @@ def _run_transform_only_impl(book: Any) -> None:
                 current_row = _write_stats_summary(
                     sheet, current_row, start_col, stats_result
                 )
-            title = f"Processed Data — {target_name}"
-            if preset_type is ExperimentPreset.QPCR:
-                title += _application_analysis.PROCESSED_DATA_SUFFIX
-            current_row = _write_transformed_data(
-                sheet, current_row, start_col, fold_df, title
-            )
         count = len(target_dfs)
         book.app.status_bar = f"XSTARS: Transform only — {count} target(s) processed"
         return
@@ -2217,7 +2218,8 @@ def _run_transform_only_impl(book: Any) -> None:
     # Single-target mode
     df_wide, _preset, config = _application_analysis.transform_dataframe(df_wide, config)
 
-    current_row = start_row
+    title = "Processed Data" + _application_analysis.processed_data_suffix(config)
+    current_row = _write_transformed_data(sheet, start_row, start_col, df_wide, title)
     if include_stats:
         engine = StatsEngine(config)
         stats_result = engine.analyze(
@@ -2230,7 +2232,4 @@ def _run_transform_only_impl(book: Any) -> None:
         dest.value = [stats_df.columns.tolist()] + stats_df.values.tolist()
         current_row += len(stats_df) + 2
         current_row = _write_stats_summary(sheet, current_row, start_col, stats_result)
-
-    title = "Processed Data" + _application_analysis.processed_data_suffix(config)
-    _write_transformed_data(sheet, current_row, start_col, df_wide, title)
     book.app.status_bar = "XSTARS: Transform only — data written"

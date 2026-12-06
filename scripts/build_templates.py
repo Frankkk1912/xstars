@@ -572,8 +572,8 @@ def _start_here(ws) -> None:
          "设置窗口里单独的统计选项卡；Test 列表直接写检验名称，评分数据自动用秩和检验。"),
         ("Paired lines", "With Paired ticked, each subject's values are joined by a line.",
          "勾选 Paired 后，同一个体的数值用线连起来。"),
-        ("Layout", "The figure comes first under the data, then the statistics table.",
-         "结果写在数据下方：先图，后统计表。"),
+        ("Layout", "Under the data: the figure, then the processed values, then the statistics.",
+         "结果写在数据下方：先图，再处理后的数据，最后是统计。"),
         ("WPS", "The XSTARS tab in WPS matches Excel's.", "WPS 的 XSTARS 选项卡与 Excel 一致。"),
     ]:
         item(label, en, zh, new=True)
