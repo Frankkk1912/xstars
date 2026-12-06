@@ -642,7 +642,10 @@ class PlotEngine:
             if cfg.title:
                 ax.set_title(cfg.title)
             data_per_pt = self._fit_y_sized(ax, groups, tops, lows, stats_result, width)
-            self._swarm_sized(ax, shown, chart, data_per_pt, width)
+            paired = self._paired_rows(df_wide)
+            if paired is not None:
+                self._paired_lines(ax, paired)
+            self._swarm_sized(ax, shown, chart, data_per_pt, width, centered=paired is not None)
             fit_canvas_to_plot(fig, ax, width, look.plot_height, look.canvas_pad)
         return fig
 
@@ -856,11 +859,32 @@ class PlotEngine:
         lows = [min(c - d, 0.0) for c, d in zip(centers, lower, strict=True)]
         return tops, lows
 
+    def _paired_rows(self, df_wide: pd.DataFrame) -> np.ndarray | None:
+        """Paired analysis: the rows with a value in every group, else None."""
+        if not self.config.paired or df_wide.shape[1] < 2:
+            return None
+        rows = df_wide.apply(pd.to_numeric, errors="coerce").dropna().to_numpy(dtype=float)
+        return rows if len(rows) else None
+
+    def _paired_lines(self, ax: Axes, rows: np.ndarray) -> None:
+        """One gray line per subject through its values, under the points."""
+        look = self.look
+        x = np.arange(rows.shape[1])
+        for row in rows:
+            ax.plot(
+                x, row, color="#9a9a9a", linewidth=look.group_edge_width * 0.75,
+                zorder=2.5, clip_on=False, solid_capstyle="round",
+            )
+
     def _swarm_sized(
         self, ax: Axes, shown: list[np.ndarray], chart: ChartType, data_per_pt: float,
-        width: float,
+        width: float, centered: bool = False,
     ) -> None:
-        """Hollow points in a beeswarm around each group's center."""
+        """Hollow points in a beeswarm around each group's center.
+
+        *centered*: paired points sit on the group center, where the lines
+        joining each subject's values meet them.
+        """
         look = self.look
         n = len(shown)
         size, edge = look.point_sizes[chart]
@@ -875,7 +899,10 @@ class PlotEngine:
             else:
                 outline = look.point_edge(self._group_color(i))
                 zorder = 3.0
-            offsets = beeswarm(points / data_per_pt, size + edge, look.swarm_gap)
+            offsets = (
+                np.zeros(points.size) if centered
+                else beeswarm(points / data_per_pt, size + edge, look.swarm_gap)
+            )
             ax.scatter(
                 i + np.clip(offsets / pt_per_group, -0.4, 0.4), points,
                 s=size**2, facecolors=face, edgecolors=[outline], linewidths=edge,
