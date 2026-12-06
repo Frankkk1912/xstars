@@ -1,3 +1,8 @@
+<!-- WPS does not wrap two-word labels as Excel does, so each large button is as
+     wide as its label. Short labels are padded with non-breaking spaces (kept by
+     the zero-width spaces, which WPS does not trim) to about the width of
+     "Quick Run", so the icons sit evenly. Menus are padded on the left only, to
+     keep the arrow next to the name. -->
 <customUI xmlns="http://schemas.microsoft.com/office/2006/01/customui" onLoad="OnAddinLoad">
     <ribbon startFromScratch="false">
         <tabs>
@@ -8,9 +13,9 @@
                 </group>
                 <group id="xstarsPresetsGroup" label="Experiment Presets">
                     <button id="xstarsWB" label="Western Blot" screentip="WB 条带灰度 → 倍数归一化" onAction="OnAction" getImage="GetImage" size="large"/>
-                    <button id="xstarsQPCR" label="qPCR" screentip="Ct 值 → ΔΔCt 相对定量" onAction="OnAction" getImage="GetImage" size="large"/>
-                    <button id="xstarsCCK8" label="CCK-8" screentip="OD → 存活率 % 与 IC50" onAction="OnAction" getImage="GetImage" size="large"/>
-                    <button id="xstarsELISA" label="ELISA" screentip="标准曲线 → 样本浓度" onAction="OnAction" getImage="GetImage" size="large"/>
+                    <button id="xstarsQPCR" label="&#8203;&#160;&#160;&#160;&#160;qPCR&#160;&#160;&#160;&#160;&#8203;" screentip="Ct 值 → ΔΔCt 相对定量" onAction="OnAction" getImage="GetImage" size="large"/>
+                    <button id="xstarsCCK8" label="&#8203;&#160;&#160;&#160;CCK-8&#160;&#160;&#160;&#8203;" screentip="OD → 存活率 % 与 IC50" onAction="OnAction" getImage="GetImage" size="large"/>
+                    <button id="xstarsELISA" label="&#8203;&#160;&#160;&#160;&#160;ELISA&#160;&#160;&#160;&#160;&#8203;" screentip="标准曲线 → 样本浓度" onAction="OnAction" getImage="GetImage" size="large"/>
                 </group>
                 <group id="xstarsToolsGroup" label="Tools">
                     <button id="xstarsTransform" label="Transform Only" screentip="只做数据转换，不出图" onAction="OnAction" getImage="GetImage" size="large"/>
@@ -18,19 +23,19 @@
                     <button id="xstarsExport" label="Export Image" screentip="重渲染 XSTARS 图或导出选中图片" onAction="OnAction" getImage="GetImage" size="large"/>
                 </group>
                 <group id="xstarsFigureGroup" label="Figure">
-                    <menu id="xstarsFigureStyleMenu" label="Style" screentip="组的填充方式和图框" getImage="GetImage" size="large">
+                    <menu id="xstarsFigureStyleMenu" label="&#8203;&#160;&#160;&#160;&#160;&#160;&#160;Style" screentip="组的填充方式和图框" getImage="GetImage" size="large">
                         <button id="xstarsStyleTint" label="Tint" onAction="OnAction"/>
                         <button id="xstarsStyleOpen" label="Open" onAction="OnAction"/>
                         <button id="xstarsStyleSolid" label="Solid" onAction="OnAction"/>
                         <button id="xstarsFrameOn" label="Frame On" onAction="OnAction"/>
                         <button id="xstarsFrameOff" label="Frame Off" onAction="OnAction"/>
                     </menu>
-                    <menu id="xstarsFigureSizeMenu" label="Size" screentip="论文、标准或幻灯片用的字号和线宽" getImage="GetImage" size="large">
+                    <menu id="xstarsFigureSizeMenu" label="&#8203;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;Size" screentip="论文、标准或幻灯片用的字号和线宽" getImage="GetImage" size="large">
                         <button id="xstarsSizePaper" label="Paper" onAction="OnAction"/>
                         <button id="xstarsSizeStandard" label="Standard" onAction="OnAction"/>
                         <button id="xstarsSizeSlides" label="Slides" onAction="OnAction"/>
                     </menu>
-                    <menu id="xstarsFigurePaletteMenu" label="Palette" screentip="组的配色" getImage="GetImage" size="large">
+                    <menu id="xstarsFigurePaletteMenu" label="&#8203;&#160;&#160;Palette" screentip="组的配色" getImage="GetImage" size="large">
                         <button id="xstarsFigurePaletteXSTARS" label="XSTARS" onAction="OnAction"/>
                         <button id="xstarsFigurePaletteColorblind" label="Colorblind" onAction="OnAction"/>
                         <button id="xstarsFigurePaletteGray" label="Gray" onAction="OnAction"/>
@@ -41,7 +46,7 @@
                     <button id="xstarsResetSettings" label="Reset Settings" screentip="删除保存的设置，恢复默认" onAction="OnAction" getImage="GetImage" size="large"/>
                 </group>
                 <group id="xstarsHelpGroup" label="Help">
-                    <button id="xstarsAbout" label="About" screentip="XSTARS 版本与信息" onAction="OnAction" getImage="GetImage" size="large"/>
+                    <button id="xstarsAbout" label="&#8203;&#160;&#160;&#160;About&#160;&#160;&#160;&#8203;" screentip="XSTARS 版本与信息" onAction="OnAction" getImage="GetImage" size="large"/>
                 </group>
             </tab>
         </tabs>

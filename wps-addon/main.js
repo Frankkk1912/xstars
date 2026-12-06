@@ -356,8 +356,8 @@
     if (!url || !host) {
       return false;
     }
-    const scale = root.devicePixelRatio || 1;
-    host.ShowDialog(url, "About XSTARS", Math.round(420 * scale), Math.round(340 * scale), true);
+    // WPS scales the size by the display's own factor.
+    host.ShowDialog(url, "About XSTARS", 460, 300, true);
     return true;
   }
 

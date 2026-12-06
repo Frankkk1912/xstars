@@ -803,6 +803,18 @@ test("ADDIN_VERSION matches package.json and the ribbon has an About button", ()
   assert.match(ribbon, /<button id="xstarsAbout"[^>]*onAction="OnAction"/);
 });
 
+test("short WPS ribbon labels are padded so the icons sit evenly", () => {
+  const ribbon = fs.readFileSync(path.join(__dirname, "..", "ribbon.xml"), "utf8");
+  const label = (id) => ribbon.match(new RegExp(`id="${id}" label="([^"]*)"`))[1];
+  for (const id of ["xstarsQPCR", "xstarsCCK8", "xstarsELISA", "xstarsAbout"]) {
+    assert.match(label(id), /^&#8203;(&#160;)+[^&]+(&#160;)+&#8203;$/);
+  }
+  for (const id of ["xstarsFigureStyleMenu", "xstarsFigureSizeMenu", "xstarsFigurePaletteMenu"]) {
+    assert.match(label(id), /^&#8203;(&#160;)+[A-Za-z]+$/);
+  }
+  assert.equal(label("xstarsQuickRun"), "Quick Run");
+});
+
 test("every ribbon control runs a command and has its own icon", () => {
   const fs = require("node:fs");
   const path = require("node:path");
