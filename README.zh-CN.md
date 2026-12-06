@@ -210,7 +210,7 @@
 3. 打开 Excel → 功能区出现 **XSTARS** 选项卡
 4. 选中数据（含表头）→ 点击 **Run** 🎉
 
-> 💡 **第一次使用？** 打开安装包附带的 `XSTARS_Templates.xlsx`，里面已预置了覆盖所有图表类型和实验预设的示例数据——在任意 Sheet 上直接点击 Run，即可看到 XSTARS 的完整效果。
+> 💡 **第一次使用？** 从 [最新 Release](https://github.com/Frankkk1912/xstars/releases/latest) 下载 `XSTARS_Templates_v1.6.0.xlsx`，里面已预置了覆盖所有图表类型和实验预设的示例数据——在任意 Sheet 上直接点击 Run，即可看到 XSTARS 的完整效果。
 
 ### 方式 B：📑 Windows WPS Office 支持
 

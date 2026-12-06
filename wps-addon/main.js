@@ -327,21 +327,46 @@
     }
   }
 
+  const ABOUT_LINES = [
+    "Quick statistical analysis and publication-quality",
+    "visualization inside Excel & WPS.",
+    "",
+    "Author: Yuxing Dai (Frank) -- SYSU",
+    "License: MIT",
+    "https://github.com/Frankkk1912/xstars",
+  ];
+
+  function aboutDialogUrl(statusMessage) {
+    const base = root.location && root.location.href;
+    if (!base) {
+      return null;
+    }
+    const url = new URL("assets/about.html", base);
+    url.searchParams.set("service", statusMessage || "");
+    url.searchParams.set("addin", ADDIN_VERSION);
+    return url.href;
+  }
+
+  // WPS alert() always shows a warning icon, so About opens its own page when it can.
+  function showAboutDialog(application, statusMessage) {
+    const url = aboutDialogUrl(statusMessage);
+    const host = root.wps && typeof root.wps.ShowDialog === "function"
+      ? root.wps
+      : application && typeof application.ShowDialog === "function" ? application : null;
+    if (!url || !host) {
+      return false;
+    }
+    const scale = root.devicePixelRatio || 1;
+    host.ShowDialog(url, "About XSTARS", Math.round(420 * scale), Math.round(340 * scale), true);
+    return true;
+  }
+
   async function runAbout() {
     const result = await runCommand("run_about", { selection: null });
     const plan = result && result.response && result.response.writebackPlan;
-    if (plan && typeof root.alert === "function") {
-      root.alert([
-        plan.statusMessage,
-        `WPS 加载项 v${ADDIN_VERSION}`,
-        "",
-        "Quick statistical analysis and publication-quality",
-        "visualization inside Excel & WPS.",
-        "",
-        "Author: Yuxing Dai (Frank) -- SYSU",
-        "License: MIT",
-        "https://github.com/Frankkk1912/xstars",
-      ].join("\n"));
+    if (plan && !showAboutDialog(root.Application, plan.statusMessage) &&
+        typeof root.alert === "function") {
+      root.alert([plan.statusMessage, `WPS 加载项 v${ADDIN_VERSION}`, "", ...ABOUT_LINES].join("\n"));
     }
     return result;
   }

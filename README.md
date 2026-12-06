@@ -209,7 +209,7 @@ Save figures as **PNG**, **TIFF**, **SVG**, or **PDF** — with custom DPI up to
 3. Open Excel → you'll see the **XSTARS** tab in the ribbon
 4. Select your data (with headers) → click **Run** 🎉
 
-> 💡 **New to XSTARS?** Open `XSTARS_Templates.xlsx` (included in the installer) for ready-to-run example datasets covering every chart type and experiment preset — just click Run on any sheet to see XSTARS in action.
+> 💡 **New to XSTARS?** Download `XSTARS_Templates_v1.6.0.xlsx` from the [latest release](https://github.com/Frankkk1912/xstars/releases/latest) for ready-to-run example datasets covering every chart type and experiment preset — just click Run on any sheet to see XSTARS in action.
 
 ### Option B: 📑 WPS Office Support (Windows)
 

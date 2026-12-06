@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>About XSTARS</title>
+    <style>
+      html, body { margin: 0; height: 100%; }
+      body {
+        font: 14px/1.5 "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif;
+        color: #2b2f36; background: #fff; display: flex; flex-direction: column;
+      }
+      main { flex: 1; padding: 24px 28px 8px; display: flex; gap: 18px; }
+      img { width: 48px; height: 48px; flex: none; }
+      h1 { margin: 0; font-size: 20px; font-weight: 600; }
+      .versions { margin: 2px 0 14px; color: #5f6773; font-size: 13px; }
+      p { margin: 0 0 10px; }
+      dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; font-size: 13px; }
+      dt { color: #5f6773; }
+      dd { margin: 0; }
+      a { color: #2f6fd6; text-decoration: none; }
+      footer { padding: 12px 20px 18px; text-align: right; }
+      button {
+        min-width: 84px; padding: 6px 16px; font: inherit; color: #fff;
+        background: #2f6fd6; border: 0; border-radius: 4px; cursor: pointer;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <img src="about.svg" alt="" />
+      <div>
+        <h1>XSTARS</h1>
+        <div class="versions"><span id="service"></span><br /><span id="addin"></span></div>
+        <p>Quick statistical analysis and publication-quality visualization inside Excel &amp; WPS.</p>
+        <dl>
+          <dt>Author</dt><dd>Yuxing Dai (Frank), SYSU</dd>
+          <dt>License</dt><dd>MIT</dd>
+          <dt>Source</dt><dd><a href="https://github.com/Frankkk1912/xstars" target="_blank">github.com/Frankkk1912/xstars</a></dd>
+        </dl>
+      </div>
+    </main>
+    <footer><button id="ok" type="button" autofocus>OK</button></footer>
+    <script>
+      const params = new URLSearchParams(location.search);
+      document.getElementById("service").textContent = params.get("service") || "";
+      document.getElementById("addin").textContent = "WPS add-in v" + (params.get("addin") || "");
+      document.getElementById("ok").addEventListener("click", () => window.close());
+      document.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === "Escape") window.close();
+      });
+    </script>
+  </body>
+</html>

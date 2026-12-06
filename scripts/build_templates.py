@@ -18,7 +18,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "XSTARS_Templates.xlsx"
-VERSION = "1.6"
+VERSION = "1.6.0"
 # Columns from one example to the next, so results do not run into each other.
 BLOCK_COLUMNS = 9
 FONT_SIZE = 12
@@ -454,10 +454,8 @@ SHEET_GUIDE = {
 
 STATISTICS = [
     ("Test", False,
-     ("Names the test it runs. Auto shows its pick, e.g. Auto (One-way ANOVA). "
-     "2 groups: Unpaired t-test, Welch's t-test, Mann-Whitney. 3+ groups: "
-     "One-way ANOVA, Welch's ANOVA, Kruskal-Wallis. Paired: Paired t-test or "
-     "Repeated-measures ANOVA, Wilcoxon or Friedman."),
+     ("Lists the tests by name for the number of groups and Paired; Auto shows "
+     "its pick, e.g. Auto (One-way ANOVA)."),
      "直接写出检验名称，Auto 后面括号里是它会用的检验。"),
     ("Data type", True,
      ("Auto-detect (default), Continuous, Ordinal (scores). On scores Auto runs "
@@ -477,151 +475,176 @@ STATISTICS = [
 ]
 
 
-def build(path: Path = OUTPUT) -> Path:
-    from openpyxl import Workbook
+def _start_here(ws) -> None:
+    """The README sheet: a banner, then sections of label / English / 中文 rows."""
     from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
-    from openpyxl.utils import get_column_letter
 
-    accent = "1F4E79"
-    title_font = Font(bold=True, size=20, color=accent)
-    h2 = Font(bold=True, size=15, color=accent)
-    bold = Font(bold=True)
-    muted = Font(color="595959")
-    new_font = Font(bold=True, color="C00000")
-    head_fill = PatternFill("solid", fgColor="DCE6F1")
-    note_fill = PatternFill("solid", fgColor="FFF2CC")
-    thin = Side(style="thin", color="8EA9C1")
-    head_border = Border(bottom=thin)
-    wrap = Alignment(wrap_text=True, vertical="top")
+    accent, ink, gray, line = "1F4E79", "262B33", "6B7480", "D9DEE5"
+    red, link = "C0392B", "0563C1"
+    band = PatternFill("solid", fgColor=accent)
+    top = Alignment(vertical="center", wrap_text=True)
+    rule = Border(bottom=Side(style="thin", color=line))
+    heavy = Border(bottom=Side(style="medium", color=accent))
+    chars_per_line = 88
 
-    wb = Workbook()
-    start = wb.active
-    start.title = "Start Here"
-    start.sheet_view.showGridLines = False
-    for col, width in zip("ABCDE", (2, 20, 34, 62, 52)):
-        start.column_dimensions[col].width = width
-
+    ws.title = "Start Here"
+    ws.sheet_view.showGridLines = False
+    for col, width in zip("ABCDE", (3, 3, 34, 92, 3)):
+        ws.column_dimensions[col].width = width
     row = 2
-    start.cell(row, 2, f"XSTARS {VERSION} · Templates").font = title_font
-    row += 1
-    start.cell(row, 2, "Every sheet is a worked example. Select a table, header row "
-               "included, click a button on the XSTARS tab, and the figure and the "
-               "statistics appear under the data.").font = muted
-    row += 1
-    start.cell(row, 2, "每个工作表都是一个示例：选中表格（含表头）→ 点 XSTARS 选项卡上的按钮 → "
-               "图和统计表出现在数据下方。").font = muted
-    row += 2
 
-    def heading(text: str) -> None:
-        nonlocal row
-        start.cell(row, 2, text).font = h2
-        row += 1
+    def fill_row(r: int, fill, height: float) -> None:
+        ws.row_dimensions[r].height = height
+        for c in range(2, 5):
+            ws.cell(r, c).fill = fill
 
-    def table_head(*labels: str) -> None:
-        nonlocal row
-        for i, label in enumerate(labels):
-            cell = start.cell(row, 2 + i, label)
-            cell.font = bold
-            cell.fill = head_fill
-            cell.border = head_border
-        row += 1
-
-    def table_row(values: list, new: bool = False, height: float | None = None) -> None:
-        nonlocal row
-        for i, value in enumerate(values):
-            cell = start.cell(row, 2 + i, value)
-            cell.alignment = wrap
-        if new:
-            start.cell(row, 2).font = new_font
-        if height:
-            start.row_dimensions[row].height = height
-        row += 1
-
-    heading("New in 1.6  ·  1.6 新功能")
-    for en, zh in [
-        ("Figure group on the ribbon: Style, Size and Palette menus.",
-         "功能区新增 Figure 组：Style、Size、Palette 菜单。"),
-        (("Statistics: the Test list names the tests; new Data type choice; "
-         "scores get the rank tests."),
-         "统计：Test 列表直接写检验名称；新增 Data type；评分数据自动用秩和检验。"),
-        ("WPS: the XSTARS tab now matches Excel's.",
-         "WPS：XSTARS 选项卡与 Excel 一致。"),
-        ("New sheets: Scores and Figure Look.", "新增示例表：Scores 和 Figure Look。"),
+    fill_row(row, band, 12)
+    fill_row(row + 1, band, 38)
+    fill_row(row + 2, band, 24)
+    fill_row(row + 3, band, 12)
+    ws.cell(row + 1, 3, f"XSTARS {VERSION}").font = Font(bold=True, size=24, color="FFFFFF")
+    ws.cell(row + 2, 3, "Templates  ·  示例工作簿").font = Font(size=13, color="FFFFFF")
+    row += 5
+    for text, font in [
+        (("Every sheet is a worked example. Select a table, header row included, click a "
+          "button on the XSTARS tab, and the figure and the statistics appear under the data."),
+         Font(size=12, color=ink)),
+        (("每个工作表都是一个示例：选中表格（含表头），点 XSTARS 选项卡上的按钮，"
+          "图和统计表就会出现在数据下方。"), Font(size=11, color=gray)),
     ]:
-        table_row(["★", en, None, zh], new=True)
-        start.merge_cells(start_row=row - 1, start_column=3, end_row=row - 1, end_column=4)
-    row += 1
+        ws.merge_cells(start_row=row, start_column=3, end_row=row, end_column=4)
+        cell = ws.cell(row, 3, text)
+        cell.font, cell.alignment = font, top
+        row += 1
 
-    heading("Three steps  ·  三步上手")
+    def section(en: str, zh: str) -> None:
+        nonlocal row
+        ws.row_dimensions[row].height = 16
+        row += 1
+        ws.row_dimensions[row].height = 30
+        ws.cell(row, 2).fill = band
+        ws.cell(row, 3, f"{en}   ·   {zh}").font = Font(bold=True, size=15, color=accent)
+        for c in (3, 4):
+            ws.cell(row, c).border = heavy
+            ws.cell(row, c).alignment = Alignment(vertical="center")
+        row += 1
+
+    def group(label: str) -> None:
+        nonlocal row
+        ws.row_dimensions[row].height = 24
+        cell = ws.cell(row, 3, label.upper())
+        cell.font = Font(bold=True, size=10, color=gray)
+        cell.alignment = Alignment(vertical="bottom")
+        row += 1
+
+    def item(label: str, en: str, zh: str, new: bool = False, target: str | None = None) -> None:
+        nonlocal row
+        if new:
+            ws.cell(row, 2, "★").font = Font(bold=True, color=red)
+        cell = ws.cell(row, 3, label)
+        cell.font = Font(bold=True, size=12, color=link if target else ink,
+                         underline="single" if target else None)
+        if target:
+            cell.hyperlink = f"#'{target}'!A1"
+        ws.cell(row, 4, en).font = Font(size=12, color=ink)
+        ws.row_dimensions[row].height = 20 * -(-len(en) // chars_per_line) + 2
+        ws.cell(row + 1, 4, zh).font = Font(size=11, color=gray)
+        ws.row_dimensions[row + 1].height = 20
+        for r in (row, row + 1):
+            for c in (2, 3, 4):
+                ws.cell(r, c).alignment = Alignment(vertical="top", wrap_text=True)
+        for c in (3, 4):
+            ws.cell(row + 1, c).border = rule
+        row += 2
+
+    section(f"New in {VERSION}", "新功能")
+    for label, en, zh in [
+        ("Figure menus", "Style, Size and Palette on the ribbon change the look of the next figure.",
+         "功能区新增 Style、Size、Palette 菜单，改变下一张图的外观。"),
+        ("Statistics tab", ("Its own tab in the settings window; the Test list names the "
+                            "tests, and scores get the rank tests."),
+         "设置窗口里单独的统计选项卡；Test 列表直接写检验名称，评分数据自动用秩和检验。"),
+        ("Paired lines", "With Paired ticked, each subject's values are joined by a line.",
+         "勾选 Paired 后，同一个体的数值用线连起来。"),
+        ("Layout", "The figure comes first under the data, then the statistics table.",
+         "结果写在数据下方：先图，后统计表。"),
+        ("WPS", "The XSTARS tab in WPS matches Excel's.", "WPS 的 XSTARS 选项卡与 Excel 一致。"),
+    ]:
+        item(label, en, zh, new=True)
+
+    section("Three steps", "三步上手")
     for n, en, zh in [
         ("1", "Select the table, header row included.", "选中表格，包括第一行表头。"),
-        ("2", ("XSTARS tab → Run Analysis to choose the chart and the test, or "
-              "Quick Run to repeat the last choices."),
-         "XSTARS 选项卡 → Run Analysis 选择图表和检验；或 Quick Run 沿用上次的选择。"),
-        ("3", ("The figure and the statistics table appear under the data. "
-              "Export Image saves the selected figure."),
+        ("2", ("On the XSTARS tab click Run Analysis to choose the chart and the test, "
+               "or Quick Run to repeat the last choices."),
+         "在 XSTARS 选项卡点 Run Analysis 选择图表和检验；或点 Quick Run 沿用上次的选择。"),
+        ("3", ("The figure and the statistics appear under the data. "
+               "Export Image saves the selected figure."),
          "图和统计表出现在数据下方；Export Image 导出选中的图。"),
     ]:
-        table_row([n, en, None, zh])
-        start.merge_cells(start_row=row - 1, start_column=3, end_row=row - 1, end_column=4)
-    row += 1
+        item(f"Step {n}", en, zh)
 
-    heading("Example sheets  ·  示例表")
-    table_head("Sheet", "Try", "", "试一试")
-    start.merge_cells(start_row=row - 1, start_column=3, end_row=row - 1, end_column=4)
+    section("Example sheets", "示例表")
     for sheet in SHEETS:
         en, zh = SHEET_GUIDE[sheet.name]
-        label = f"{sheet.name}  ★" if sheet.new else sheet.name
-        table_row([label, en, None, zh], new=sheet.new)
-        start.merge_cells(start_row=row - 1, start_column=3, end_row=row - 1, end_column=4)
-        link = start.cell(row - 1, 2)
-        link.hyperlink = f"#'{sheet.name}'!A1"
-        if not sheet.new:
-            link.font = Font(color="0563C1", underline="single")
-        else:
-            link.font = Font(bold=True, color="C00000", underline="single")
-    row += 1
+        item(sheet.name, en, zh, new=sheet.new, target=sheet.name)
 
-    heading("The XSTARS tab  ·  功能区")
-    table_head("Group", "Button", "What it does", "作用")
-    for group, button, new, en, zh in RIBBON:
-        table_row([group, button, en, zh])
-        if new:
-            start.cell(row - 1, 3).font = new_font
-            start.cell(row - 1, 3).value = f"{button}  ★"
-    row += 1
+    section("The XSTARS tab", "功能区")
+    current = None
+    for name, button, new, en, zh in RIBBON:
+        if name != current:
+            group(name)
+            current = name
+        item(button, en, zh, new=new)
 
-    heading("Statistics tab (Run Analysis)  ·  统计设置")
-    table_head("Choice", "", "What it does", "说明")
-    for name, new, en, zh in STATISTICS:
-        lines = -(-len(en) // 68)
-        table_row([f"{name}  ★" if new else name, None, en, zh], new=new,
-                  height=18 * lines + 6)
-        start.merge_cells(start_row=row - 1, start_column=2, end_row=row - 1, end_column=3)
-    row += 1
-
-    heading("Settings window tabs  ·  设置窗口")
+    section("Settings window", "设置窗口")
     for tab, en, zh in [
         ("Preset", "Western Blot, qPCR, CCK-8, ELISA and their options.",
          "WB、qPCR、CCK-8、ELISA 及其选项。"),
         ("Statistics", ("Data type, test, post-hoc, comparisons, Paired, brackets, "
-         "star or p-value labels."),
+                        "star or p-value labels."),
          "数据类型、检验、事后检验、比较方式、配对、显著性标注。"),
         ("Figure", "Chart type (Bar, Violin, Box, Line), error bars, title, y-axis label.",
          "图表类型（Bar、Violin、Box、Line）、误差线、标题、纵轴标签。"),
-        ("Theme", ("Style, Frame, Data points, Size, Palette (Style, Size and "
-         "Palette are also on the ribbon)."),
-         "Style、Frame、Data points（散点）、Size、Palette（功能区上也有）。"),
+        ("Theme", "Style, Frame, Data points, Size, Palette.",
+         "Style、Frame、Data points（散点）、Size、Palette。"),
         ("Export", "Format, DPI and folder.", "格式、DPI 和保存位置。"),
     ]:
-        table_row([tab, en, None, zh])
-        start.merge_cells(start_row=row - 1, start_column=3, end_row=row - 1, end_column=4)
+        item(tab, en, zh)
+
+    section("Statistics choices", "统计选项")
+    for name, new, en, zh in STATISTICS:
+        item(name, en, zh, new=new)
+
     row += 1
-    note = start.cell(row, 2, "Settings are kept between sessions. The test choice and "
-                      "Data type belong to one data set and are not kept as defaults.")
-    note.font = muted
-    row += 1
-    start.cell(row, 2, "设置会保存；但检验方法和 Data type 只对当前数据有效，不作为默认值保存。").font = muted
+    for text, size in [
+        (("Settings are kept between sessions. The test and Data type belong to one data "
+          "set and are not kept as defaults."), 11),
+        ("设置会保存；但检验方法和 Data type 只对当前数据有效，不作为默认值保存。", 11),
+    ]:
+        ws.merge_cells(start_row=row, start_column=3, end_row=row, end_column=4)
+        cell = ws.cell(row, 3, text)
+        cell.font, cell.alignment = Font(size=size, italic=True, color=gray), top
+        row += 1
+    ws.print_area = f"A1:E{row}"
+
+
+def build(path: Path = OUTPUT) -> Path:
+    from openpyxl import Workbook
+    from openpyxl.styles import Border, Font, PatternFill, Side
+    from openpyxl.utils import get_column_letter
+
+    accent = "1F4E79"
+    h2 = Font(bold=True, size=15, color=accent)
+    bold = Font(bold=True)
+    muted = Font(color="595959")
+    head_fill = PatternFill("solid", fgColor="DCE6F1")
+    note_fill = PatternFill("solid", fgColor="FFF2CC")
+    thin = Side(style="thin", color="8EA9C1")
+    head_border = Border(bottom=thin)
+
+    wb = Workbook()
+    _start_here(wb.active)
 
     for spec in SHEETS:
         ws = wb.create_sheet(spec.name)
@@ -665,6 +688,8 @@ def build(path: Path = OUTPUT) -> Path:
     for ws in wb.worksheets:
         ws.sheet_format.defaultRowHeight = ROW_HEIGHT
         ws.sheet_format.customHeight = True
+        if ws.title == "Start Here":  # sized by _start_here
+            continue
         for row_cells in ws.iter_rows():
             for cell in row_cells:
                 if cell.value is not None and (cell.font.sz or 11) <= 11:
