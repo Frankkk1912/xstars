@@ -101,6 +101,21 @@ class StatsMethod(Enum):
     NONPARAMETRIC = "nonparametric"
 
 
+class DataType(Enum):
+    """What the values measure, which decides what Auto runs (from 1.6)."""
+
+    AUTO = "auto"  # ordinal when the values look like scores, else continuous
+    CONTINUOUS = "continuous"
+    ORDINAL = "ordinal"  # scores and grades: Auto runs the rank tests
+
+
+DATA_TYPE_LABELS: dict[DataType, str] = {
+    DataType.AUTO: "Auto-detect",
+    DataType.CONTINUOUS: "Continuous",
+    DataType.ORDINAL: "Ordinal (scores)",
+}
+
+
 class PostHoc(Enum):
     """Multiple-comparison test that follows the omnibus test (3+ groups)."""
 
@@ -137,9 +152,11 @@ POSTHOC_LABELS: dict[PostHoc, str] = {
 
 # The analysis rules a figure was made with. Figures keep their rules when
 # they are rebuilt or exported again; new analyses use the current ones.
-ANALYSIS_VERSION = "1.5.1"
+ANALYSIS_VERSION = "1.6"
 # Figures that do not record a version were made before 1.5.1.
 LEGACY_ANALYSIS_VERSION = "1.5.0"
+# Rules before 1.6, when Auto ran the same tests on scores as on measurements.
+_BEFORE_ORDINAL = frozenset({LEGACY_ANALYSIS_VERSION, "1.5.1"})
 
 
 def auto_method(version: str = ANALYSIS_VERSION) -> StatsMethod:
@@ -171,15 +188,25 @@ def keeps_zero_standards(version: str = ANALYSIS_VERSION) -> bool:
     return version != LEGACY_ANALYSIS_VERSION
 
 
+def detects_ordinal(version: str = ANALYSIS_VERSION) -> bool:
+    """Whether Auto-detect may treat the values as scores under *version*.
+
+    From 1.6 Auto runs the rank tests on values that look like scores.
+    Figures made earlier keep the tests they were drawn with.
+    """
+    return version not in _BEFORE_ORDINAL
+
+
 def posthoc_choices(
-    method: StatsMethod, paired: bool, vs_control: bool
+    method: StatsMethod, paired: bool, vs_control: bool, ordinal: bool = False
 ) -> list[PostHoc]:
     """Multiple-comparison tests that fit *method*; the first is recommended.
 
-    For Auto these are the choices of the current Auto method.
+    For Auto these are the choices of the current Auto method, which runs
+    the rank tests when the data are *ordinal*.
     """
     if method is StatsMethod.AUTO:
-        method = auto_method()
+        method = StatsMethod.NONPARAMETRIC if ordinal else auto_method()
     if method is StatsMethod.NONPARAMETRIC:
         return [PostHoc.DUNN]
     if paired:
@@ -305,6 +332,7 @@ class PrismConfig:
     # are not saved as defaults for the next analysis.
     paired: bool = False
     stats_method: StatsMethod = StatsMethod.AUTO
+    data_type: DataType = DataType.AUTO
     posthoc: PostHoc = PostHoc.AUTO
     comparisons: ComparisonMode = ComparisonMode.AUTO
     alpha: float = 0.05
@@ -419,6 +447,7 @@ class PrismConfig:
             "look_version",
             "paired",
             "stats_method",
+            "data_type",
             "posthoc",
             "comparisons",
             "control_group",
@@ -487,6 +516,7 @@ class PrismConfig:
                 "look_version",
                 "paired",
                 "stats_method",
+                "data_type",
                 "posthoc",
                 "comparisons",
                 "control_group",

@@ -3,7 +3,13 @@ import sys
 import numpy as np
 import pandas as pd
 import scikit_posthocs as sp
-from xstars.config import PrismConfig, StatsMethod as M, PostHoc as P, ComparisonMode as C
+from xstars.config import DataType, StatsMethod as M, PostHoc as P, ComparisonMode as C
+from xstars.config import PrismConfig as _PrismConfig
+
+
+def PrismConfig(**kw):
+    # R has no score detection: Auto runs the tests for measurements.
+    return _PrismConfig(data_type=DataType.CONTINUOUS, **kw)
 from xstars.stats_engine import StatsEngine, _welch_anova
 
 data = pd.read_csv(sys.argv[1]); ref = pd.read_csv(sys.argv[2]).fillna("")

@@ -20,10 +20,16 @@ import pandas as pd
 from xstars import stats_engine
 from xstars.config import ComparisonMode as C
 from xstars.config import PostHoc as P
-from xstars.config import PrismConfig
+from xstars.config import DataType
+from xstars.config import PrismConfig as _PrismConfig
 from xstars.config import StatsMethod as M
 from xstars.exact import wilcoxon_exact_p
 from xstars.stats_engine import StatsEngine
+
+
+def PrismConfig(**settings):
+    # Prism has no score detection: Auto runs the tests for measurements.
+    return _PrismConfig(data_type=DataType.CONTINUOUS, **settings)
 
 # Prism analysis -> XSTARS settings, Prism's overall-test section and statistic
 ANALYSES = {

@@ -23,6 +23,7 @@ from .config import ExperimentPreset, PrismConfig
 from .error_log import log_error
 from .last_run import clear_last_run, quick_run_config, quick_status
 from .data_handler import DataHandler
+from .data_type import frame_looks_ordinal
 from .plot_engine import PlotEngine, canvas_export_options, export_figure
 from .stats_engine import StatsEngine
 from .ui_dialog import SettingsDialog, SelectionSummary, TransformOnlyDialog
@@ -760,7 +761,8 @@ def _analysis_settings(book: Any, preset_type: ExperimentPreset | None = None):
         label = f"{sel.sheet.name}!{sel.address}"
         return SelectionSummary(groups, handler.group_sizes(frame), label,
                                 labels is not None, (labels, frame, sel.sheet, sel),
-                                row_labels=[] if labels is None else list(labels))
+                                row_labels=[] if labels is None else list(labels),
+                                looks_ordinal=frame_looks_ordinal(frame))
 
     initial = read_summary(selection) if selection is not None else None
     if initial is not None:
@@ -793,6 +795,7 @@ def _analysis_settings(book: Any, preset_type: ExperimentPreset | None = None):
         initial.group_names if initial else [], initial.group_sizes if initial else {},
         base_config=base_config, selection_label=initial.label if initial else None,
         request_selection=provider, row_labels=initial.row_labels if initial else None,
+        looks_ordinal=initial.looks_ordinal if initial else False,
     )
     dialog.selected_payload = initial.payload if initial else None
     config = dialog.show()

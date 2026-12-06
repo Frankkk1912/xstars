@@ -31,6 +31,7 @@ from ..config import (
     PrismConfig,
 )
 from ..data_handler import DataHandler
+from ..data_type import frame_looks_ordinal
 from ..error_log import log_error
 from ..figure_settings import FIGURE_COMMANDS, apply_figure_setting
 from ..last_run import clear_last_run, quick_run_config, quick_status
@@ -272,7 +273,8 @@ def _dialog_config(
                                 DataHandler.group_sizes(frame),
                                 f"{payload.sheet}!{payload.address}",
                                 labels is not None, payload,
-                                row_labels=[] if labels is None else list(labels))
+                                row_labels=[] if labels is None else list(labels),
+                                looks_ordinal=frame_looks_ordinal(frame))
 
     initial = summary(selection) if selection is not None else None
 
@@ -293,6 +295,7 @@ def _dialog_config(
         selection_label=initial.label if initial else None,
         request_selection=provider if interaction_enabled or selection is None else None,
         row_labels=initial.row_labels if initial else None,
+        looks_ordinal=initial.looks_ordinal if initial else False,
     )
     dialog.selected_payload = selection
     chosen = dialog.show()
