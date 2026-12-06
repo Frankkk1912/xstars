@@ -46,7 +46,7 @@ Leave the `testpypi` environment able to deploy from `main` as well as from tags
 
 1. Merge the release's pull requests to `main`. The tagged commit must contain `.github/workflows/publish.yml`.
 2. Optional TestPyPI dry run, with no PyPI upload: Actions → **Publish to PyPI** → **Run workflow** on `main`. Approve the `testpypi` environment when GitHub asks. The `pypi` job does not run for `workflow_dispatch`.
-3. When the package version in `pyproject.toml` is the version you want to release, tag that commit and push the tag. The tag is `v` followed by that version, for example `v1.5.1`. The workflow rejects a tag that does not match `version` in `pyproject.toml`.
+3. When the package version in `pyproject.toml` is the version you want to release, tag that commit and push the tag. The tag is `v` followed by that version, for example `v1.6.0`. The workflow rejects a tag that does not match `version` in `pyproject.toml`.
 
    ```bash
    git checkout main

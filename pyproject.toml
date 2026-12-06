@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "xstars"
-version = "1.5.1"
+version = "1.6.0"
 description = "Excel and WPS wet-lab statistics and figures for Western blot (WB), qPCR, CCK-8, and ELISA. Not the astronomy XSTAR code."
 readme = "README.pypi.md"
 requires-python = ">=3.10"
