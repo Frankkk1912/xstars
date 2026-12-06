@@ -19,6 +19,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "XSTARS_Templates.xlsx"
 VERSION = "1.6.0"
+REPO_URL = "https://github.com/Frankkk1912/xstars"
 # Columns from one example to the next, so results do not run into each other.
 BLOCK_COLUMNS = 9
 FONT_SIZE = 12
@@ -504,6 +505,10 @@ def _start_here(ws) -> None:
     fill_row(row + 3, band, 12)
     ws.cell(row + 1, 3, f"XSTARS {VERSION}").font = Font(bold=True, size=24, color="FFFFFF")
     ws.cell(row + 2, 3, "Templates  ·  示例工作簿").font = Font(size=13, color="FFFFFF")
+    repo = ws.cell(row + 2, 4, REPO_URL)
+    repo.hyperlink = REPO_URL
+    repo.font = Font(size=12, color="FFFFFF", underline="single")
+    repo.alignment = Alignment(horizontal="right", vertical="center")
     row += 5
     for text, font in [
         (("Every sheet is a worked example. Select a table, header row included, click a "
@@ -537,15 +542,16 @@ def _start_here(ws) -> None:
         cell.alignment = Alignment(vertical="bottom")
         row += 1
 
-    def item(label: str, en: str, zh: str, new: bool = False, target: str | None = None) -> None:
+    def item(label: str, en: str, zh: str, new: bool = False, target: str | None = None,
+             url: str | None = None) -> None:
         nonlocal row
         if new:
             ws.cell(row, 2, "★").font = Font(bold=True, color=red)
         cell = ws.cell(row, 3, label)
-        cell.font = Font(bold=True, size=12, color=link if target else ink,
-                         underline="single" if target else None)
-        if target:
-            cell.hyperlink = f"#'{target}'!A1"
+        cell.font = Font(bold=True, size=12, color=link if target or url else ink,
+                         underline="single" if target or url else None)
+        if target or url:
+            cell.hyperlink = url or f"#'{target}'!A1"
         ws.cell(row, 4, en).font = Font(size=12, color=ink)
         ws.row_dimensions[row].height = 20 * -(-len(en) // chars_per_line) + 2
         ws.cell(row + 1, 4, zh).font = Font(size=11, color=gray)
@@ -615,6 +621,16 @@ def _start_here(ws) -> None:
     section("Statistics choices", "统计选项")
     for name, new, en, zh in STATISTICS:
         item(name, en, zh, new=new)
+
+    section("Help and updates", "帮助与更新")
+    for label, url, en, zh in [
+        ("GitHub", REPO_URL, "Source code, README and documentation.", "源代码、使用说明和文档。"),
+        ("Releases", f"{REPO_URL}/releases", "Installers, release notes and this workbook.",
+         "安装包、更新说明和本示例工作簿。"),
+        ("Issues", f"{REPO_URL}/issues", "Report a problem or ask for a feature.",
+         "反馈问题或提出新功能。"),
+    ]:
+        item(label, en, zh, url=url)
 
     row += 1
     for text, size in [
