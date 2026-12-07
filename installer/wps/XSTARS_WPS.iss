@@ -58,7 +58,7 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 
 [Run]
 Filename: "{app}\service\xstars-wps.exe"; Parameters: "serve"; Description: "启动 XSTARS WPS 本地后台服务"; Flags: nowait postinstall skipifsilent
-Filename: "{app}\service\xstars-wps-helper.exe"; Parameters: "install-page --dir ""{app}\addin\deploy"""; Description: "打开 WPS 加载项安装页面 (推荐首次安装勾选)"; Flags: nowait postinstall unchecked skipifsilent
+Filename: "{app}\service\xstars-wps-helper.exe"; Parameters: "install-page --dir ""{app}\addin\deploy"""; Description: "打开 WPS 加载项安装页面 (首次安装或升级)"; Flags: nowait postinstall skipifsilent
 
 [UninstallRun]
 Filename: "taskkill.exe"; Parameters: "/F /IM xstars-wps.exe /IM xstars-wps-helper.exe"; Flags: runhidden; RunOnceId: "StopXstarsWpsProcesses"
