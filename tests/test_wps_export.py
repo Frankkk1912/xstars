@@ -55,7 +55,9 @@ def test_picture_id_and_payload_json_round_trip_are_bounded_and_pickle_free(tmp_
     payload = load_render_payload(picture_id, artifacts_root=tmp_path / "artifacts")
     assert payload["schemaVersion"] == PAYLOAD_SCHEMA_VERSION
     assert payload["data"]["columns"] == ["Control", "Treatment"]
-    assert payload["figure"] == {"widthInches": 2.0, "heightInches": 1.5}
+    width, height = result.figure.get_size_inches()
+    assert payload["figure"] == {"widthInches": pytest.approx(width),
+                                 "heightInches": pytest.approx(height)}
     if os.name != "nt":
         assert path.stat().st_mode & 0o077 == 0
 
@@ -94,7 +96,8 @@ def test_payload_rerender_writes_four_formats_at_requested_dpi(
         assert output.read_bytes().startswith(b"%PDF")
     else:
         with Image.open(output) as persisted:
-            assert persisted.size == (2 * dpi, round(1.5 * dpi))
+            width, height = result.figure.get_size_inches()
+            assert persisted.size == pytest.approx((width * dpi, height * dpi), abs=1)
             stored = persisted.info.get("dpi")
             assert stored is not None
             assert stored[0] == pytest.approx(dpi, abs=1.0)
@@ -390,6 +393,6 @@ def test_worker_export_fallback_to_auto_name_when_tk_unavailable(tmp_path):
 def test_render_payloads_without_analysis_rules_keep_those_of_1_5_0():
     """An export of a figure made by 1.5.0 runs the same tests as the figure."""
     snapshot = _export._config_snapshot(PrismConfig())
-    assert _export._config_from_snapshot(snapshot).analysis_version == "1.5.1"
+    assert _export._config_from_snapshot(snapshot).analysis_version == "1.6"
     del snapshot["analysis_version"]
     assert _export._config_from_snapshot(snapshot).analysis_version == "1.5.0"

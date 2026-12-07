@@ -9,6 +9,30 @@ from pathlib import Path
 
 DEFAULT_SETTINGS_PATH = Path.home() / ".xstars" / "settings.json"
 
+# The Default journal palette (D3 category10), the default before 1.6.
+DEFAULT_PALETTE: tuple[str, ...] = (
+    "#1F77B4", "#D62728", "#2CA02C", "#FF7F0E",
+    "#9467BD", "#8C564B", "#E377C2", "#7F7F7F",
+    "#BCBD22", "#17BECF",
+)
+# The XSTARS palette: gray for the control, then muted colors. New settings
+# start from it, so the settings window and a program that calls XSTARS draw
+# the same colors.
+XSTARS_PALETTE: tuple[str, ...] = (
+    "#8C9199", "#3A6FB0", "#D65F3C", "#2A9D8F",
+    "#B8860B", "#7B5EA7", "#4AA3D8", "#C0588A",
+)
+
+
+class LookVersion(Enum):
+    """Drawing rules a figure was made with (see ``xstars.look``).
+
+    Saved with each figure so a redraw keeps its original look.
+    """
+
+    V1_5 = "1.5"  # every figure made before XSTARS 1.6
+    V1_6 = "1.6"
+
 
 class BaseTheme(Enum):
     CLASSIC = "classic"  # white bg, no grid, left/bottom spines
@@ -26,8 +50,34 @@ class PalettePreset(Enum):
     COLORBLIND = "colorblind"  # Wong colorblind-safe (overrides base colors)
 
 
+class FigureStyle(Enum):
+    """How groups are filled (from 1.6)."""
+
+    TINT = "tint"  # a light fill of the group color, outlined in the color
+    OPEN = "open"  # no fill, outlined in the group color
+    SOLID = "solid"  # the group color, outlined in near-black
+
+
+class FigureSize(Enum):
+    """Text, lines, points and the plot area, scaled together (from 1.6)."""
+
+    PAPER = "paper"
+    STANDARD = "standard"
+    SLIDES = "slides"
+
+
+FIGURE_SIZE_SCALE: dict[FigureSize, float] = {
+    FigureSize.PAPER: 0.7,
+    FigureSize.STANDARD: 1.0,
+    FigureSize.SLIDES: 1.6,
+}
+
+
 class JournalPalette(Enum):
     DEFAULT = "default"  # D3 category10
+    XSTARS = "xstars"  # gray for the control, then muted colors
+    COLORBLIND = "colorblind"  # Wong, safe for color vision deficiency
+    GRAY = "gray"  # shades of gray, outlined in near-black
     NATURE = "nature"  # Nature Publishing Group
     SCIENCE = "science"  # Science (AAAS)
     CELL = "cell"  # Cell Press
@@ -49,6 +99,21 @@ class StatsMethod(Enum):
     WELCH = "welch"  # parametric, unequal variances
     EQUAL_VARIANCE = "equal_variance"  # parametric, equal variances
     NONPARAMETRIC = "nonparametric"
+
+
+class DataType(Enum):
+    """What the values measure, which decides what Auto runs (from 1.6)."""
+
+    AUTO = "auto"  # ordinal when the values look like scores, else continuous
+    CONTINUOUS = "continuous"
+    ORDINAL = "ordinal"  # scores and grades: Auto runs the rank tests
+
+
+DATA_TYPE_LABELS: dict[DataType, str] = {
+    DataType.AUTO: "Auto-detect",
+    DataType.CONTINUOUS: "Continuous",
+    DataType.ORDINAL: "Ordinal (scores)",
+}
 
 
 class PostHoc(Enum):
@@ -87,9 +152,11 @@ POSTHOC_LABELS: dict[PostHoc, str] = {
 
 # The analysis rules a figure was made with. Figures keep their rules when
 # they are rebuilt or exported again; new analyses use the current ones.
-ANALYSIS_VERSION = "1.5.1"
+ANALYSIS_VERSION = "1.6"
 # Figures that do not record a version were made before 1.5.1.
 LEGACY_ANALYSIS_VERSION = "1.5.0"
+# Rules before 1.6, when Auto ran the same tests on scores as on measurements.
+_BEFORE_ORDINAL = frozenset({LEGACY_ANALYSIS_VERSION, "1.5.1"})
 
 
 def auto_method(version: str = ANALYSIS_VERSION) -> StatsMethod:
@@ -121,15 +188,25 @@ def keeps_zero_standards(version: str = ANALYSIS_VERSION) -> bool:
     return version != LEGACY_ANALYSIS_VERSION
 
 
+def detects_ordinal(version: str = ANALYSIS_VERSION) -> bool:
+    """Whether Auto-detect may treat the values as scores under *version*.
+
+    From 1.6 Auto runs the rank tests on values that look like scores.
+    Figures made earlier keep the tests they were drawn with.
+    """
+    return version not in _BEFORE_ORDINAL
+
+
 def posthoc_choices(
-    method: StatsMethod, paired: bool, vs_control: bool
+    method: StatsMethod, paired: bool, vs_control: bool, ordinal: bool = False
 ) -> list[PostHoc]:
     """Multiple-comparison tests that fit *method*; the first is recommended.
 
-    For Auto these are the choices of the current Auto method.
+    For Auto these are the choices of the current Auto method, which runs
+    the rank tests when the data are *ordinal*.
     """
     if method is StatsMethod.AUTO:
-        method = auto_method()
+        method = StatsMethod.NONPARAMETRIC if ordinal else auto_method()
     if method is StatsMethod.NONPARAMETRIC:
         return [PostHoc.DUNN]
     if paired:
@@ -164,6 +241,7 @@ class ExperimentPreset(Enum):
 class ChartType(Enum):
     BAR_SCATTER = "bar_scatter"
     VIOLIN = "violin"
+    BOX = "box"  # from 1.6
     LINE = "line"
 
 
@@ -254,6 +332,7 @@ class PrismConfig:
     # are not saved as defaults for the next analysis.
     paired: bool = False
     stats_method: StatsMethod = StatsMethod.AUTO
+    data_type: DataType = DataType.AUTO
     posthoc: PostHoc = PostHoc.AUTO
     comparisons: ComparisonMode = ComparisonMode.AUTO
     alpha: float = 0.05
@@ -277,7 +356,12 @@ class PrismConfig:
     journal_preset: JournalPreset = JournalPreset.NONE
     base_theme: BaseTheme = BaseTheme.CLASSIC
     palette_preset: PalettePreset = PalettePreset.DEFAULT
-    journal_palette: JournalPalette = JournalPalette.DEFAULT
+    journal_palette: JournalPalette = JournalPalette.XSTARS
+    # From 1.6 these three replace the base theme, journal typography and
+    # color style, which only figures made before 1.6 still use.
+    figure_style: FigureStyle = FigureStyle.TINT
+    frame: bool = False  # a box around the plot instead of two axes
+    figure_size: FigureSize = FigureSize.STANDARD
 
     # Figure
     canvas_mode: CanvasMode = CanvasMode.FIXED
@@ -287,19 +371,11 @@ class PrismConfig:
     fig_height: float = 3.5
     dpi: int = 300
 
-    # Colors — default Prism-like palette
-    palette: list[str] = field(
-        default_factory=lambda: [
-            "#1f77b4",
-            "#ff7f0e",
-            "#2ca02c",
-            "#d62728",
-            "#9467bd",
-            "#8c564b",
-            "#e377c2",
-            "#7f7f7f",
-        ]
-    )
+    # Colors
+    palette: list[str] = field(default_factory=lambda: list(XSTARS_PALETTE))
+
+    # Drawing rules. New figures use the current ones; not a saved setting.
+    look_version: LookVersion = LookVersion.V1_6
 
     # Significance display
     show_ns: bool = True  # show "ns" for non-significant pairs
@@ -362,12 +438,16 @@ class PrismConfig:
         d["base_theme"] = self.base_theme.value
         d["palette_preset"] = self.palette_preset.value
         d["journal_palette"] = self.journal_palette.value
+        d["figure_style"] = self.figure_style.value
+        d["figure_size"] = self.figure_size.value
         d["experiment_preset"] = self.experiment_preset.value
         # Drop transient fields that shouldn't persist
         for key in (
             "export_path",
+            "look_version",
             "paired",
             "stats_method",
+            "data_type",
             "posthoc",
             "comparisons",
             "control_group",
@@ -424,6 +504,8 @@ class PrismConfig:
             "base_theme": BaseTheme,
             "palette_preset": PalettePreset,
             "journal_palette": JournalPalette,
+            "figure_style": FigureStyle,
+            "figure_size": FigureSize,
             "experiment_preset": ExperimentPreset,
         }
         kwargs: dict = {}
@@ -431,8 +513,10 @@ class PrismConfig:
         for f in cls.__dataclass_fields__:
             if f in (
                 "export_path",
+                "look_version",
                 "paired",
                 "stats_method",
+                "data_type",
                 "posthoc",
                 "comparisons",
                 "control_group",
@@ -463,4 +547,48 @@ class PrismConfig:
                     except ValueError:
                         val = getattr(defaults, f)
                 kwargs[f] = val
+        if "figure_style" not in raw:
+            _theme_from_before_1_6(kwargs)
         return cls(**kwargs)
+
+
+# Palettes the settings window offers from 1.6.
+FIGURE_PALETTES: tuple[JournalPalette, ...] = (
+    JournalPalette.XSTARS,
+    JournalPalette.COLORBLIND,
+    JournalPalette.GRAY,
+    JournalPalette.NATURE,
+    JournalPalette.LANCET,
+    JournalPalette.NEJM,
+)
+
+PALETTE_LABELS: dict[JournalPalette, str] = {
+    JournalPalette.XSTARS: "XSTARS",
+    JournalPalette.COLORBLIND: "Colorblind",
+    JournalPalette.GRAY: "Gray",
+    JournalPalette.NATURE: "NPG",
+    JournalPalette.LANCET: "Lancet",
+    JournalPalette.NEJM: "NEJM",
+}
+
+
+def _theme_from_before_1_6(kwargs: dict) -> None:
+    """Carry a settings file written before 1.6 over to the three settings.
+
+    A palette 1.6 still offers is kept; the color-blind style becomes the
+    color-blind palette; anything else starts from the XSTARS palette. The
+    old base theme, journal typography and color style stay in the file but
+    new figures do not use them.
+    """
+    from .styles import get_palette
+
+    journal = kwargs.get("journal_palette", JournalPalette.DEFAULT)
+    preset = kwargs.get("palette_preset", PalettePreset.DEFAULT)
+    if preset is PalettePreset.COLORBLIND:
+        journal = JournalPalette.COLORBLIND
+    elif preset is not PalettePreset.DEFAULT or journal not in FIGURE_PALETTES:
+        journal = JournalPalette.XSTARS
+    kwargs["journal_palette"] = journal
+    kwargs["palette_preset"] = PalettePreset.DEFAULT
+    kwargs["palette"] = get_palette(PalettePreset.DEFAULT, journal)
+    kwargs["frame"] = kwargs.get("base_theme") is BaseTheme.BW

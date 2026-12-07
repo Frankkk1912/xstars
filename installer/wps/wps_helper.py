@@ -261,6 +261,25 @@ def is_port_available(port: int, host: str = "127.0.0.1") -> bool:
             return False
 
 
+def clear_cached_addin(jsaddons_dir: Path) -> list[Path]:
+    """Remove WPS's unpacked copies of the XSTARS add-in.
+
+    WPS unpacks the add-in once per version and keeps using that copy, so a
+    reinstall of the same version would keep the old code. While the publish
+    server runs, WPS fetches the current package again on its next start and
+    keeps the add-in enabled.
+    """
+    removed: list[Path] = []
+    if not jsaddons_dir.is_dir():
+        return removed
+    for sub in jsaddons_dir.iterdir():
+        if sub.is_dir() and sub.name.startswith("xstars-wps-addon_"):
+            shutil.rmtree(sub, ignore_errors=True)
+            if not sub.exists():
+                removed.append(sub)
+    return removed
+
+
 def cmd_install_page(args: argparse.Namespace) -> int:
     deploy_dir = Path(args.dir).resolve()
     if not deploy_dir.is_dir():
@@ -327,6 +346,9 @@ def cmd_install_page(args: argparse.Namespace) -> int:
     server_thread = threading.Thread(target=server.serve_forever, daemon=True)
     server_thread.start()
 
+    for cached in clear_cached_addin(jsaddons_dir):
+        print(f"[REFRESH] 已移除旧的加载项缓存，重启 WPS 后会加载新版: {cached}")
+
     url = f"http://127.0.0.1:{port}/publish.html"
     print("=" * 60)
     print("  XSTARS for WPS - 加载项离线发布与管理服务")
@@ -340,7 +362,7 @@ def cmd_install_page(args: argparse.Namespace) -> int:
     print(" 1. 默认浏览器已自动打开 WPS 加载项管理页面。")
     print(" 2. 在页面中找到 'xstars-wps-addon'，点击【安装】或【升级】。")
     print(" 3. 本服务将在后台自动检测安装并注入您本机的安全令牌配置。")
-    print(" 4. 安装完成后，重启 WPS 表格即可看到 XSTARS 功能区。")
+    print(" 4. 安装或升级后，保持本窗口开启，重启 WPS 表格即可看到 XSTARS 功能区。")
     print("")
     print(">>> 保持此窗口开启以支持加载项安装；完成后按 Enter 键或 Ctrl+C 退出 <<<")
     print("=" * 60)

@@ -14,16 +14,24 @@ import pytest
 
 from xstars.config import (
     BarWidth,
+    BaseTheme,
     CanvasMode,
     ComparisonMode,
+    DataType,
     DoseFigure,
     ExperimentPreset,
+    FigureSize,
+    FigureStyle,
+    JournalPalette,
+    JournalPreset,
+    PalettePreset,
     PostHoc,
     PrismConfig,
     StatsMethod,
     ViabilityReadout,
     YAxisScale,
 )
+from xstars.styles import get_palette
 from xstars.ui_dialog import (
     SelectionSummary,
     SettingsDialog,
@@ -207,70 +215,93 @@ def test_select_data_preserves_wps_file_export_restrictions(selection_dialog):
     assert dialog._notebook.select() == str(dialog._data_tabs[0])
 
 
-@pytest.mark.parametrize("mode", list(CanvasMode))
-@pytest.mark.parametrize("bar_width", list(BarWidth))
-def test_canvas_mode_collected_and_custom_size_preserved(selection_dialog, mode, bar_width):
+def test_old_canvas_and_theme_settings_are_kept_but_not_shown(selection_dialog):
     dialog = selection_dialog
-    assert dialog._canvas_var.get() == "fixed"
-    assert dialog._bar_width_var.get() == "medium"
+    assert not hasattr(dialog, "_canvas_var")
+    dialog.config.canvas_mode = CanvasMode.PANEL
+    dialog.config.bar_width = BarWidth.WIDE
+    dialog.config.y_axis_scale = YAxisScale.FIT_DATA
+    dialog.config.base_theme = BaseTheme.DARK
+    dialog.config.journal_preset = JournalPreset.NATURE
+    dialog.config.fig_width, dialog.config.fig_height = 6.0, 5.0
     dialog._on_select_data()
-    dialog._canvas_var.set(mode.value)
-    dialog._bar_width_var.set(bar_width.value)
-    dialog.config.fig_width = 6.0
-    dialog.config.fig_height = 5.0
     with patch.object(PrismConfig, "save") as save:
         dialog._on_ok()
     save.assert_called_once()
-    assert dialog.result.canvas_mode is mode
-    assert dialog.result.bar_width is bar_width
-    assert (dialog.result.fig_width, dialog.result.fig_height) == (6.0, 5.0)
+    result = dialog.result
+    assert (result.canvas_mode, result.bar_width, result.y_axis_scale) == (
+        CanvasMode.PANEL, BarWidth.WIDE, YAxisScale.FIT_DATA)
+    assert (result.base_theme, result.journal_preset) == (BaseTheme.DARK, JournalPreset.NATURE)
+    assert (result.fig_width, result.fig_height) == (6.0, 5.0)
 
 
-def test_reset_restores_fixed_canvas(selection_dialog, tmp_path):
+def test_style_size_and_palette_are_collected_and_reset(selection_dialog, tmp_path):
     dialog = selection_dialog
-    dialog._canvas_var.set("panel")
-    dialog._bar_width_var.set("wide")
+    theme = dialog._theme
+    assert (theme.style.get(), theme.frame.get(), theme.size.get(), theme.palette.get()) == (
+        "tint", False, "standard", "xstars")
+    dialog._on_select_data()
+    theme.style.set("open")
+    theme.frame.set(True)
     with patch("xstars.config.DEFAULT_SETTINGS_PATH", tmp_path / "settings.json"):
         dialog._on_reset()
-    assert dialog._canvas_var.get() == "fixed"
-    assert dialog._bar_width_var.get() == "medium"
+    assert (theme.style.get(), theme.frame.get(), theme.size.get(), theme.palette.get()) == (
+        "tint", False, "standard", "xstars")
+    theme.style.set("solid")
+    theme.frame.set(True)
+    theme.size.set("slides")
+    theme.palette.set("lancet")
+    with patch.object(PrismConfig, "save"):
+        dialog._on_ok()
+    result = dialog.result
+    assert result.figure_style is FigureStyle.SOLID
+    assert result.frame is True
+    assert result.figure_size is FigureSize.SLIDES
+    assert result.journal_palette is JournalPalette.LANCET
+    assert result.palette == get_palette(PalettePreset.DEFAULT, JournalPalette.LANCET)
+    assert result.palette_preset is PalettePreset.DEFAULT
 
 
-def test_elisa_dialog_initializes_and_collects_canvas_mode(selection_dialog):
+def test_settings_window_offers_only_the_1_6_choices(selection_dialog):
+    def texts(widget):
+        for child in widget.winfo_children():
+            try:
+                yield str(child.cget("text"))
+            except Exception:
+                pass
+            yield from texts(child)
+
+    shown = set(texts(selection_dialog._root))
+    assert {"Tint", "Open", "Solid", "Frame", "Paper", "Standard", "Slides",
+            "XSTARS", "Colorblind", "Gray", "NPG", "Lancet", "NEJM"} <= shown
+    for gone in ("Dark", "Minimal", "Base Theme", "Journal Typography", "Color Style",
+                 "Pastel", "Deep", "Vibrant", "Muted", "Fixed size", "Canvas Size"):
+        assert gone not in shown
+
+
+def test_elisa_dialog_offers_the_theme_and_keeps_the_canvas(selection_dialog):
     import numpy as np
 
     from xstars.presets.elisa_dialog import ELISADialog
     from xstars.tools.standard_curve import fit_standard_curve
 
-    config = PrismConfig(canvas_mode=CanvasMode.PANEL, bar_width=BarWidth.NARROW, fig_width=6)
+    config = PrismConfig(canvas_mode=CanvasMode.PANEL, bar_width=BarWidth.NARROW, fig_width=6,
+                         figure_style=FigureStyle.OPEN)
     dialog: Any = ELISADialog(np.array([1, 10, 100]), np.array([.1, 1, 10]), config)
     dialog._root = selection_dialog._root
     with patch.object(dialog, "_on_fit"):
         dialog._build_ui()
-    assert dialog._canvas_var.get() == "panel"
-    assert dialog._bar_width_var.get() == "narrow"
+    assert dialog._theme.style.get() == "open"
     dialog._fit_result = fit_standard_curve(dialog.conc, dialog.od, "linear")
-    dialog._canvas_var.set("fixed")
-    dialog._bar_width_var.set("wide")
+    dialog._theme.size.set("paper")
     with patch.object(PrismConfig, "save"):
         dialog._on_ok()
-    assert dialog.result.config.canvas_mode is CanvasMode.FIXED
-    assert dialog.result.config.bar_width is BarWidth.WIDE
-    assert dialog.result.config.fig_width == 6
-
-
-def test_y_axis_scale_collected_and_reset(selection_dialog, tmp_path):
-    dialog = selection_dialog
-    assert dialog._y_axis_var.get() == "fit_brackets"
-    dialog._on_select_data()
-    dialog._y_axis_var.set("fit_data")
-    with patch("xstars.config.DEFAULT_SETTINGS_PATH", tmp_path / "settings.json"):
-        dialog._on_reset()
-    assert dialog._y_axis_var.get() == "fit_brackets"
-    dialog._y_axis_var.set("fit_data")
-    with patch.object(PrismConfig, "save"):
-        dialog._on_ok()
-    assert dialog.result.y_axis_scale is YAxisScale.FIT_DATA
+    result = dialog.result.config
+    assert result.canvas_mode is CanvasMode.PANEL
+    assert result.bar_width is BarWidth.NARROW
+    assert result.fig_width == 6
+    assert result.figure_style is FigureStyle.OPEN
+    assert result.figure_size is FigureSize.PAPER
 
 
 def three_groups(dialog):
@@ -466,7 +497,9 @@ def test_settings_window_has_no_explanatory_text(selection_dialog, preset):
     dialog._cck8_curve_var.set(True)
     dialog._cck8_ic50_var.set(True)
     dialog._sync_cck8()
-    reports = (dialog._summary_label, dialog._cck8_dose_label)
+    # Reports on the data, not explanations: the selection, the doses, and
+    # the one line on detected scores
+    reports = (dialog._summary_label, dialog._cck8_dose_label, dialog._ordinal_hint)
 
     def labels(widget):
         for child in widget.winfo_children():
@@ -493,7 +526,9 @@ def test_two_groups_default_to_auto_without_posthoc(selection_dialog):
     dialog = selection_dialog
     dialog._apply_data(SelectionSummary(
         ["Control", "Drug"], {"Control": 3, "Drug": 3}, "A1", False, object()))
-    assert dialog._method_var.get() == "Auto"
+    assert dialog._method_var.get() == "Auto (Unpaired t-test)"
+    assert list(dialog._method_combo.cget("values")) == [
+        "Auto (Unpaired t-test)", "Unpaired t-test", "Welch's t-test", "Mann-Whitney"]
     assert posthoc_offer(dialog) == ([], "")
     assert str(dialog._posthoc_combo.cget("state")) == "disabled"
     result = submit(dialog)
@@ -521,7 +556,7 @@ def test_user_choice_of_method_and_posthoc(selection_dialog):
     three_groups(dialog)
     dialog._control_combo.set("All pairwise")
     dialog._on_comparison_picked()
-    dialog._method_var.set("Parametric, equal SD")
+    dialog._method_var.set("One-way ANOVA")
     dialog._sync_posthoc()
     assert posthoc_offer(dialog) == (["Tukey", "Holm-Šídák", "Bonferroni"], "Tukey")
     pick(dialog._posthoc_combo, dialog._posthoc_var, "Bonferroni", dialog._on_posthoc_picked)
@@ -536,10 +571,10 @@ def test_a_picked_posthoc_that_no_longer_fits_falls_back(selection_dialog):
     dialog._control_combo.set("All pairwise")
     dialog._on_comparison_picked()
     pick(dialog._posthoc_combo, dialog._posthoc_var, "Holm-Šídák", dialog._on_posthoc_picked)
-    dialog._method_var.set("Nonparametric")
+    dialog._method_var.set("Kruskal-Wallis")
     dialog._sync_posthoc()
     assert posthoc_offer(dialog) == (["Dunn"], "Dunn")
-    dialog._method_var.set("Auto")
+    dialog._method_var.set("Auto (One-way ANOVA)")
     dialog._sync_posthoc()
     assert dialog._posthoc_var.get() == "Tukey"
 
@@ -547,15 +582,16 @@ def test_a_picked_posthoc_that_no_longer_fits_falls_back(selection_dialog):
 def test_paired_offers_paired_methods(selection_dialog):
     dialog = selection_dialog
     three_groups(dialog)
-    dialog._method_var.set("Parametric, equal SD")
+    dialog._method_var.set("One-way ANOVA")
     dialog._paired_var.set(True)
     dialog._sync_test_choices()
-    assert list(dialog._method_combo.cget("values")) == ["Auto", "Parametric", "Nonparametric"]
-    assert dialog._method_var.get() == "Parametric"
+    assert list(dialog._method_combo.cget("values")) == [
+        "Auto (Repeated-measures ANOVA)", "Repeated-measures ANOVA", "Friedman"]
+    assert dialog._method_var.get() == "Repeated-measures ANOVA"
     assert posthoc_offer(dialog) == (["Holm", "Bonferroni"], "Holm")
     dialog._paired_var.set(False)
     dialog._sync_test_choices()
-    assert dialog._method_var.get() == "Parametric, unequal SD"
+    assert dialog._method_var.get() == "Welch's ANOVA"
     dialog._paired_var.set(True)
     dialog._sync_test_choices()
     result = submit(dialog)
@@ -566,21 +602,93 @@ def test_paired_offers_paired_methods(selection_dialog):
 def test_reset_returns_the_test_to_auto(selection_dialog, tmp_path):
     dialog = selection_dialog
     three_groups(dialog)
-    dialog._method_var.set("Nonparametric")
+    dialog._method_var.set("Kruskal-Wallis")
+    dialog._data_type_var.set("Ordinal (scores)")
     dialog._paired_var.set(True)
     dialog._sync_test_choices()
     with patch("xstars.config.DEFAULT_SETTINGS_PATH", tmp_path / "settings.json"):
         dialog._on_reset()
-    assert dialog._method_var.get() == "Auto"
+    assert dialog._method_var.get() == "Auto (One-way ANOVA)"
+    assert dialog._data_type_var.get() == "Auto-detect"
     assert dialog._paired_var.get() is False
     assert dialog._posthoc_var.get() == "Dunnett"
 
 
-@pytest.mark.parametrize("method", ["Auto", "Parametric, unequal SD",
-                                    "Parametric, equal SD", "Nonparametric"])
+def scored_groups(dialog):
+    dialog._apply_data(SelectionSummary(
+        ["Sham", "MCAO", "Drug"], {"Sham": 8, "MCAO": 8, "Drug": 8},
+        "Data!A1:C9", False, object(), looks_ordinal=True,
+    ))
+
+
+def test_scores_make_auto_run_the_rank_tests(selection_dialog):
+    dialog = selection_dialog
+    scored_groups(dialog)
+    assert dialog._data_type_var.get() == "Auto-detect"
+    assert dialog._method_var.get() == "Auto (Kruskal-Wallis)"
+    assert posthoc_offer(dialog) == (["Dunn"], "Dunn")
+    result = submit(dialog)
+    assert result.stats_method is StatsMethod.AUTO
+    assert result.data_type is DataType.AUTO
+    assert result.posthoc is PostHoc.AUTO
+
+
+def test_one_line_says_why_auto_runs_rank_tests(selection_dialog):
+    dialog = selection_dialog
+    scored_groups(dialog)
+    assert dialog._ordinal_hint.winfo_manager() == "grid"
+    assert dialog._ordinal_hint.cget("text") == (
+        "Ordinal data detected, using rank tests. Set Data type to Continuous for ANOVA."
+    )
+    dialog._data_type_var.set("Continuous")
+    dialog._sync_test_choices()
+    assert dialog._ordinal_hint.winfo_manager() == ""
+    dialog._data_type_var.set("Auto-detect")
+    dialog._sync_test_choices()
+    dialog._method_var.set("One-way ANOVA")  # a chosen test needs no reason
+    dialog._sync_posthoc()
+    assert dialog._ordinal_hint.winfo_manager() == ""
+    dialog._apply_data(SelectionSummary(
+        ["Sham", "MCAO"], {"Sham": 8, "MCAO": 8}, "A1", False, object(), looks_ordinal=True))
+    dialog._method_var.set("Auto (Mann-Whitney)")
+    dialog._sync_posthoc()
+    assert str(dialog._ordinal_hint.cget("text")).endswith("for a t-test.")
+    three_groups(dialog)  # measurements
+    assert dialog._ordinal_hint.winfo_manager() == ""
+
+
+def test_data_type_overrides_what_auto_runs(selection_dialog):
+    dialog = selection_dialog
+    scored_groups(dialog)
+    dialog._data_type_var.set("Continuous")
+    dialog._sync_test_choices()
+    assert dialog._method_var.get() == "Auto (One-way ANOVA)"
+    assert posthoc_offer(dialog)[1] == "Dunnett"  # Sham is the control
+    with patch.object(dialog._root, "destroy"):  # OK closes the window
+        assert submit(dialog).data_type is DataType.CONTINUOUS
+    three_groups(dialog)
+    dialog._data_type_var.set("Ordinal (scores)")
+    dialog._sync_test_choices()
+    assert dialog._method_var.get() == "Auto (Kruskal-Wallis)"
+    assert submit(dialog).data_type is DataType.ORDINAL
+
+
+def test_a_chosen_test_keeps_its_place_when_the_names_change(selection_dialog):
+    dialog = selection_dialog
+    three_groups(dialog)
+    dialog._method_var.set("Welch's ANOVA")
+    dialog._sync_test_choices()
+    dialog._apply_data(SelectionSummary(
+        ["Control", "Drug"], {"Control": 3, "Drug": 3}, "A1", False, object()))
+    assert dialog._method_var.get() == "Welch's t-test"
+    assert submit(dialog).stats_method is StatsMethod.WELCH
+
+
+@pytest.mark.parametrize("method", [0, 1, 2, 3])  # position in the Test list
 @pytest.mark.parametrize("paired", [False, True])
 @pytest.mark.parametrize("compare", ["All pairwise", "Control"])
-def test_every_offered_choice_runs(selection_dialog, method, paired, compare):
+@pytest.mark.parametrize("data_type", ["Auto-detect", "Continuous", "Ordinal (scores)"])
+def test_every_offered_choice_runs(selection_dialog, method, paired, compare, data_type):
     """Whatever the dialog offers, the engine accepts."""
     import pandas as pd
 
@@ -591,7 +699,12 @@ def test_every_offered_choice_runs(selection_dialog, method, paired, compare):
     dialog._control_combo.set(compare)
     dialog._on_comparison_picked()
     dialog._paired_var.set(paired)
-    dialog._method_var.set(method)
+    dialog._data_type_var.set(data_type)
+    dialog._sync_test_choices()
+    offered = list(dialog._method_combo.cget("values"))
+    if method >= len(offered):
+        return  # paired data have one parametric choice
+    dialog._method_var.set(offered[method])
     dialog._sync_test_choices()
     data = pd.DataFrame({"Control": [1.0, 1.4, 0.9, 1.2], "Drug A": [1.9, 2.3, 1.6, 2.2],
                          "Drug B": [1.1, 1.8, 1.3, 1.0]})

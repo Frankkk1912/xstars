@@ -16,6 +16,7 @@ from xstars.config import (
     DoseFigure,
     ExperimentPreset,
     FitMethod,
+    LookVersion,
     PrismConfig,
     StatsMethod,
     ViabilityReadout,
@@ -32,6 +33,11 @@ from xstars.presets.qpcr import (
     stats_input_frame_for_config,
 )
 from xstars.presets.wb import WBOptions, WBPreset
+
+
+def _plain(text: str) -> str:
+    """Figure text with the IC50 subscript written out."""
+    return text.replace(r"IC$_\mathregular{50}$", "IC50")
 
 # ── Registry tests ──────────────────────────────────────────────────────
 
@@ -607,7 +613,7 @@ class TestViabilityInhibition:
         )
         ax = result.figure.axes[0]
         assert ax.get_xlabel() == "Concentration (µM)"
-        assert any("IC50" in t.get_text() for t in ax.texts) is show
+        assert any("IC50" in _plain(t.get_text()) for t in ax.texts) is show
         (rows,) = self._fit_rows(result, config)
         assert ("IC50 (µM)" in rows) is show
         assert rows["Fit method"] == "3PL (top = 100)"
@@ -630,9 +636,9 @@ class TestViabilityInhibition:
         assert [image.name for image in plan.images] == ["groups", "curve"]
         groups, curve = (result.figure_sources[i.source_key] for i in plan.images)
         assert [t.get_text() for t in groups.axes[0].get_xticklabels()][0] == "Control"
-        assert not any("IC50" in t.get_text() for t in groups.axes[0].texts)
+        assert not any("IC50" in _plain(t.get_text()) for t in groups.axes[0].texts)
         assert curve.axes[0].get_xlabel() == "Concentration (µM)"
-        assert any("IC50" in t.get_text() for t in curve.axes[0].texts)
+        assert any("IC50" in _plain(t.get_text()) for t in curve.axes[0].texts)
         first, second = (parse_cell(i.anchor_cell)[0] for i in plan.images)
         assert (second - first) * 15 >= groups.get_size_inches()[1] * 72
         # Each picture must rebuild as itself.
@@ -655,8 +661,11 @@ class TestViabilityInhibition:
 
     @staticmethod
     def _hollow(ax):
+        """Wells drawn as rings: no fill, or filled with the plot background."""
+        background = np.array(ax.get_facecolor())
         return [c for c in ax.collections
-                if len(c.get_offsets()) > 1 and len(c.get_facecolors()) == 0]
+                if len(c.get_offsets()) > 1
+                and all(np.allclose(face, background) for face in c.get_facecolors())]
 
     @pytest.mark.parametrize("show", [True, False])
     def test_curve_wells_are_hollow_and_follow_show_points(self, show):
@@ -670,6 +679,16 @@ class TestViabilityInhibition:
             np.testing.assert_allclose(
                 collection.get_offsets()[:, 1], result.transformed_data[column]
             )
+
+    def test_curve_error_bars_are_drawn_over_the_means(self):
+        result, _ = self._analyze(
+            self._wells(6), preset_dose_figure=DoseFigure.DOSE_RESPONSE,
+        )
+        ax = result.figure.axes[0]
+        (container,) = ax.containers
+        error_z = container.lines[2][0].get_zorder()
+        means_z = max(line.get_zorder() for line in ax.lines if line.get_marker() == "o")
+        assert error_z > means_z
 
     @pytest.mark.parametrize("scale", [DoseAxisScale.LOG, DoseAxisScale.LINEAR])
     def test_box_plot_replaces_error_bars_and_explains_itself(self, scale):
@@ -690,7 +709,7 @@ class TestViabilityInhibition:
         # Boxes and whiskers (not the wells, which are positioned by offsets) in
         # data coordinates. get_datalim() differs between matplotlib versions.
         shapes = [c for c in ax.collections if len(c.get_offsets()) <= 1]
-        assert len(shapes) == 12  # box, median and whiskers at four doses
+        assert len(shapes) == 8  # box and whiskers at four doses; medians are lines
         assert min(p.vertices[:, 0].min() for c in shapes for p in c.get_paths()) > 0
 
     @pytest.mark.parametrize("figure", [DoseFigure.DOSE_RESPONSE, DoseFigure.BOTH])
@@ -712,8 +731,9 @@ class TestViabilityInhibition:
             fit_params={"method": "three_pl", "bottom": 0.0, "ic50": 5.0, "hill": 0.8},
             dose_col_names=["0.1 µM", "1 µM", "10 µM", "100 µM"],
         )
+        # Curves this old were saved before 1.6, so they redraw with the 1.5 look.
         ax = PlotEngine(
-            PrismConfig(ic50_fit_info=old, show_points=False)
+            PrismConfig(ic50_fit_info=old, show_points=False, look_version=LookVersion.V1_5)
         ).plot(self._wells(6)).axes[0]
         assert self._hollow(ax) == []
         assert sum(len(c.get_offsets()) == 6 for c in ax.collections) == 4
@@ -894,7 +914,7 @@ class TestViabilityInhibition:
         (rows,) = self._fit_rows(result, config)
         assert rows["IC50 (µM)"] == text
         assert "IC50 95% CI (µM)" not in rows
-        texts = [t.get_text() for t in result.figure.axes[0].texts]
+        texts = [_plain(t.get_text()) for t in result.figure.axes[0].texts]
         assert f"IC50 {text[0]} {text[1:]} µM" in texts
 
     def test_failed_three_pl_fit_is_reported(self):
@@ -975,7 +995,7 @@ class TestViabilityInhibition:
         fig = PlotEngine(PrismConfig(ic50_fit_info=old)).plot(
             self._frame(self._curve(40, 3))
         )
-        assert "IC50 = 3" in [t.get_text() for t in fig.axes[0].texts]
+        assert "IC50 = 3" in [_plain(t.get_text()) for t in fig.axes[0].texts]
 
 
 # ── qPCR statistics space ───────────────────────────────────────────────
@@ -1234,7 +1254,7 @@ class TestPresetIntegration:
         assert len(lines) >= 1, "Expected at least one line (4PL fit)"
 
         # Should have text annotation with IC50
-        texts = [t.get_text() for t in ax.texts]
+        texts = [_plain(t.get_text()) for t in ax.texts]
         assert any("IC50" in t for t in texts), f"Expected IC50 annotation, got {texts}"
 
         plt.close(fig)

@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, Any, cast
 import matplotlib
 import numpy as np
 import pandas as pd
-from matplotlib.ticker import MaxNLocator, MultipleLocator
+from matplotlib.ticker import FuncFormatter, MaxNLocator, MultipleLocator
 
 
 def _use_agg_when_tkinter_is_missing() -> None:
@@ -31,36 +31,98 @@ def _use_agg_when_tkinter_is_missing() -> None:
         matplotlib.use("Agg")
 
 
+# seaborn imports pyplot. XSTARS itself does not use it: see ``new_figure``.
 _use_agg_when_tkinter_is_missing()
 
-import matplotlib.pyplot as plt  # noqa: E402
 import seaborn as sns  # noqa: E402
+from matplotlib.backends.backend_agg import FigureCanvasAgg  # noqa: E402
 from matplotlib.cbook import boxplot_stats  # noqa: E402
 from matplotlib.colors import to_rgba  # noqa: E402
+from matplotlib.figure import Figure  # noqa: E402
+from matplotlib.font_manager import FontProperties  # noqa: E402
+from matplotlib.patches import Rectangle  # noqa: E402
 
 if TYPE_CHECKING:
+    from contextlib import AbstractContextManager
+
     from matplotlib.axes import Axes
-    from matplotlib.figure import Figure
 
 from . import annotations as ann
 from .config import (
     BarWidth,
+    BaseTheme,
     CanvasMode,
     ChartType,
     DoseAxisScale,
     ErrorBarType,
     ExperimentPreset,
+    JournalPalette,
+    JournalPreset,
+    LookVersion,
     PrismConfig,
     QPCRErrorSpace,
     YAxisScale,
 )
+from .figure_parts import (
+    beeswarm,
+    fit_canvas_to_plot,
+    nice_axis,
+    place_plot,
+    text_width_pt,
+    violin_density,
+    wrap_label,
+)
+from .look import Look, look_for
 from .stats_engine import StatsResult
-from .styles import get_journal_figsize, get_prism_context
+from .styles import JOURNAL_PALETTES, STYLE_LOCK, figure_style, get_journal_figsize
+
+# The XSTARS palette starts with the control's gray; single-color charts
+# skip it.
+CONTROL_GRAY = JOURNAL_PALETTES[JournalPalette.XSTARS][0]
+
+
+def new_figure(
+    figsize: tuple[float, float], dpi: float | None = None
+) -> tuple[Figure, Axes]:
+    """A figure with one plot area, outside pyplot.
+
+    It works in any thread, opens no window and is freed once unused.
+    pyplot would keep every figure until closed and needs the main thread
+    with a screen backend such as macOS's.
+    """
+    fig = Figure(figsize=figsize, dpi=dpi)
+    FigureCanvasAgg(fig)
+    return fig, fig.subplots()
+
+
+def style_for(config: PrismConfig) -> AbstractContextManager[None]:
+    """The theme, fonts and text color *config*'s figure is built under."""
+    look = look_for(config)
+    if config.look_version is LookVersion.V1_5:
+        return figure_style(
+            config.journal_preset,
+            config.base_theme,
+            named_fonts=look.named_fonts,
+            ink=look.ink,
+            size_rc=dict(look.size_rc),
+        )
+    # From 1.6 the size replaces the journal typography and the frame the
+    # base theme.
+    return figure_style(
+        JournalPreset.NONE,
+        BaseTheme.CLASSIC,
+        named_fonts=look.named_fonts,
+        ink=look.ink,
+        size_rc={**look.size_rc, "axes.spines.top": config.frame,
+                 "axes.spines.right": config.frame},
+    )
 
 
 def export_figure(fig: Figure, path: str, dpi: int = 300) -> None:
     """Save the full canvas. Format is inferred from extension by matplotlib."""
-    fig.savefig(path, **canvas_export_options(fig, dpi))
+    # Older figures name no font, so the global settings must hold still.
+    with STYLE_LOCK:
+        fig.savefig(path, **canvas_export_options(fig, dpi))
 
 
 def canvas_export_options(fig: Figure, dpi: int = 200) -> dict[str, Any]:
@@ -241,6 +303,7 @@ class PlotEngine:
 
     def __init__(self, config: PrismConfig | None = None) -> None:
         self.config = config or PrismConfig()
+        self.look = look_for(self.config)
 
     def plot(
         self,
@@ -253,6 +316,8 @@ class PlotEngine:
         # IC50 dose-response mode: bypass normal chart builders
         if cfg.ic50_fit_info is not None:
             return self._dose_response_figure(df_wide)
+        if self.look.sized_plot:
+            return self._sized_figure(df_wide, stats_result)
 
         chart_builders = {
             ChartType.BAR_SCATTER: self._bar_scatter,
@@ -261,9 +326,8 @@ class PlotEngine:
         }
         builder = chart_builders[cfg.chart_type]
 
-        with get_prism_context(cfg.journal_preset, cfg.base_theme):
-            fw, fh = self._resolve_figsize()
-            fig, ax = plt.subplots(figsize=(fw, fh))
+        with style_for(cfg):
+            fig, ax = new_figure(self._resolve_figsize())
             long_df = df_wide.melt(var_name="Group", value_name="Value").dropna(
                 subset=["Value"]
             )
@@ -276,11 +340,7 @@ class PlotEngine:
                 ax.set_title(cfg.title)
 
             ax.yaxis.set_major_locator(MaxNLocator(nbins=5, integer=False))
-            try:
-                self._layout_with_brackets(fig, ax, long_df, stats_result)
-            except ValueError:
-                plt.close(fig)
-                raise
+            self._layout_with_brackets(fig, ax, long_df, stats_result)
 
         return fig
 
@@ -339,9 +399,14 @@ class PlotEngine:
         if plan is None:
             return
         data_top = float(ax.dataLim.y1)
-        overflow_pt = plan.band_pt - _TOP_PAD_ABOVE_AXIS_PT - _room_above_pt(ax, data_top)
-        if overflow_pt > 0:
-            _grow_top(fig, ax, overflow_pt + _TOP_PAD_ABOVE_AXIS_PT)
+        # Brackets reaching above the axis top, in points (negative: room left)
+        above_pt = plan.band_pt - _room_above_pt(ax, data_top)
+        if ax.get_title():
+            # The title sits just above the axis: lift it over the brackets.
+            if above_pt > 0:
+                _grow_top(fig, ax, above_pt + _TOP_PAD_ABOVE_AXIS_PT)
+        elif above_pt > _TOP_PAD_ABOVE_AXIS_PT:
+            _grow_top(fig, ax, above_pt)
         ann.draw_brackets(ax, plan, data_top)
         ann.record_layout(ax, plan, data_top, warn=False)
 
@@ -355,7 +420,7 @@ class PlotEngine:
         long_df: pd.DataFrame,
         df_wide: pd.DataFrame,
     ) -> None:
-        cfg = self.config
+        cfg, look = self.config, self.look
         groups = list(df_wide.columns)
 
         if self._qpcr_log_display():
@@ -369,27 +434,37 @@ class PlotEngine:
                 order=groups,
                 hue_order=groups,
                 palette=cfg.palette[: len(groups)],
+                saturation=look.fill_saturation,
                 errorbar=self._error_interval,
-                capsize=0.15,
-                edgecolor="black",
-                linewidth=0.8,
+                capsize=look.bar_cap_share,
+                err_kws={
+                    "color": look.bar_error_color,
+                    "linewidth": look.bar_error_width_scale
+                    * matplotlib.rcParams["lines.linewidth"],
+                },
+                edgecolor=look.edge_color,
+                linewidth=look.edge_width,
                 ax=ax,
-                alpha=0.7,
+                alpha=look.fill_alpha,
                 legend=False,
             )
 
         if cfg.show_points:
-            sns.stripplot(
-                data=long_df,
-                x="Group",
-                y="Value",
-                order=groups,
-                color="black",
-                size=cfg.point_size,
-                alpha=cfg.point_alpha,
-                jitter=True,
-                ax=ax,
-            )
+            self._strip_points(ax, long_df, groups)
+
+    def _strip_points(self, ax: Axes, long_df: pd.DataFrame, groups: list[str]) -> None:
+        cfg = self.config
+        sns.stripplot(
+            data=long_df,
+            x="Group",
+            y="Value",
+            order=groups,
+            color=self.look.point_color,
+            size=cfg.point_size,
+            alpha=cfg.point_alpha,
+            jitter=True,
+            ax=ax,
+        )
 
     def _qpcr_bars(
         self,
@@ -405,7 +480,7 @@ class PlotEngine:
         error-bar endpoints = 2^(mean log2FC ± err) — visually asymmetric
         on the linear fold-change axis, consistent with the tested space.
         """
-        cfg = self.config
+        cfg, look = self.config, self.look
         x_positions = np.arange(len(groups))
         geo_means: list[float] = []
         lower_errs: list[float] = []
@@ -420,19 +495,19 @@ class PlotEngine:
             x_positions,
             geo_means,
             color=cfg.palette[: len(groups)],
-            edgecolor="black",
-            linewidth=0.8,
-            alpha=0.7,
+            edgecolor=look.edge_color,
+            linewidth=look.edge_width,
+            alpha=look.fill_alpha,
         )
         ax.errorbar(
             x_positions,
             geo_means,
             yerr=[lower_errs, upper_errs],
             fmt="none",
-            ecolor="black",
-            elinewidth=1.0,
-            capsize=4,
-            capthick=1.0,
+            ecolor=look.error_color,
+            elinewidth=look.error_width,
+            capsize=look.cap_size,
+            capthick=look.error_width,
             zorder=6,
         )
         ax.set_xticks(x_positions)
@@ -444,7 +519,7 @@ class PlotEngine:
         long_df: pd.DataFrame,
         df_wide: pd.DataFrame,
     ) -> None:
-        cfg = self.config
+        cfg, look = self.config, self.look
         groups = list(df_wide.columns)
 
         sns.violinplot(
@@ -455,24 +530,15 @@ class PlotEngine:
             order=groups,
             hue_order=groups,
             palette=cfg.palette[: len(groups)],
+            saturation=look.fill_saturation,
             inner="quartile",
-            linewidth=0.8,
+            linewidth=look.edge_width,
             ax=ax,
             legend=False,
         )
 
         if cfg.show_points:
-            sns.stripplot(
-                data=long_df,
-                x="Group",
-                y="Value",
-                order=groups,
-                color="black",
-                size=cfg.point_size,
-                alpha=cfg.point_alpha,
-                jitter=True,
-                ax=ax,
-            )
+            self._strip_points(ax, long_df, groups)
 
     def _line(
         self,
@@ -496,16 +562,17 @@ class PlotEngine:
                 upper_err.append(upper)
             means, errors = geo_means, [lower_err, upper_err]
 
+        look = self.look
         ax.errorbar(
             x_positions,
             means,
             yerr=errors,
             fmt="-o",
             color=cfg.palette[0],
-            capsize=4,
-            capthick=1.2,
-            linewidth=1.5,
-            markersize=6,
+            capsize=look.cap_size,
+            capthick=look.mean_cap_width,
+            linewidth=look.line_width,
+            markersize=look.mean_marker_size,
         )
 
         if cfg.show_points:
@@ -515,7 +582,7 @@ class PlotEngine:
                 ax.scatter(
                     np.full_like(vals, i, dtype=float) + jitter,
                     vals,
-                    color="black",
+                    color=look.point_color,
                     s=cfg.point_size**2,
                     alpha=cfg.point_alpha,
                     zorder=5,
@@ -523,6 +590,324 @@ class PlotEngine:
 
         ax.set_xticks(x_positions)
         ax.set_xticklabels(groups)
+
+    # ------------------------------------------------------------------
+    # From 1.6: a fixed plot area, every group in its own color
+    # ------------------------------------------------------------------
+
+    def _group_color(self, index: int) -> str:
+        """Palette color of the group at *index*; the palette repeats."""
+        palette = self.config.palette
+        return palette[index % len(palette)]
+
+    def _single_color(self) -> str:
+        """Line charts and dose curves: the palette's first color, not the control gray."""
+        if self.look.mono:
+            return self.look.mono_curve
+        palette = self.config.palette
+        if len(palette) > 1 and palette[0].upper() == CONTROL_GRAY:
+            return palette[1]
+        return palette[0]
+
+    def _sized_figure(self, df_wide: pd.DataFrame, stats_result: StatsResult | None) -> Figure:
+        """Grouped chart: each group gets a set width of a 48 mm tall plot."""
+        cfg, look = self.config, self.look
+        groups = list(df_wide.columns)
+        n = len(groups)
+        values = [df_wide[g].dropna().to_numpy(dtype=float) for g in groups]
+        chart = cfg.chart_type
+        draw = {
+            ChartType.BAR_SCATTER: self._bars_sized,
+            ChartType.VIOLIN: self._violins_sized,
+            ChartType.BOX: self._boxes_sized,
+            ChartType.LINE: self._line_sized,
+        }[chart]
+
+        with style_for(cfg):
+            labels, group_width = self._group_labels(groups, look.group_width[chart])
+            width = n * group_width
+            fig, ax = new_figure((width + 2.0, look.plot_height + 2.0))
+            place_plot(fig, ax, width, look.plot_height, 1.0, 1.0)
+            ax.set_xlim(-0.5 - look.x_pad, n - 0.5 + look.x_pad)
+            tops, lows = draw(ax, values)
+            shown = self._shown_points(values, chart)
+            for i, points in enumerate(shown):
+                if points.size:
+                    tops[i] = max(tops[i], float(points.max()))
+                    lows[i] = min(lows[i], float(points.min()))
+            ax.set_xticks(np.arange(n), labels)
+            ax.tick_params(axis="x", length=0, pad=look.group_name_pad)
+            ax.set_xlabel(cfg.x_label)
+            ax.set_ylabel(cfg.y_label)
+            if cfg.title:
+                ax.set_title(cfg.title)
+            data_per_pt = self._fit_y_sized(ax, groups, tops, lows, stats_result, width)
+            paired = self._paired_rows(df_wide)
+            if paired is not None:
+                self._paired_lines(ax, paired)
+            self._swarm_sized(ax, shown, chart, data_per_pt, width, centered=paired is not None)
+            fit_canvas_to_plot(fig, ax, width, look.plot_height, look.canvas_pad)
+        return fig
+
+    def _group_labels(self, groups: list[str], group_width: float) -> tuple[list[str], float]:
+        """Group names broken onto lines to fit their width; wider if a word cannot."""
+        look = self.look
+        n = len(groups)
+        size = FontProperties(size=matplotlib.rcParams["xtick.labelsize"]).get_size_in_points()
+        spacing_pt = group_width * 72 * n / (n + 2 * look.x_pad)
+        room = spacing_pt - 2.0
+        labels = [wrap_label(str(g), room, size) for g in groups]
+        widest = max(
+            (text_width_pt(line, size) for label in labels for line in label.split("\n")),
+            default=0.0,
+        )
+        if widest > room:
+            group_width = (widest + 2.0) / 72 * (n + 2 * look.x_pad) / n
+        return labels, group_width
+
+    def _shown_points(self, values: list[np.ndarray], chart: ChartType) -> list[np.ndarray]:
+        """Raw values drawn as points: all of them, or a box plot's outliers."""
+        if self.config.show_points:
+            return values
+        if chart is ChartType.BOX:
+            return [
+                np.asarray(boxplot_stats(v)[0]["fliers"], dtype=float) if v.size else v
+                for v in values
+            ]
+        return [v[:0] for v in values]
+
+    def _fit_y_sized(
+        self,
+        ax: Axes,
+        groups: list[str],
+        tops: list[float],
+        lows: list[float],
+        stats_result: StatsResult | None,
+        width: float,
+    ) -> float:
+        """Round y-axis and brackets; returns data units per point.
+
+        The axis ends on the first round tick above the data. It grows by
+        whole ticks for brackets while the data keeps ``min_data_share``
+        of it; brackets that still do not fit sit above it. In a frame it
+        grows until they fit.
+        """
+        cfg, look = self.config, self.look
+        n = len(groups)
+        height_pt = look.plot_height * 72
+        x_per_pt = (n + 2 * look.x_pad) / (width * 72)
+        data_top, data_low = max(tops), min(lows)
+        bottom, top, step = nice_axis(data_low, data_top + 0.02 * (data_top - data_low))
+        brackets = (
+            ann.plan_over_groups(groups, stats_result, cfg, look)
+            if stats_result is not None
+            else []
+        )
+
+        def place(top: float) -> float:
+            return ann.stack_over_groups(
+                brackets, tops, (top - bottom) / height_pt, x_per_pt, look
+            )
+
+        needed = place(top) if brackets else data_top
+        # Inside a frame brackets cannot sit above the axis: it always grows.
+        while needed > top and (
+            cfg.frame or (data_top - bottom) / (top + step - bottom) >= look.min_data_share
+        ):
+            top += step
+            needed = place(top)
+        ax.set_ylim(bottom, top)
+        ax.yaxis.set_major_locator(MultipleLocator(step))
+        data_per_pt = (top - bottom) / height_pt
+        if brackets:
+            ann.draw_over_groups(ax, brackets, data_per_pt, look)
+            if ax.get_title() and needed > top:
+                # Brackets above the axis: the title goes over them.
+                ax.set_title(ax.get_title(), y=1.0 + (needed - top) / (top - bottom))
+        return data_per_pt
+
+    def _error_bars_sized(
+        self, values: list[np.ndarray]
+    ) -> tuple[list[float], list[float], list[float]]:
+        """(centers, lower, upper) per group: means, or qPCR geometric means."""
+        if self._qpcr_log_display():
+            stats = [self._qpcr_geo_stats(pd.Series(v, dtype=float)) for v in values]
+            return [s[0] for s in stats], [s[1] for s in stats], [s[2] for s in stats]
+        centers = [float(np.mean(v)) if v.size else 0.0 for v in values]
+        errors = [self._error_value(pd.Series(v, dtype=float)) for v in values]
+        return centers, errors, errors
+
+    def _bars_sized(self, ax: Axes, values: list[np.ndarray]) -> tuple[list[float], list[float]]:
+        look = self.look
+        centers, lower, upper = self._error_bars_sized(values)
+        tops, lows = [], []
+        for i, (height, down, up) in enumerate(zip(centers, lower, upper, strict=True)):
+            color = self._group_color(i)
+            ax.bar(
+                i, height, width=look.bar_width, facecolor=look.face(color),
+                edgecolor=look.edge(color), linewidth=look.group_edge_width, zorder=1,
+            )
+            if down or up:
+                ax.errorbar(
+                    i, height, yerr=[[down], [up]], fmt="none",
+                    ecolor=look.stroke(color),
+                    elinewidth=look.group_edge_width, capsize=look.group_cap_size,
+                    capthick=look.group_edge_width, zorder=3.5,  # over the points
+                )
+            tops.append(max(height + up, 0.0))
+            lows.append(min(height - down, 0.0))
+        return tops, lows
+
+    def _violins_sized(
+        self, ax: Axes, values: list[np.ndarray]
+    ) -> tuple[list[float], list[float]]:
+        """Pointed violins with a solid median and dashed quartiles.
+
+        Each is 0.8 of the group spacing at its widest.
+        """
+        look = self.look
+        densities = [violin_density(v) for v in values]
+        half = 0.4
+        tops, lows = [], []
+        for i, (group, density) in enumerate(zip(values, densities, strict=True)):
+            color = self._group_color(i)
+            if not group.size:
+                tops.append(0.0)
+                lows.append(0.0)
+                continue
+            if density is None:
+                ax.plot(
+                    [i - half / 2, i + half / 2], [float(group.mean())] * 2,
+                    color=look.edge(color), linewidth=look.group_edge_width, zorder=1,
+                )
+                tops.append(float(group.max()))
+                lows.append(min(float(group.min()), 0.0))
+                continue
+            support, height = density
+            span = height / height.max() * half
+            ax.fill_betweenx(
+                support, i - span, i + span, facecolor=look.face(color),
+                edgecolor=look.edge(color), linewidth=look.group_edge_width, zorder=1,
+            )
+            inner = look.stroke(color)
+            q1, median, q3 = np.percentile(group, [25, 50, 75])
+            for value, line_width, dashed in (
+                (q1, look.quartile_line_width, True),
+                (median, look.median_line_width, False),
+                (q3, look.quartile_line_width, True),
+            ):
+                reach = float(np.interp(value, support, span))
+                ax.plot(
+                    [i - reach, i + reach], [value, value], color=inner,
+                    linewidth=line_width, solid_capstyle="butt", dash_capstyle="butt",
+                    linestyle=(0, look.quartile_dashes) if dashed else "-", zorder=4,
+                )
+            tops.append(float(support.max()))
+            lows.append(min(float(support.min()), 0.0))
+        return tops, lows
+
+    def _boxes_sized(self, ax: Axes, values: list[np.ndarray]) -> tuple[list[float], list[float]]:
+        """Box from the quartiles, whiskers to 1.5 IQR, median in the darker shade."""
+        look = self.look
+        half = look.box_width / 2
+        tops, lows = [], []
+        for i, group in enumerate(values):
+            color = self._group_color(i)
+            if not group.size:
+                tops.append(0.0)
+                lows.append(0.0)
+                continue
+            box = boxplot_stats(group)[0]
+            ax.add_patch(Rectangle(
+                (i - half, box["q1"]), 2 * half, box["q3"] - box["q1"],
+                facecolor=look.face(color), edgecolor=look.edge(color),
+                linewidth=look.group_edge_width, zorder=1,
+            ))
+            line = {"color": look.edge(color), "linewidth": look.group_edge_width,
+                    "solid_capstyle": "butt", "zorder": 1}
+            ax.plot([i, i], [box["whislo"], box["q1"]], **line)
+            ax.plot([i, i], [box["q3"], box["whishi"]], **line)
+            cap = look.whisker_cap / 2
+            for end in (box["whislo"], box["whishi"]):
+                ax.plot([i - cap, i + cap], [end, end], **line)
+            ax.plot(
+                [i - half, i + half], [box["med"]] * 2,
+                color=look.stroke(color),
+                linewidth=look.median_line_width, solid_capstyle="butt", zorder=4,
+            )
+            tops.append(float(max(box["whishi"], box["q3"])))
+            lows.append(min(float(box["whislo"]), 0.0))
+        return tops, lows
+
+    def _line_sized(self, ax: Axes, values: list[np.ndarray]) -> tuple[list[float], list[float]]:
+        """Means joined by a line; solid means ringed in the background color."""
+        look = self.look
+        color = self._single_color()
+        centers, lower, upper = self._error_bars_sized(values)
+        x = np.arange(len(values))
+        ax.plot(x, centers, color=color, linewidth=look.line_width, zorder=3)
+        # The error bars are drawn over the means, a shade darker.
+        ax.errorbar(
+            x, centers, yerr=[lower, upper], fmt="o",
+            ecolor=look.dark(color),
+            elinewidth=look.group_edge_width, capsize=look.group_cap_size,
+            capthick=look.group_edge_width, markersize=look.mean_marker_size,
+            markerfacecolor=color, markeredgecolor=matplotlib.rcParams["axes.facecolor"],
+            markeredgewidth=look.mean_ring_width, barsabove=True, zorder=3.5,
+        )
+        tops = [c + u for c, u in zip(centers, upper, strict=True)]
+        lows = [min(c - d, 0.0) for c, d in zip(centers, lower, strict=True)]
+        return tops, lows
+
+    def _paired_rows(self, df_wide: pd.DataFrame) -> np.ndarray | None:
+        """Paired analysis: the rows with a value in every group, else None."""
+        if not self.config.paired or df_wide.shape[1] < 2:
+            return None
+        rows = df_wide.apply(pd.to_numeric, errors="coerce").dropna().to_numpy(dtype=float)
+        return rows if len(rows) else None
+
+    def _paired_lines(self, ax: Axes, rows: np.ndarray) -> None:
+        """One gray line per subject through its values, under the points."""
+        look = self.look
+        x = np.arange(rows.shape[1])
+        for row in rows:
+            ax.plot(
+                x, row, color="#9a9a9a", linewidth=look.group_edge_width * 0.75,
+                zorder=2.5, clip_on=False, solid_capstyle="round",
+            )
+
+    def _swarm_sized(
+        self, ax: Axes, shown: list[np.ndarray], chart: ChartType, data_per_pt: float,
+        width: float, centered: bool = False,
+    ) -> None:
+        """Hollow points in a beeswarm around each group's center.
+
+        *centered*: paired points sit on the group center, where the lines
+        joining each subject's values meet them.
+        """
+        look = self.look
+        n = len(shown)
+        size, edge = look.point_sizes[chart]
+        pt_per_group = width * 72 / (n + 2 * look.x_pad)
+        face = matplotlib.rcParams["axes.facecolor"]
+        for i, points in enumerate(shown):
+            if not points.size:
+                continue
+            if chart is ChartType.LINE:
+                outline = look.tint(self._single_color(), look.raw_share)
+                zorder = 2.0
+            else:
+                outline = look.point_edge(self._group_color(i))
+                zorder = 3.0
+            offsets = (
+                np.zeros(points.size) if centered
+                else beeswarm(points / data_per_pt, size + edge, look.swarm_gap)
+            )
+            ax.scatter(
+                i + np.clip(offsets / pt_per_group, -0.4, 0.4), points,
+                s=size**2, facecolors=face, edgecolors=[outline], linewidths=edge,
+                zorder=zorder, clip_on=False,
+            )
 
     # ------------------------------------------------------------------
     # Dose-response (IC50)
@@ -540,10 +925,12 @@ class PlotEngine:
         midpoint = params.get("midpoint", params.get("ic50"))
         # The fit is on the viability scale; inhibition is its mirror image.
         inhibition = fit_info.readout == "inhibition"
+        look = self.look
+        if look.sized_plot:
+            return self._dose_curve_sized(df_wide)
 
-        with get_prism_context(cfg.journal_preset, cfg.base_theme):
-            fw, fh = self._resolve_figsize()
-            fig, ax = plt.subplots(figsize=(fw, fh))
+        with style_for(cfg):
+            fig, ax = new_figure(self._resolve_figsize())
 
             # Decide x-axis scale: auto-detect or user override
             scale = cfg.preset_dose_axis_scale
@@ -581,7 +968,7 @@ class PlotEngine:
                     y_fit,
                     "-",
                     color=cfg.palette[0],
-                    linewidth=1.5,
+                    linewidth=look.line_width,
                     label="3PL fit",
                     zorder=4,
                 )
@@ -593,7 +980,7 @@ class PlotEngine:
                     means[sort_idx],
                     "-",
                     color=cfg.palette[0],
-                    linewidth=1.5,
+                    linewidth=look.line_width,
                     label="Interpolation",
                     zorder=4,
                 )
@@ -621,18 +1008,19 @@ class PlotEngine:
                     y_fit,
                     "-",
                     color=cfg.palette[0],
-                    linewidth=1.5,
+                    linewidth=look.line_width,
                     label="4PL fit",
                     zorder=4,
                 )
 
             if fit_info.show_ic50:
-                self._mark_ic50(ax, fit_info)
+                self._mark_ic50(ax, fit_info, look)
             if fit_info.style > 1 and cfg.preset_dose_box:
                 # A corner the curve does not pass through.
                 ax.legend(
                     loc="upper left" if inhibition else "lower left",
-                    frameon=True, framealpha=0.85, edgecolor="none", fontsize=8,
+                    frameon=True, framealpha=look.legend_frame_alpha, edgecolor="none",
+                    fontsize=look.legend_font_size,
                 )
 
             if use_log:
@@ -646,6 +1034,184 @@ class PlotEngine:
             fit_canvas(fig, ax, cfg)
 
         return fig
+
+    def _dose_curve_sized(self, df_wide: pd.DataFrame) -> Figure:
+        """Dose curve in the palette's first color, wells as hollow points."""
+        cfg, look = self.config, self.look
+        fit_info = cast(Any, cfg.ic50_fit_info)
+        conc = np.array(fit_info.concentrations, dtype=float)
+        dose_cols = fit_info.dose_col_names
+        values = [df_wide[c].dropna().to_numpy(dtype=float) for c in dose_cols]
+        means = np.array([float(v.mean()) if v.size else np.nan for v in values])
+        errors = self._dose_errors(df_wide, dose_cols)
+        color = self._single_color()
+        width = look.curve_plot_width
+        scale = cfg.preset_dose_axis_scale
+        if scale == DoseAxisScale.AUTO:
+            use_log = bool(conc.min() > 0 and conc.max() / conc.min() > 100)
+        else:
+            use_log = scale == DoseAxisScale.LOG
+
+        with style_for(cfg):
+            fig, ax = new_figure((width + 2.0, look.plot_height + 2.0))
+            place_plot(fig, ax, width, look.plot_height, 1.0, 1.0)
+            # Positions in axis units: log10 of the dose on a log axis.
+            centers = np.log10(conc) if use_log else conc.copy()
+            span = float(np.ptp(centers)) or 1.0
+            limits = (centers.min() - look.dose_pad * span, centers.max() + look.dose_pad * span)
+
+            def to_x(units: Any) -> Any:
+                return 10.0 ** np.asarray(units) if use_log else np.asarray(units)
+
+            xlim = (float(to_x(limits[0])), float(to_x(limits[1])))
+            if use_log:
+                ax.set_xscale("log")
+                ax.xaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:g}"))
+            ax.set_xlim(xlim)
+
+            everything = np.concatenate([*values, means + errors, means - errors])
+            everything = everything[np.isfinite(everything)]
+            low = float(everything.min()) if everything.size else 0.0
+            high = float(everything.max()) if everything.size else 100.0
+            if low >= -5 and high <= 110:
+                ylim, step = (-5.0, 115.0), 25.0
+            else:
+                bottom, top, step = nice_axis(low, high + 0.1 * (high - low))
+                ylim = (bottom - 0.04 * (top - bottom), top)
+            ax.set_ylim(ylim)
+            ax.yaxis.set_major_locator(MultipleLocator(step))
+
+            half = 0.3 * float(np.diff(np.sort(centers)).min()) if len(centers) > 1 else 0.3
+            if not use_log:
+                half = min(half, 0.8 * float(conc.min()))  # boxes stay right of zero
+            if cfg.preset_dose_box:
+                self._dose_boxes_sized(ax, values, centers, half, color, to_x)
+            curve_x, curve_y, curve_label = self._dose_curve_points(
+                fit_info, conc, means, xlim, use_log
+            )
+            ax.plot(curve_x, curve_y, "-", color=color, linewidth=look.line_width,
+                    label=curve_label, zorder=3)
+            ax.errorbar(
+                conc, means, yerr=None if cfg.preset_dose_box else errors, fmt="none",
+                ecolor=look.dark(color),
+                elinewidth=look.group_edge_width, capsize=look.group_cap_size,
+                capthick=look.group_edge_width, zorder=4.5,  # over the means
+            )
+            ax.plot(
+                conc, means, linestyle="none", marker="o", markersize=look.mean_marker_size,
+                markerfacecolor=color, markeredgecolor=matplotlib.rcParams["axes.facecolor"],
+                markeredgewidth=look.mean_ring_width, zorder=4, label="Mean",
+            )
+            size, edge = look.point_sizes[ChartType.LINE]
+            pt_per_unit = width * 72 / (limits[1] - limits[0])
+            shown = values if cfg.show_points else [
+                np.asarray(boxplot_stats(v)[0]["fliers"], dtype=float)
+                if cfg.preset_dose_box and v.size else v[:0]
+                for v in values
+            ]
+            outline = look.tint(color, look.raw_share)
+            for center, wells in zip(centers, shown, strict=True):
+                if not wells.size:
+                    continue
+                # Wells side by side in their order on the sheet.
+                spread = look.well_spread * (wells.size > 1)
+                offsets = np.linspace(-spread, spread, wells.size) / pt_per_unit
+                offsets = np.clip(offsets, -half, half)
+                ax.scatter(
+                    to_x(center + offsets), wells, s=size**2,
+                    facecolors=matplotlib.rcParams["axes.facecolor"], edgecolors=[outline],
+                    linewidths=edge, zorder=2,
+                )
+            if fit_info.show_ic50:
+                self._mark_ic50_sized(ax, fit_info, xlim[0], ylim[0])
+            if cfg.preset_dose_box:
+                ax.legend(
+                    loc="upper left" if fit_info.readout == "inhibition" else "lower left",
+                    frameon=True, framealpha=look.legend_frame_alpha, edgecolor="none",
+                    fontsize=look.legend_font_size,
+                )
+            unit = f" ({fit_info.unit})" if fit_info.unit else ""
+            ax.set_xlabel(cfg.x_label or f"Concentration{unit}")
+            ax.set_ylabel(cfg.y_label)
+            if cfg.title:
+                ax.set_title(cfg.title)
+            fit_canvas_to_plot(fig, ax, width, look.plot_height, look.canvas_pad)
+        return fig
+
+    def _dose_boxes_sized(
+        self, ax: Axes, values: list[np.ndarray], centers: np.ndarray, half: float,
+        color: str, to_x: Any,
+    ) -> None:
+        look = self.look
+        for i, (center, wells) in enumerate(zip(centers, values, strict=True)):
+            if not wells.size:
+                continue
+            box = boxplot_stats(wells)[0]
+            left, right = to_x([center - half * 0.6, center + half * 0.6])
+            ax.fill_between(
+                [left, right], box["q1"], box["q3"], facecolor=look.face(color),
+                edgecolor=look.edge(color), linewidth=look.group_edge_width, zorder=1,
+                label="Median, IQR" if i == 0 else None,
+            )
+            ax.plot([left, right], [box["med"]] * 2, color=look.stroke(color),
+                    linewidth=look.median_line_width, solid_capstyle="butt", zorder=3)
+            x = float(to_x(center))
+            ax.vlines([x, x], [box["whislo"], box["q3"]], [box["q1"], box["whishi"]],
+                      color=look.edge(color), linewidth=look.group_edge_width, zorder=1)
+
+    @staticmethod
+    def _dose_curve_points(
+        fit_info: Any, conc: np.ndarray, means: np.ndarray, xlim: tuple[float, float],
+        use_log: bool,
+    ) -> tuple[np.ndarray, np.ndarray, str]:
+        """The fitted curve across the whole dose axis, or means joined up."""
+        params = fit_info.fit_params
+        method = params.get("method", "four_pl")
+        if method == "log_linear":
+            order = np.argsort(conc)
+            return conc[order], means[order], "Interpolation"
+        if use_log:
+            x = np.geomspace(xlim[0], xlim[1], 300)
+        else:
+            x = np.linspace(max(xlim[0], 1e-12), xlim[1], 300)
+        if method == "three_pl":
+            from .presets.cck8 import _three_param_logistic
+
+            midpoint = params.get("midpoint", params.get("ic50"))
+            y = _three_param_logistic(x, params["bottom"], midpoint, params["hill"])
+            if fit_info.readout == "inhibition":
+                y = 100.0 - y
+            return x, y, "3PL fit"
+        from .tools.standard_curve import four_param_logistic
+
+        y = four_param_logistic(x, params["bottom"], params["top"], params["ic50"], params["hill"])
+        return x, y, "4PL fit"
+
+    def _mark_ic50_sized(self, ax: Axes, fit_info: Any, x_start: float, y_start: float) -> None:
+        """Dashed lines from the axes to the curve at 50 %, value in the corner."""
+        look = self.look
+        unit = f" {fit_info.unit}" if fit_info.unit else ""
+        ic50 = fit_info.fit_params.get("ic50")
+        name = r"IC$_\mathregular{50}$"
+        if ic50 is None:
+            if not fit_info.ic50_text:
+                return
+            sign, value = fit_info.ic50_text[0], fit_info.ic50_text[1:]
+            note = f"{name} {sign} {value}{unit}"
+        else:
+            line = {
+                "color": look.reference_color, "alpha": look.reference_alpha,
+                "linewidth": look.reference_width, "zorder": 1.5,
+                "linestyle": (0, look.reference_dashes) if look.reference_dashes else "--",
+            }
+            ax.plot([x_start, ic50], [50, 50], **line)
+            ax.plot([ic50, ic50], [y_start, 50], **line)
+            note = f"{name} = {ic50:.3g}{unit}"
+        ax.annotate(
+            note, xy=(1, 1), xycoords="axes fraction",
+            xytext=(-look.note_offset[0], -look.note_offset[1]), textcoords="offset points",
+            ha="right", va="top", fontsize=look.note_font_size, zorder=7,
+        )
 
     def _dose_errors(self, df_wide: pd.DataFrame, dose_cols: list[str]) -> np.ndarray:
         return np.array(
@@ -661,7 +1227,7 @@ class PlotEngine:
         dose_cols: list[str],
     ) -> None:
         """Points as drawn before 1.4, so saved figures rebuild unchanged."""
-        cfg = self.config
+        cfg, look = self.config, self.look
         for x, col in zip(conc, dose_cols, strict=True):
             vals = df_wide[col].dropna().to_numpy()
             ax.scatter(
@@ -678,9 +1244,9 @@ class PlotEngine:
             yerr=self._dose_errors(df_wide, dose_cols),
             fmt="o",
             color=cfg.palette[0],
-            capsize=4,
-            capthick=1.2,
-            markersize=6,
+            capsize=look.cap_size,
+            capthick=look.mean_cap_width,
+            markersize=look.mean_marker_size,
             zorder=6,
             label="Mean",
         )
@@ -695,7 +1261,7 @@ class PlotEngine:
         use_log: bool,
     ) -> None:
         """Hollow wells beside a solid mean, optionally over a box plot."""
-        cfg = self.config
+        cfg, look = self.config, self.look
         color = cfg.palette[0]
         # Work in axis units so boxes and jitter look even on a log axis.
         centers = np.log10(conc) if use_log else conc
@@ -716,13 +1282,16 @@ class PlotEngine:
                 left, right = to_x([center - half, center + half])
                 ax.fill_between(
                     [left, right], box["q1"], box["q3"],
-                    facecolor=to_rgba(color, 0.25), edgecolor=color, linewidth=1.0,
+                    facecolor=to_rgba(color, look.box_fill_alpha), edgecolor=color,
+                    linewidth=look.box_edge_width,
                     zorder=3, label="Median, IQR" if i == 0 else None,
                 )
-                ax.hlines(box["med"], left, right, color=color, linewidth=1.8, zorder=4)
+                ax.hlines(
+                    box["med"], left, right, color=color, linewidth=look.median_width, zorder=4
+                )
                 ax.vlines(
                     [conc[i]] * 2, [box["whislo"], box["q3"]], [box["q1"], box["whishi"]],
-                    color=color, linewidth=1.0, zorder=3,
+                    color=color, linewidth=look.box_edge_width, zorder=3,
                 )
             if cfg.show_points:
                 shown = vals
@@ -734,8 +1303,8 @@ class PlotEngine:
                 to_x(center + jitter),
                 shown,
                 facecolors="none",
-                edgecolors="0.45",
-                linewidths=0.9,
+                edgecolors=look.well_edge_color,
+                linewidths=look.well_edge_width,
                 s=cfg.point_size**2,
                 alpha=cfg.point_alpha,
                 zorder=5,
@@ -748,17 +1317,21 @@ class PlotEngine:
             yerr=errors,
             fmt="o",
             color=color,
-            capsize=4,
-            capthick=1.2,
-            markersize=6,
+            capsize=look.cap_size,
+            capthick=look.mean_cap_width,
+            markersize=look.mean_marker_size,
             zorder=6,
             label="Mean",
         )
 
     @staticmethod
-    def _mark_ic50(ax: Axes, fit_info: Any) -> None:
+    def _mark_ic50(ax: Axes, fit_info: Any, look: Look) -> None:
         """Mark the 50 % level and the IC50, or say that it was not reached."""
-        ax.axhline(y=50, linestyle="--", color="gray", linewidth=0.8, zorder=3)
+        line = {
+            "linestyle": "--", "color": look.reference_color,
+            "linewidth": look.reference_width, "zorder": 3,
+        }
+        ax.axhline(y=50, **line)
         unit = f" {fit_info.unit}" if fit_info.unit else ""
         ic50 = fit_info.fit_params.get("ic50")
         if ic50 is None:
@@ -766,11 +1339,12 @@ class PlotEngine:
                 sign, value = fit_info.ic50_text[0], fit_info.ic50_text[1:]
                 ax.text(
                     0.97, 0.97, f"IC50 {sign} {value}{unit}",
-                    transform=ax.transAxes, ha="right", va="top", fontsize=9, zorder=7,
+                    transform=ax.transAxes, ha="right", va="top",
+                    fontsize=look.note_font_size, zorder=7,
                 )
             return
         # Vertical dashed line at IC50
-        ax.axvline(x=ic50, linestyle="--", color="gray", linewidth=0.8, zorder=3)
+        ax.axvline(x=ic50, **line)
         # Label on the side the curve does not pass through.
         label_dy = -22 if fit_info.readout == "inhibition" else 15
         ax.annotate(
@@ -778,8 +1352,8 @@ class PlotEngine:
             xy=(ic50, 50),
             xytext=(15, label_dy),
             textcoords="offset points",
-            fontsize=9,
-            arrowprops={"arrowstyle": "->", "color": "gray"},
+            fontsize=look.note_font_size,
+            arrowprops={"arrowstyle": "->", "color": look.reference_color},
             zorder=7,
         )
 

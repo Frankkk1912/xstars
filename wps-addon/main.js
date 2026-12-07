@@ -1,7 +1,7 @@
 (function exposeAddin(root) {
 
   // Keep equal to package.json "version" (checked by tests/main.test.cjs).
-  const ADDIN_VERSION = "1.5.1";
+  const ADDIN_VERSION = "1.6.0";
 
   const CONTROL_COMMANDS = Object.freeze({
     xstarsRun: "run",
@@ -15,32 +15,20 @@
     xstarsExport: "run_export",
     xstarsResetSettings: "run_reset_settings",
     xstarsAbout: "run_about",
-    xstarsBaseClassic: "run_set_base_theme_classic",
-    xstarsBaseBW: "run_set_base_theme_bw",
-    xstarsBaseMinimal: "run_set_base_theme_minimal",
-    xstarsBaseDark: "run_set_base_theme_dark",
-    xstarsThemeNone: "run_set_theme_none",
-    xstarsThemeNature: "run_set_theme_nature",
-    xstarsThemeScience: "run_set_theme_science",
-    xstarsThemeCell: "run_set_theme_cell",
-    xstarsThemeLancet: "run_set_theme_lancet",
-    xstarsThemeNEJM: "run_set_theme_nejm",
-    xstarsThemeJAMA: "run_set_theme_jama",
-    xstarsThemeBMJ: "run_set_theme_bmj",
-    xstarsJournalPaletteDefault: "run_set_journal_palette_default",
-    xstarsJournalPaletteNature: "run_set_journal_palette_nature",
-    xstarsJournalPaletteScience: "run_set_journal_palette_science",
-    xstarsJournalPaletteCell: "run_set_journal_palette_cell",
-    xstarsJournalPaletteLancet: "run_set_journal_palette_lancet",
-    xstarsJournalPaletteNEJM: "run_set_journal_palette_nejm",
-    xstarsJournalPaletteJAMA: "run_set_journal_palette_jama",
-    xstarsJournalPaletteBMJ: "run_set_journal_palette_bmj",
-    xstarsPaletteDefault: "run_set_palette_default",
-    xstarsPaletteColorblind: "run_set_palette_colorblind",
-    xstarsPaletteVibrant: "run_set_palette_vibrant",
-    xstarsPalettePastel: "run_set_palette_pastel",
-    xstarsPaletteDeep: "run_set_palette_deep",
-    xstarsPaletteMuted: "run_set_palette_muted",
+    xstarsStyleTint: "run_set_style_tint",
+    xstarsStyleOpen: "run_set_style_open",
+    xstarsStyleSolid: "run_set_style_solid",
+    xstarsFrameOn: "run_set_frame_on",
+    xstarsFrameOff: "run_set_frame_off",
+    xstarsSizePaper: "run_set_size_paper",
+    xstarsSizeStandard: "run_set_size_standard",
+    xstarsSizeSlides: "run_set_size_slides",
+    xstarsFigurePaletteXSTARS: "run_set_figure_palette_xstars",
+    xstarsFigurePaletteColorblind: "run_set_figure_palette_colorblind",
+    xstarsFigurePaletteGray: "run_set_figure_palette_gray",
+    xstarsFigurePaletteNPG: "run_set_figure_palette_nature",
+    xstarsFigurePaletteLancet: "run_set_figure_palette_lancet",
+    xstarsFigurePaletteNEJM: "run_set_figure_palette_nejm",
   });
 
   const SELECTION_COMMANDS = Object.freeze([
@@ -339,21 +327,46 @@
     }
   }
 
+  const ABOUT_LINES = [
+    "Quick statistical analysis and publication-quality",
+    "visualization inside Excel & WPS.",
+    "",
+    "Author: Yuxing Dai (Frank) -- SYSU",
+    "License: MIT",
+    "https://github.com/Frankkk1912/xstars",
+  ];
+
+  function aboutDialogUrl(statusMessage) {
+    const base = root.location && root.location.href;
+    if (!base) {
+      return null;
+    }
+    const url = new URL("assets/about.html", base);
+    url.searchParams.set("service", statusMessage || "");
+    url.searchParams.set("addin", ADDIN_VERSION);
+    return url.href;
+  }
+
+  // WPS alert() always shows a warning icon, so About opens its own page when it can.
+  function showAboutDialog(application, statusMessage) {
+    const url = aboutDialogUrl(statusMessage);
+    const host = root.wps && typeof root.wps.ShowDialog === "function"
+      ? root.wps
+      : application && typeof application.ShowDialog === "function" ? application : null;
+    if (!url || !host) {
+      return false;
+    }
+    // WPS scales the size by the display's own factor.
+    host.ShowDialog(url, "About XSTARS", 460, 300, true);
+    return true;
+  }
+
   async function runAbout() {
     const result = await runCommand("run_about", { selection: null });
     const plan = result && result.response && result.response.writebackPlan;
-    if (plan && typeof root.alert === "function") {
-      root.alert([
-        plan.statusMessage,
-        `WPS 加载项 v${ADDIN_VERSION}`,
-        "",
-        "Quick statistical analysis and publication-quality",
-        "visualization inside Excel & WPS.",
-        "",
-        "Author: Yuxing Dai (Frank) -- SYSU",
-        "License: MIT",
-        "https://github.com/Frankkk1912/xstars",
-      ].join("\n"));
+    if (plan && !showAboutDialog(root.Application, plan.statusMessage) &&
+        typeof root.alert === "function") {
+      root.alert([plan.statusMessage, `WPS 加载项 v${ADDIN_VERSION}`, "", ...ABOUT_LINES].join("\n"));
     }
     return result;
   }
@@ -385,10 +398,26 @@
     return true;
   }
 
+  const CONTROL_IMAGES = Object.freeze({
+    xstarsRun: "run",
+    xstarsQuickRun: "quick-run",
+    xstarsWB: "western-blot",
+    xstarsQPCR: "qpcr",
+    xstarsCCK8: "cck8",
+    xstarsELISA: "elisa",
+    xstarsTransform: "transform",
+    xstarsStandardCurve: "standard-curve",
+    xstarsExport: "export",
+    xstarsFigureStyleMenu: "style",
+    xstarsFigureSizeMenu: "size",
+    xstarsFigurePaletteMenu: "palette",
+    xstarsResetSettings: "reset",
+    xstarsAbout: "about",
+  });
+
   function GetImage(control) {
-    return control && control.Id === "xstarsQuickRun"
-      ? "assets/quick-run.svg"
-      : "assets/run.svg";
+    const name = (control && CONTROL_IMAGES[control.Id]) || "run";
+    return `assets/${name}.svg`;
   }
 
   root.OnAddinLoad = OnAddinLoad;
@@ -397,6 +426,7 @@
   root.XstarsWpsAddin = Object.freeze({
     ADDIN_VERSION,
     CONTROL_COMMANDS,
+    CONTROL_IMAGES,
     runAbout,
     cancelActiveRequest,
     runCommand,

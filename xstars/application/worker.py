@@ -31,7 +31,9 @@ from ..config import (
     PrismConfig,
 )
 from ..data_handler import DataHandler
+from ..data_type import frame_looks_ordinal
 from ..error_log import log_error
+from ..figure_settings import FIGURE_COMMANDS, apply_figure_setting
 from ..last_run import clear_last_run, quick_run_config, quick_status
 from ..plot_engine import export_figure
 from ..styles import get_palette
@@ -271,7 +273,8 @@ def _dialog_config(
                                 DataHandler.group_sizes(frame),
                                 f"{payload.sheet}!{payload.address}",
                                 labels is not None, payload,
-                                row_labels=[] if labels is None else list(labels))
+                                row_labels=[] if labels is None else list(labels),
+                                looks_ordinal=frame_looks_ordinal(frame))
 
     initial = summary(selection) if selection is not None else None
 
@@ -292,6 +295,7 @@ def _dialog_config(
         selection_label=initial.label if initial else None,
         request_selection=provider if interaction_enabled or selection is None else None,
         row_labels=initial.row_labels if initial else None,
+        looks_ordinal=initial.looks_ordinal if initial else False,
     )
     dialog.selected_payload = selection
     chosen = dialog.show()
@@ -510,6 +514,10 @@ def _execute_setting(command: Command, config: PrismConfig) -> dict[str, Any]:
                 status_message=f"XSTARS v{__version__} — offline WPS support"
             ),
         )
+    if command.value in FIGURE_COMMANDS:
+        message = apply_figure_setting(command.value, config)
+        config.save()
+        return _success(command, WritebackPlan(status_message=message))
     field_name, value = _SETTING_VALUES[command]
     setattr(config, field_name, value)
     if field_name in {"palette_preset", "journal_palette"}:
@@ -546,7 +554,6 @@ def _finalize_analysis(
     renderer: str = "plot_engine",
 ) -> dict[str, Any]:
     export_module = import_module("xstars.application.export")
-    from matplotlib import pyplot as plt
 
     if isinstance(result, LabeledAnalysisResult):
         if len(result.writeback_plan.images) != len(result.target_results):
@@ -576,7 +583,6 @@ def _finalize_analysis(
                 dpi=config.export_dpi,
             )
             image.source_key = None
-            plt.close(target.figure)
         return _success(command, result.writeback_plan)
 
     if not artifact_path.is_file():
@@ -635,7 +641,6 @@ def _finalize_analysis(
             dpi=config.export_dpi,
         )
         image.source_key = None
-        plt.close(figure)
     return _success(command, result.writeback_plan)
 
 
@@ -672,7 +677,11 @@ def execute_request(
     _check_cancelled(cancel_path)
     config = _apply_config_overrides(PrismConfig.load(), request.get("config"))
 
-    if command in _SETTING_VALUES or command in {Command.RESET_SETTINGS, Command.ABOUT}:
+    if (
+        command in _SETTING_VALUES
+        or command.value in FIGURE_COMMANDS
+        or command in {Command.RESET_SETTINGS, Command.ABOUT}
+    ):
         return _execute_setting(command, config)
     if command is Command.EXPORT:
         export_request = request.get("export")

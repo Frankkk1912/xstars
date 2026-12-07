@@ -142,19 +142,19 @@ class ApplicationAnalysisTests(unittest.TestCase):
             result.writeback_plan.images[0].anchor_cell,
             result.writeback_plan.images[1].anchor_cell,
         )
-        # Per target: name, comparisons, test summary, processed-data title, data.
+        # Per target: processed-data title, data, name, comparisons, test summary.
         self.assertEqual(
             [
                 result.writeback_plan.tables[index].values[0][0]
-                for index in (0, 2, 3, 5, 7, 8)
+                for index in (0, 2, 4, 5, 7, 9)
             ],
             [
+                "Processed Data — Target-A",
                 "Target-A",
                 "Test",
-                "Processed Data — Target-A",
+                "Processed Data — Target-B",
                 "Target-B",
                 "Test",
-                "Processed Data — Target-B",
             ],
         )
         self.assertEqual(
@@ -214,13 +214,17 @@ class ApplicationAnalysisTests(unittest.TestCase):
         )
         self.assertEqual(len(result.stats_result.pairs), 1)
         self.assertIsNotNone(result.figure)
-        self.assertEqual(result.writeback_plan.tables[0].start_cell, "D10")
-        # The test summary sits below the comparisons, then the picture.
+        # The picture first, then the comparisons and the test summary.
+        image = result.writeback_plan.images[0]
+        self.assertEqual(image.anchor_cell, "D10")
+        rows = image.rows
+        self.assertGreater(rows, 5)
+        self.assertEqual(result.writeback_plan.tables[0].start_cell, f"D{10 + rows}")
         summary = result.writeback_plan.tables[1]
-        self.assertEqual(summary.start_cell, "D13")
+        self.assertEqual(summary.start_cell, f"D{13 + rows}")
         self.assertEqual(summary.values[0], ["Test", "Unpaired t-test"])
         self.assertEqual(summary.values[1], ["Chosen by", "Auto"])
-        self.assertEqual(result.writeback_plan.images[0].anchor_cell, "D18")
+        self.assertEqual(summary.values[2], ["Data type", "Continuous (detected)"])
         self.assertEqual(result.writeback_plan.images[0].name, "XSTARS_Plot_7")
         self.assertEqual(result.writeback_plan.images[0].source_key, "primary_figure")
         self.assertTrue(result.writeback_plan.status_message.startswith("XSTARS: "))
@@ -442,8 +446,9 @@ class ApplicationAnalysisTests(unittest.TestCase):
         self.assertEqual(elisa.render_config.experiment_preset, ExperimentPreset.ELISA)
         self.assertEqual(list(elisa.transformed_data.columns), ["Control", "Treatment"])
         self.assertEqual(
-            elisa.writeback_plan.tables[0].values, [["Standard Curve Results"]]
+            elisa.writeback_plan.tables[0].values[0], ["Standard Curve Results", None]
         )
+        self.assertEqual(elisa.writeback_plan.images[0].anchor_cell, "A8")
         self.assertIn("ELISA (linear", elisa.writeback_plan.status_message)
 
     def test_standard_curve_selected_fit_can_back_calculate_samples(self):
@@ -516,8 +521,10 @@ class ApplicationAnalysisTests(unittest.TestCase):
             output_start_cell="E5",
             include_stats=True,
         )
+        # The processed values come first, then the statistics.
         self.assertEqual(result.writeback_plan.tables[0].start_cell, "E5")
-        self.assertEqual(result.writeback_plan.tables[1].values, [["Processed Data"]])
+        self.assertEqual(result.writeback_plan.tables[0].values, [["Processed Data"]])
+        self.assertEqual(result.writeback_plan.tables[2].values[0][0], "Group A")
         self.assertIn("with statistics", result.writeback_plan.status_message)
 
     def test_transform_only_labeled_wb_builds_per_target_tables_without_images(self):
@@ -538,10 +545,10 @@ class ApplicationAnalysisTests(unittest.TestCase):
         self.assertEqual(
             [table.values[0][0] for table in result.writeback_plan.tables[::2]],
             [
-                "Statistics — Target-A",
                 "Processed Data — Target-A",
-                "Statistics — Target-B",
+                "Statistics — Target-A",
                 "Processed Data — Target-B",
+                "Statistics — Target-B",
             ],
         )
         self.assertEqual(result.writeback_plan.images, [])
@@ -725,7 +732,7 @@ class QPCRLogSpaceExtendedTests(unittest.TestCase):
         # Stats table must be present
         self.assertTrue(len(result.writeback_plan.tables) >= 1)
         # R11 alignment: qPCR stats table renames the p-value column.
-        self.assertIn("p-value(−ΔΔCt)", result.writeback_plan.tables[0].values[0])
+        self.assertIn("p-value(−ΔΔCt)", result.writeback_plan.tables[2].values[0])
 
         # Recover transformed data from the result and cross-check p-values
         analysis_result = analyze_selection(payload, config, output_start_cell="A10")

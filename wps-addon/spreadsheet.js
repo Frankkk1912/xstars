@@ -203,6 +203,43 @@
     }
   }
 
+  const PICTURE_GAP_PT = 15;
+
+  function parseCell(address) {
+    const match = /^\$?([A-Za-z]{1,3})\$?([1-9][0-9]*)$/.exec(String(address).trim());
+    if (!match) {
+      throw new Error(`单元格地址无效：${address}`);
+    }
+    let column = 0;
+    for (const letter of match[1].toUpperCase()) {
+      column = column * 26 + (letter.charCodeAt(0) - 64);
+    }
+    return { row: Number(match[2]), column };
+  }
+
+  function cellAddress(row, column) {
+    let letters = "";
+    for (let n = column; n > 0; n = Math.floor((n - 1) / 26)) {
+      letters = String.fromCharCode(65 + ((n - 1) % 26)) + letters;
+    }
+    return `${letters}${row}`;
+  }
+
+  // The first row at or after `row` that starts below the picture and a gap.
+  function rowAfterPicture(sheet, row, column, picture) {
+    const bottom = Number(picture.Top) + Number(picture.Height) + PICTURE_GAP_PT;
+    if (!Number.isFinite(bottom)) {
+      return row;
+    }
+    for (let candidate = row; candidate < row + 1000; candidate += 1) {
+      const top = Number(sheet.Range(cellAddress(candidate, column)).Top);
+      if (!Number.isFinite(top) || top >= bottom) {
+        return candidate;
+      }
+    }
+    return row + 1000;
+  }
+
   function executeWritebackPlan(application, plan, expectedContext) {
     if (!plan || typeof plan !== "object") {
       throw new Error("服务响应缺少 WritebackPlan");
@@ -242,19 +279,15 @@
       );
     }
 
-    const writtenRanges = [];
-    for (const table of plan.tables || []) {
+    const tables = plan.tables || [];
+    const images = plan.images || [];
+    for (const table of tables) {
       if (!table || typeof table.startCell !== "string") {
         throw new Error("表格写回缺少起始单元格");
       }
-      const size = requireMatrix(table.values, "表格");
-      const target = sheet.Range(table.startCell).Resize(size.rows, size.columns);
-      target.Value2 = table.values;
-      writtenRanges.push(target);
+      requireMatrix(table.values, "表格");
     }
-
-    const pictures = [];
-    for (const image of plan.images || []) {
+    for (const image of images) {
       if (
         !image ||
         typeof image.anchorCell !== "string" ||
@@ -263,10 +296,35 @@
       ) {
         throw new Error("图片写回缺少锚点或本地产物路径");
       }
+      if (image.rows != null && !(Number.isInteger(image.rows) && image.rows > 0)) {
+        throw new Error("图片行数无效");
+      }
+    }
+
+    // Down the sheet in planned order: a picture taller than the rows the
+    // plan reserved for it moves everything planned below it down.
+    const items = [
+      ...images.map((item, order) => ({ item, order, isTable: 0, cell: parseCell(item.anchorCell) })),
+      ...tables.map((item, order) => ({ item, order, isTable: 1, cell: parseCell(item.startCell) })),
+    ].sort((a, b) => a.cell.row - b.cell.row || a.isTable - b.isTable || a.order - b.order);
+
+    const writtenRanges = [];
+    const pictures = [];
+    let shift = 0;
+    for (const { item, isTable, cell } of items) {
+      const row = cell.row + shift;
+      const anchor = sheet.Range(cellAddress(row, cell.column));
+      if (isTable) {
+        const size = requireMatrix(item.values, "表格");
+        const target = anchor.Resize(size.rows, size.columns);
+        target.Value2 = item.values;
+        writtenRanges.push(target);
+        continue;
+      }
+      const image = item;
       if (!sheet.Shapes || typeof sheet.Shapes.AddPicture !== "function") {
         throw new Error("活动工作表不支持图片插入");
       }
-      const anchor = sheet.Range(image.anchorCell);
       const width = image.width == null ? -1 : Number(image.width);
       const height = image.height == null ? -1 : Number(image.height);
       if (
@@ -296,6 +354,10 @@
         }
       }
       pictures.push(picture);
+      if (image.rows != null && picture) {
+        const needed = rowAfterPicture(sheet, row, cell.column, picture) - row;
+        shift += Math.max(0, needed - image.rows);
+      }
     }
 
     setStatus(application, plan.statusMessage || "XSTARS: 完成");
@@ -304,6 +366,7 @@
 
   root.XstarsSpreadsheet = Object.freeze({
     executeWritebackPlan,
+    parseCell,
     getRangeAddress,
     normalizeCellValue,
     normalizeSelectionValues,

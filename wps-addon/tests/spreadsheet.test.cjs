@@ -252,3 +252,34 @@ test("malformed plans fail before any host write and errors use status plus aler
   assert.equal(application.StatusBar, "XSTARS: 失败 — 选区无效");
   assert.deepEqual(alerts, ["选区无效"]);
 });
+
+test("tables planned under a picture move down when it covers more rows", () => {
+  // Rows are 13.5 points (WPS), not the 15 the plan assumed.
+  const rowOf = (address) => Number(/[0-9]+$/.exec(address)[0]);
+  const written = [];
+  const sheet = {
+    Name: "Data",
+    Range: (address) => ({
+      Left: 0,
+      Top: (rowOf(address) - 1) * 13.5,
+      Resize: () => {
+        const target = { Value2: null };
+        written.push([address, target]);
+        return target;
+      },
+    }),
+    Shapes: {
+      AddPicture: (path, _link, _save, left, top) => ({ Name: "Picture", Top: top, Height: 150 }),
+    },
+  };
+  const application = { ActiveSheet: sheet, StatusBar: false };
+  const { api } = loadSpreadsheet(application);
+  api.executeWritebackPlan(application, {
+    version: "1.0",
+    images: [{ anchorCell: "B10", name: "XSTARS_Plot_1", rows: 12,
+      artifact: { path: "C:\\Temp\\chart.png" } }],
+    tables: [{ startCell: "B22", values: [["Group A", "Group B"]] }],
+  });
+  // Picture from row 10 (121.5 pt) to 271.5 pt, plus a 15 pt gap: row 23.
+  assert.deepEqual(written.map(([address]) => address), ["B23"]);
+});

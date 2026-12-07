@@ -12,16 +12,9 @@ import numpy as np
 
 from ..config import (
     AnnotationFormat,
-    BarWidth,
-    BaseTheme,
-    CanvasMode,
     ChartType,
     ErrorBarType,
-    JournalPalette,
-    JournalPreset,
-    PalettePreset,
     PrismConfig,
-    YAxisScale,
 )
 from ..tools.standard_curve import (
     CurveFitResult,
@@ -127,8 +120,9 @@ class ELISADialog:
         chart_frame.pack(fill="x", **pad)
         self._chart_var = tk.StringVar(value=self.config.chart_type.value)
         chart_labels = {
-            ChartType.BAR_SCATTER: "Bar + Scatter",
+            ChartType.BAR_SCATTER: "Bar",
             ChartType.VIOLIN: "Violin",
+            ChartType.BOX: "Box",
             ChartType.LINE: "Line",
         }
         row = ttk.Frame(chart_frame)
@@ -138,15 +132,6 @@ class ELISADialog:
                 row, text=chart_labels[ct],
                 variable=self._chart_var, value=ct.value,
             ).pack(side="left", padx=8)
-
-        # -- Canvas size --
-        canvas_frame = ttk.Labelframe(general_frame, text="Canvas Size", padding=6)
-        canvas_frame.pack(fill="x", **pad)
-        from ..ui_dialog import _build_canvas_controls
-
-        self._canvas_var, self._bar_width_var, self._y_axis_var = _build_canvas_controls(
-            ttk, canvas_frame, self.config,
-        )
 
         # -- Error bars --
         eb_frame = ttk.Labelframe(general_frame, text="Error Bars", padding=6)
@@ -163,11 +148,6 @@ class ELISADialog:
         # -- Options --
         opts_frame = ttk.Labelframe(general_frame, text="Options", padding=6)
         opts_frame.pack(fill="x", **pad)
-
-        self._points_var = tk.BooleanVar(value=self.config.show_points)
-        ttk.Checkbutton(
-            opts_frame, text="Show data points", variable=self._points_var
-        ).pack(anchor="w", padx=8)
 
         self._ns_var = tk.BooleanVar(value=self.config.show_ns)
         ttk.Checkbutton(
@@ -207,83 +187,9 @@ class ELISADialog:
         theme_tab, theme_content = self._make_scrollable(notebook)
         notebook.add(theme_tab, text="  Theme  ")
 
-        # -- Base Theme --
-        bt_frame = ttk.Labelframe(theme_content, text="Base Theme", padding=6)
-        bt_frame.pack(fill="x", **pad)
-        self._theme_var = tk.StringVar(value=self.config.base_theme.value)
-        theme_labels = {
-            BaseTheme.CLASSIC: "Classic", BaseTheme.BW: "BW",
-            BaseTheme.MINIMAL: "Minimal", BaseTheme.DARK: "Dark",
-        }
-        bt_row = ttk.Frame(bt_frame)
-        bt_row.pack(fill="x")
-        for bt in BaseTheme:
-            ttk.Radiobutton(
-                bt_row, text=theme_labels[bt],
-                variable=self._theme_var, value=bt.value,
-            ).pack(side="left", padx=8)
+        from ..ui_dialog import ThemeControls
 
-        # -- Journal Typography --
-        jp_frame = ttk.Labelframe(theme_content, text="Journal Typography", padding=6)
-        jp_frame.pack(fill="x", **pad)
-        self._preset_var = tk.StringVar(value=self.config.journal_preset.value)
-        preset_labels = {
-            JournalPreset.NONE: "Default", JournalPreset.NATURE: "Nature",
-            JournalPreset.SCIENCE: "Science", JournalPreset.CELL: "Cell",
-            JournalPreset.LANCET: "Lancet", JournalPreset.NEJM: "NEJM",
-            JournalPreset.JAMA: "JAMA", JournalPreset.BMJ: "BMJ",
-        }
-        jp_row1 = ttk.Frame(jp_frame)
-        jp_row1.pack(fill="x")
-        jp_row2 = ttk.Frame(jp_frame)
-        jp_row2.pack(fill="x", pady=(2, 0))
-        for i, jp in enumerate(JournalPreset):
-            r = jp_row1 if i < 4 else jp_row2
-            ttk.Radiobutton(
-                r, text=preset_labels[jp],
-                variable=self._preset_var, value=jp.value,
-            ).pack(side="left", padx=8)
-
-        # -- Journal Palette --
-        jpal_frame = ttk.Labelframe(theme_content, text="Journal Palette", padding=6)
-        jpal_frame.pack(fill="x", **pad)
-        self._jpal_var = tk.StringVar(value=self.config.journal_palette.value)
-        jpal_labels = {
-            JournalPalette.DEFAULT: "Default", JournalPalette.NATURE: "Nature",
-            JournalPalette.SCIENCE: "Science", JournalPalette.CELL: "Cell",
-            JournalPalette.LANCET: "Lancet", JournalPalette.NEJM: "NEJM",
-            JournalPalette.JAMA: "JAMA", JournalPalette.BMJ: "BMJ",
-        }
-        jpal_row1 = ttk.Frame(jpal_frame)
-        jpal_row1.pack(fill="x")
-        jpal_row2 = ttk.Frame(jpal_frame)
-        jpal_row2.pack(fill="x", pady=(2, 0))
-        for i, jp in enumerate(JournalPalette):
-            r = jpal_row1 if i < 4 else jpal_row2
-            ttk.Radiobutton(
-                r, text=jpal_labels[jp],
-                variable=self._jpal_var, value=jp.value,
-            ).pack(side="left", padx=8)
-
-        # -- Color Style --
-        pal_frame = ttk.Labelframe(theme_content, text="Color Style", padding=6)
-        pal_frame.pack(fill="x", **pad)
-        self._palette_var = tk.StringVar(value=self.config.palette_preset.value)
-        pal_labels = {
-            PalettePreset.DEFAULT: "Original", PalettePreset.PASTEL: "Pastel",
-            PalettePreset.DEEP: "Deep", PalettePreset.VIBRANT: "Vibrant",
-            PalettePreset.MUTED: "Muted", PalettePreset.COLORBLIND: "Colorblind",
-        }
-        pal_row1 = ttk.Frame(pal_frame)
-        pal_row1.pack(fill="x")
-        pal_row2 = ttk.Frame(pal_frame)
-        pal_row2.pack(fill="x", pady=(2, 0))
-        for i, pp in enumerate(PalettePreset):
-            r = pal_row1 if i < 3 else pal_row2
-            ttk.Radiobutton(
-                r, text=pal_labels[pp],
-                variable=self._palette_var, value=pp.value,
-            ).pack(side="left", padx=8)
+        self._theme = ThemeControls(ttk, theme_content, self.config, pad)
 
         # ===================== Tab 3: Standard Curve =====================
         curve_tab, curve_frame = self._make_scrollable(notebook)
@@ -655,27 +561,14 @@ class ELISADialog:
             use_existing = False
 
         # Build PrismConfig from dialog state
-        from ..styles import get_palette
-
-        palette_preset = PalettePreset(self._palette_var.get())
-        journal_palette = JournalPalette(self._jpal_var.get())
-
         config = PrismConfig(
             chart_type=ChartType(self._chart_var.get()),
-            canvas_mode=CanvasMode(self._canvas_var.get()),
-            bar_width=BarWidth(self._bar_width_var.get()),
-            y_axis_scale=YAxisScale(self._y_axis_var.get()),
             fig_width=self.config.fig_width,
             fig_height=self.config.fig_height,
             error_bar=ErrorBarType(self._eb_var.get()),
-            show_points=self._points_var.get(),
             show_ns=self._ns_var.get(),
             annotation_format=AnnotationFormat(self._annot_var.get()),
-            journal_preset=JournalPreset(self._preset_var.get()),
-            base_theme=BaseTheme(self._theme_var.get()),
-            palette_preset=palette_preset,
-            journal_palette=journal_palette,
-            palette=get_palette(palette_preset, journal_palette),
+            **self._theme.fields(self.config),
             title=self._title_var.get(),
             y_label=self._ylabel_var.get(),
             output_stats=self._output_stats_var.get(),

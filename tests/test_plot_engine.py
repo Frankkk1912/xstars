@@ -89,10 +89,12 @@ class TestQPCRBars:
         assert [patch.get_height() for patch in rectangles] == pytest.approx(
             expected_heights, abs=1e-9
         )
-        assert (
-            sum(isinstance(container, ErrorbarContainer) for container in ax.containers)
-            == 1
-        )
+        segments = [
+            segment
+            for container in ax.containers if isinstance(container, ErrorbarContainer)
+            for segment in container.lines[2][0].get_segments()
+        ]
+        assert len(segments) == len(groups)
         assert len(ax.texts) > 0
         plt.close(fig)
 
@@ -244,12 +246,19 @@ class TestErrorBars:
     @staticmethod
     def _bar_halves(config, df):
         """Half-heights of the drawn error bars, in group order."""
+        from matplotlib.container import ErrorbarContainer
+
         fig = PlotEngine(config).plot(df)
+        ax = fig.axes[0]
         halves = {}
-        for line in fig.axes[0].get_lines():
+        for line in ax.get_lines():
             x, y = (np.asarray(v, dtype=float) for v in line.get_data())
             if np.nanmax(y) > np.nanmin(y):
                 halves[round(float(np.nanmean(x)))] = (np.nanmax(y) - np.nanmin(y)) / 2
+        for container in ax.containers:
+            if isinstance(container, ErrorbarContainer):
+                for segment in container.lines[2][0].get_segments():
+                    halves[round(float(segment[0, 0]))] = (segment[1, 1] - segment[0, 1]) / 2
         plt.close(fig)
         return [halves[i] for i in range(len(df.columns))]
 

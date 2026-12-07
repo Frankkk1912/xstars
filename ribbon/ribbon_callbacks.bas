@@ -41,6 +41,11 @@ Sub ResetSettings(control As IRibbonControl)
     RunPython "import xstars.main; xstars.main.run_reset_settings()"
 End Sub
 
+' Figure menus (from 1.6): the control id names the setting, e.g. run_set_style_tint.
+Sub SetFigure(control As IRibbonControl)
+    RunPython "import xstars.main; xstars.main.run_figure_setting('" & control.Id & "')"
+End Sub
+
 ' --- Base Theme ---
 Sub SetBaseThemeClassic(control As IRibbonControl)
     RunPython "import xstars.main; xstars.main.run_set_base_theme('classic')"

@@ -70,6 +70,22 @@ class Command(str, Enum):
     PALETTE_DEEP = "run_set_palette_deep"
     PALETTE_MUTED = "run_set_palette_muted"
 
+    # The Figure menus (from 1.6); xstars.figure_settings applies them.
+    STYLE_TINT = "run_set_style_tint"
+    STYLE_OPEN = "run_set_style_open"
+    STYLE_SOLID = "run_set_style_solid"
+    FRAME_ON = "run_set_frame_on"
+    FRAME_OFF = "run_set_frame_off"
+    SIZE_PAPER = "run_set_size_paper"
+    SIZE_STANDARD = "run_set_size_standard"
+    SIZE_SLIDES = "run_set_size_slides"
+    FIGURE_PALETTE_XSTARS = "run_set_figure_palette_xstars"
+    FIGURE_PALETTE_COLORBLIND = "run_set_figure_palette_colorblind"
+    FIGURE_PALETTE_GRAY = "run_set_figure_palette_gray"
+    FIGURE_PALETTE_NATURE = "run_set_figure_palette_nature"
+    FIGURE_PALETTE_LANCET = "run_set_figure_palette_lancet"
+    FIGURE_PALETTE_NEJM = "run_set_figure_palette_nejm"
+
 
 class ArtifactFormat(str, Enum):
     PNG = "png"
@@ -389,9 +405,16 @@ class ImageWriteback:
     width: float | None = None
     height: float | None = None
     picture_id: str | None = None
+    # Rows the plan reserved for the picture (from 1.6). The tables planned
+    # below it move down when the picture covers more rows than that.
+    rows: int | None = None
 
     def __post_init__(self) -> None:
         parse_cell(self.anchor_cell)
+        if self.rows is not None and (
+            not isinstance(self.rows, int) or isinstance(self.rows, bool) or self.rows < 1
+        ):
+            raise ContractError(ErrorCode.INVALID_REQUEST, "image rows must be a positive integer")
         if not isinstance(self.name, str) or not self.name.strip() or len(self.name) > 255:
             raise ContractError(ErrorCode.INVALID_REQUEST, "image name is invalid")
         if self.artifact is None and self.source_key is None:
@@ -416,6 +439,8 @@ class ImageWriteback:
             result["height"] = self.height
         if self.picture_id is not None:
             result["pictureId"] = self.picture_id
+        if self.rows is not None:
+            result["rows"] = self.rows
         return result
 
     @classmethod
@@ -430,6 +455,7 @@ class ImageWriteback:
                 width=data.get("width"),
                 height=data.get("height"),
                 picture_id=data.get("pictureId"),
+                rows=data.get("rows"),
             )
         except KeyError as exc:
             raise ContractError(ErrorCode.INVALID_REQUEST, f"Missing field: {exc.args[0]}") from exc

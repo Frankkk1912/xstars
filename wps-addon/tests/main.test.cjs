@@ -21,6 +21,7 @@ function loadAddin(fetchHandler, application) {
   const fetchCalls = [];
   const context = {
     AbortController,
+    URL,
     setTimeout,
     window: {
       Application: application,
@@ -256,12 +257,14 @@ test("Ribbon callbacks expose the approved controls and self-owned icon paths", 
   assert.equal(controls.xstarsTransform, "run_transform_only");
   assert.equal(controls.xstarsStandardCurve, "run_standard_curve");
   assert.equal(controls.xstarsExport, "run_export");
-  assert.equal(controls.xstarsThemeNature, "run_set_theme_nature");
+  assert.equal(controls.xstarsStyleOpen, "run_set_style_open");
+  assert.equal(controls.xstarsFrameOn, "run_set_frame_on");
+  assert.equal(controls.xstarsSizeSlides, "run_set_size_slides");
   assert.equal(
-    controls.xstarsJournalPaletteNature,
-    "run_set_journal_palette_nature",
+    controls.xstarsFigurePaletteNPG,
+    "run_set_figure_palette_nature",
   );
-  assert.equal(controls.xstarsPaletteColorblind, "run_set_palette_colorblind");
+  assert.equal(controls.xstarsThemeNature, undefined);
   assert.equal(controls.xstarsResetSettings, "run_reset_settings");
 });
 
@@ -764,10 +767,75 @@ test("About button shows the service and add-in versions", async () => {
   assert.equal(context.window.XstarsWpsAddin.CONTROL_COMMANDS.xstarsAbout, "run_about");
 });
 
+test("About opens its own dialog page when WPS offers ShowDialog", async () => {
+  const host = makeHost();
+  const dialogs = [];
+  host.application.ShowDialog = (...args) => dialogs.push(args);
+  const { context, alerts } = loadAddin((url, init) => {
+    if (url.endsWith("/health")) {
+      return jsonResponse({ ok: true, service: "xstars-wps-service", port: 3892 });
+    }
+    const request = JSON.parse(init.body);
+    return jsonResponse({
+      version: "1.0",
+      ok: true,
+      command: request.command,
+      writebackPlan: { version: "1.0", tables: [], images: [], statusMessage: "XSTARS v9.9.9 — offline WPS support" },
+    });
+  }, host.application);
+  context.window.location = { href: "http://127.0.0.1:3890/addin/index.html" };
+
+  await context.window.XstarsWpsAddin.runAbout();
+  assert.equal(alerts.length, 0);
+  assert.equal(dialogs.length, 1);
+  const url = new URL(dialogs[0][0]);
+  assert.equal(url.pathname, "/addin/assets/about.html");
+  assert.equal(url.searchParams.get("service"), "XSTARS v9.9.9 — offline WPS support");
+  assert.equal(url.searchParams.get("addin"), context.window.XstarsWpsAddin.ADDIN_VERSION);
+  assert.equal(dialogs[0][4], true);
+});
+
 test("ADDIN_VERSION matches package.json and the ribbon has an About button", () => {
   const { context } = loadAddin(() => jsonResponse({ ok: false }, false, 500), makeHost().application);
   const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "package.json"), "utf8"));
   assert.equal(context.window.XstarsWpsAddin.ADDIN_VERSION, pkg.version);
   const ribbon = fs.readFileSync(path.join(__dirname, "..", "ribbon.xml"), "utf8");
   assert.match(ribbon, /<button id="xstarsAbout"[^>]*onAction="OnAction"/);
+});
+
+test("short WPS ribbon labels are padded so the icons sit evenly", () => {
+  const ribbon = fs.readFileSync(path.join(__dirname, "..", "ribbon.xml"), "utf8");
+  const label = (id) => ribbon.match(new RegExp(`id="${id}" label="([^"]*)"`))[1];
+  for (const id of ["xstarsQPCR", "xstarsCCK8", "xstarsELISA", "xstarsAbout"]) {
+    assert.match(label(id), /^&#8203;(&#160;)+[^&]+(&#160;)+&#8203;$/);
+  }
+  for (const id of ["xstarsFigureStyleMenu", "xstarsFigureSizeMenu", "xstarsFigurePaletteMenu"]) {
+    assert.match(label(id), /^&#8203;(&#160;)+[A-Za-z]+$/);
+  }
+  assert.equal(label("xstarsQuickRun"), "Quick Run");
+});
+
+test("every ribbon control runs a command and has its own icon", () => {
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const root = path.join(__dirname, "..");
+  const ribbon = fs.readFileSync(path.join(root, "ribbon.xml"), "utf8");
+  const { context } = loadAddin(
+    () => jsonResponse({ ok: false }, false, 500),
+    makeHost().application,
+  );
+  const addin = context.window.XstarsWpsAddin;
+  const actions = [...ribbon.matchAll(/<button id="(\w+)"[^>]*onAction=/g)].map((m) => m[1]);
+  for (const id of actions) {
+    assert.ok(addin.CONTROL_COMMANDS[id], `${id} has no command`);
+  }
+  const imaged = [...ribbon.matchAll(/<(?:button|menu) id="(\w+)"[^>]*getImage=/g)].map((m) => m[1]);
+  const icons = new Set();
+  for (const id of imaged) {
+    const file = context.window.GetImage({ Id: id });
+    assert.ok(addin.CONTROL_IMAGES[id], `${id} has no icon`);
+    assert.ok(fs.existsSync(path.join(root, file)), file);
+    icons.add(file);
+  }
+  assert.equal(icons.size, imaged.length);
 });

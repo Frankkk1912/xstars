@@ -66,7 +66,7 @@
 | **🤖 自动选择统计方法** | ✅ | ❌ 手动 | ❌ 手动 |
 | **📐 显著性标注** | ✅ 自动 | ⚠️ 手动放置 | ❌ 需写代码 |
 | **🧪 实验预设** | ✅ WB、qPCR、CCK-8、ELISA | ❌ | ❌ 自己搭建 |
-| **🎨 期刊匹配主题** | ✅ 超过 1500 种风格组合 | ⚠️ 有限 | ❌ 需写代码 |
+| **🎨 期刊匹配主题** | ✅ 3 种风格 × 3 种尺寸 × 6 套配色，功能区一点即换 | ⚠️ 有限 | ❌ 需写代码 |
 | **⏱️ 上手时间** | 🟢 几分钟 | 🟡 几小时 | 🔴 几周 |
 
 > 💬 XSTARS 并非要在所有场景下取代 Prism。它聚焦于**最常见的实验室场景**：你做完实验，数据在 Excel 里，你需要一张带有正确统计的发表级图表 —— 越快越好。
@@ -94,9 +94,12 @@
 
 ### 📊 图表类型
 
-- **柱状散点图** — 均值柱状图 + 误差线（SEM / SD / 95% CI）+ 个体数据点
-- **小提琴图** — 分布形态 + 可选散点叠加
+- **柱状图（Bar）** — 均值柱状图 + 误差线（SEM / SD / 95% CI）
+- **小提琴图** — 分布形态
+- **箱线图（Box）** — 中位数和四分位数
 - **折线图** — 各组均值连线
+
+个体数据点在 Theme 选项卡的 **Data points** 开关里控制。勾选 **Paired** 后，每个样本的数值会用灰色细线连起来。
 
 ### 🤖 自动统计检验
 
@@ -144,7 +147,7 @@
 - 内参蛋白校正（如 GAPDH），逐泳道计算
 - 多目标标签模式：每个蛋白独立出图，自动内参归一化。内参蛋白（GAPDH、β-actin、tubulin 等）按名称识别，也可在设置窗口中更改
 
-🧬 **qPCR (ΔΔCt)**
+🧬 **qPCR**
 
 - 支持 ΔCt 或 Raw Ct 输入
 - 自动计算 ΔΔCt → 2^(−ΔΔCt) 倍数变化
@@ -153,7 +156,7 @@
 💊 **CCK-8 — 存活率 / 抑制率**（也适用于 MTT、CellTiter-Glo 等）
 
 - 空白扣除 → 存活率 % 或抑制率 %
-- 组间比较图（柱状 + 散点 / 小提琴 / 折线）、剂量-反应曲线，可单选也可同时输出
+- 组间比较图（柱状 / 小提琴 / 箱线 / 折线）、剂量-反应曲线，可单选也可同时输出
 - 浓度直接从表头读取（`0.1uM`、`10 µM`、`5 µg/mL`），nM 与 µM 可混用
 - 可选 IC50 及 95% CI（三参数 Logistic，上限固定为 100%；或对数线性插值）。IC50 为曲线穿过 50% 的浓度；未达到时显示 `>100` 或 `<0.1`，不做外推。三参数拟合同时给出曲线中点（relative IC50）；两者的 CI 均为 profile likelihood 区间
 - 每个浓度至少 5 孔时，可在曲线上叠加箱形图
@@ -180,16 +183,17 @@
 
 ![ELISA 演示](assets/elisa.gif)
 
-### 🎨 期刊级主题系统
+### 🎨 图形风格、尺寸与配色
 
-四个独立控件，**超过 1500 种风格组合**，总有一款匹配你的目标期刊：
+三个控件，在功能区的 **Figure** 组和设置窗口里都能选：
 
 | 控件 | 选项 |
 | ------ | ------ |
-| **🖌️ Base Theme** | Classic · B&W · Minimal · Dark |
-| **📐 Layout** | 期刊排版预设 — Nature · Science · Cell · Lancet · NEJM · JAMA · BMJ（图表宽度、字体、字号） |
-| **🎨 Palette** | 期刊风格配色方案（ggsci 风格） |
-| **💧 Color Style** | 柔和 · 深色 · 鲜艳 · 低饱和 · 色盲友好 |
+| **🖌️ Style** | Tint（浅色填充）· Open（只描边）· Solid（实心）· 可选 Frame 外框 |
+| **📐 Size** | Paper · Standard · Slides（字号、线宽和点一起缩放） |
+| **🎨 Palette** | XSTARS · Colorblind · Gray · NPG · Lancet · NEJM |
+
+选了马上保存，下次 Run Analysis 和 Quick Run 都会用。1.6 以前做的图重画时仍保持原来的样子。
 
 ### 📤 导出
 
@@ -206,7 +210,7 @@
 3. 打开 Excel → 功能区出现 **XSTARS** 选项卡
 4. 选中数据（含表头）→ 点击 **Run** 🎉
 
-> 💡 **第一次使用？** 打开安装包附带的 `XSTARS_Templates.xlsx`，里面已预置了覆盖所有图表类型和实验预设的示例数据——在任意 Sheet 上直接点击 Run，即可看到 XSTARS 的完整效果。
+> 💡 **第一次使用？** 从 [最新 Release](https://github.com/Frankkk1912/xstars/releases/latest) 下载 `XSTARS_Templates_v1.6.0.xlsx`，里面已预置了覆盖所有图表类型和实验预设的示例数据——在任意 Sheet 上直接点击 Run，即可看到 XSTARS 的完整效果。
 
 ### 方式 B：📑 Windows WPS Office 支持
 
@@ -219,7 +223,7 @@ XSTARS 现已提供面向 **WPS 电子表格** 的独立发行版本：
 
 ### macOS：📦 安装包（推荐 —— 无需 Python）
 
-在 Apple Silicon Mac 上下载 `XSTARS_MacOS_Setup_v1.5.1.pkg`，双击后按安装向导操作。用户级安装包已内置 Python 3.12、全部依赖、Excel 启动加载项和 xlwings 桥接，无需准备 Python 环境或手工导入 VBA。系统要求、未签名包放行方式和卸载说明见 [macOS 安装器指南](docs/macos-installer.md)。不支持 WPS for Mac。
+在 Apple Silicon Mac 上下载 `XSTARS_MacOS_Setup_v1.6.0.pkg`，双击后按安装向导操作。用户级安装包已内置 Python 3.12、全部依赖、Excel 启动加载项和 xlwings 桥接，无需准备 Python 环境或手工导入 VBA。系统要求、未签名包放行方式和卸载说明见 [macOS 安装器指南](docs/macos-installer.md)。不支持 WPS for Mac。
 
 #### macOS 开发者模式（源码调试备选）
 
@@ -278,9 +282,10 @@ pip install "xstars[excel]"
 
 | 选项卡 | 内容 |
 | -------- | ------ |
-| **⚡ Figure** | 图表类型、误差线、数据点、标注格式、统计（检验、事后检验、比较方式、配对） |
-| **🎨 主题** | Base Theme · Layout · Palette · Color Style（均可从功能区独立调整） |
 | **🧪 预设** | 实验类型（WB / qPCR / CCK-8 / ELISA）及专属选项 |
+| **📐 统计** | 数据类型、检验、事后检验、比较方式、配对、标注格式 |
+| **⚡ Figure** | 图表类型、误差线、标题、纵轴标签 |
+| **🎨 主题** | Style · Frame · Data points · Size · Palette（也可在功能区的 Figure 菜单里选） |
 | **📤 导出** | 输出格式、DPI、文件路径 |
 
 设置跨会话持久化，保存在 `~/.xstars/settings.json`。💾

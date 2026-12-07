@@ -15,11 +15,14 @@ from typing import TYPE_CHECKING, Any, cast
 import numpy as np
 import pandas as pd
 from matplotlib import rcParams
+from matplotlib.font_manager import FontProperties
+from matplotlib.textpath import TextPath
 
 if TYPE_CHECKING:
     from matplotlib.axes import Axes
 
 from .config import AnnotationFormat, PrismConfig
+from .look import Look, look_for
 from .stats_engine import StatsResult
 
 # Vertical geometry, in points.
@@ -158,7 +161,10 @@ def plan_brackets(
         group: i for i, group in enumerate(pd.unique(cast(pd.Series, long_df["Group"])))
     }
     scientific = cfg.annotation_format is AnnotationFormat.SCIENTIFIC
-    font_size = float(rcParams["font.size"]) * (0.9 if scientific else 1.1)
+    look = look_for(cfg)
+    font_size = float(rcParams["font.size"]) * (
+        look.p_value_font_scale if scientific else look.stars_font_scale
+    )
     inset_px = _INSET_PT * px_per_pt
 
     brackets: list[_Bracket] = []
@@ -249,3 +255,131 @@ def record_layout(ax: Axes, plan: BracketPlan, data_top: float, warn: bool = Tru
         figure = ax.get_figure()
         cast(Any, figure)._xstars_layout_notice = notice
         warnings.warn(notice, AnnotationLayoutWarning, stacklevel=3)
+
+
+# ── From 1.6: brackets over the groups they span ─────────────────────────
+
+
+@dataclass
+class GroupBracket:
+    """One comparison drawn as a plain line with its label above it."""
+
+    left: int
+    right: int
+    text: str
+    font_size: float
+    bold: bool
+    baseline_pt: float  # label baseline above the line
+    width_pt: float  # label width
+    ink_top_pt: float  # top of the label's glyphs above the line
+    y: float = 0.0  # line height, data units
+
+
+def selected_comparisons(
+    stats_result: StatsResult, cfg: PrismConfig
+) -> list[tuple[tuple[str, str], float]]:
+    """The comparisons to draw: ns only when shown, none of the hidden ones."""
+    hidden = {frozenset(pair) for pair in cfg.hidden_comparisons}
+    return [
+        (pair, p)
+        for pair, p in zip(stats_result.pair_tuples, stats_result.p_values, strict=True)
+        if (cfg.show_ns or p < cfg.alpha) and frozenset(pair) not in hidden
+    ]
+
+
+def plan_over_groups(
+    groups: list[str], stats_result: StatsResult, cfg: PrismConfig, look: Look
+) -> list[GroupBracket]:
+    """Measure the label of every comparison that is drawn."""
+    positions = {group: i for i, group in enumerate(groups)}
+    scientific = cfg.annotation_format is AnnotationFormat.SCIENTIFIC
+    base = float(rcParams["font.size"])
+    brackets = []
+    for (group_a, group_b), p in selected_comparisons(stats_result, cfg):
+        if group_a not in positions or group_b not in positions:
+            raise ValueError("A comparison refers to a group missing from the plot.")
+        left, right = sorted((positions[group_a], positions[group_b]))
+        text = _format_p_scientific(p) if scientific else _format_p_stars(p)
+        stars = _is_stars(text)
+        if scientific:
+            scale = look.p_value_font_scale
+        elif stars or look.ns_font_scale is None:
+            scale = look.stars_font_scale
+        else:
+            scale = look.ns_font_scale
+        size = base * scale
+        bold = stars and look.bold_stars
+        glyphs = TextPath(
+            (0, 0), text, size=size,
+            prop=FontProperties(family=rcParams["font.family"],
+                                weight="bold" if bold else "normal"),
+        ).get_extents()
+        baseline = look.stars_baseline if stars else look.text_baseline
+        brackets.append(GroupBracket(
+            left, right, text, size, bold, baseline,
+            float(glyphs.x1 - min(glyphs.x0, 0.0)), baseline + float(glyphs.y1),
+        ))
+    return brackets
+
+
+def stack_over_groups(
+    brackets: list[GroupBracket],
+    group_tops: list[float],
+    data_per_pt: float,
+    x_per_pt: float,
+    look: Look,
+) -> float:
+    """Set each bracket's height; return the highest label top, data units.
+
+    Shorter brackets go first. Each sits ``bracket_gap`` above the highest
+    value of the groups it spans, and above the label of any bracket placed
+    before it that it would touch.
+    """
+    placed: list[GroupBracket] = []
+    gap_x = 2.0 * x_per_pt
+    for bracket in sorted(brackets, key=lambda b: (b.right - b.left, b.left)):
+        lo, hi = _extent(bracket, x_per_pt, look)
+        height = max(group_tops[bracket.left:bracket.right + 1]) + look.bracket_gap * data_per_pt
+        for other in placed:
+            other_lo, other_hi = _extent(other, x_per_pt, look)
+            if hi + gap_x > other_lo and other_hi + gap_x > lo:
+                height = max(
+                    height,
+                    other.y + (other.ink_top_pt + look.bracket_stack_gap) * data_per_pt,
+                )
+        bracket.y = height
+        placed.append(bracket)
+    return max(
+        (b.y + b.ink_top_pt * data_per_pt for b in brackets), default=-np.inf
+    )
+
+
+def _extent(bracket: GroupBracket, x_per_pt: float, look: Look) -> tuple[float, float]:
+    center = (bracket.left + bracket.right) / 2
+    half_label = bracket.width_pt / 2 * x_per_pt
+    return (
+        min(bracket.left + look.bracket_inset, center - half_label),
+        max(bracket.right - look.bracket_inset, center + half_label),
+    )
+
+
+def draw_over_groups(
+    ax: Axes, brackets: list[GroupBracket], data_per_pt: float, look: Look
+) -> None:
+    """Draw planned brackets: a line, and the label centered above it."""
+    color = rcParams["text.color"]
+    for bracket in brackets:
+        line, = ax.plot(
+            [bracket.left + look.bracket_inset, bracket.right - look.bracket_inset],
+            [bracket.y, bracket.y],
+            color=color, linewidth=rcParams["axes.linewidth"], solid_capstyle="butt",
+            clip_on=False, scalex=False, scaley=False,
+        )
+        line.set_gid("significance_bracket")
+        label = ax.text(
+            (bracket.left + bracket.right) / 2,
+            bracket.y + bracket.baseline_pt * data_per_pt,
+            bracket.text, ha="center", va="baseline", fontsize=bracket.font_size,
+            color=color, clip_on=False, fontweight="bold" if bracket.bold else "normal",
+        )
+        label.set_gid("significance_label")

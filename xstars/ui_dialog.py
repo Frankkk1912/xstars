@@ -30,28 +30,29 @@ except ImportError:
     HAS_TTKB = False
 
 from .config import (
+    FIGURE_PALETTES,
     MIN_BOX_WELLS,
+    PALETTE_LABELS,
     POSTHOC_LABELS,
     AnnotationFormat,
-    BarWidth,
-    BaseTheme,
-    CanvasMode,
     ChartType,
     ComparisonMode,
+    DATA_TYPE_LABELS,
+    DataType,
     DoseAxisScale,
     DoseFigure,
     ErrorBarType,
     ExperimentPreset,
+    FigureSize,
+    FigureStyle,
     FitMethod,
     JournalPalette,
-    JournalPreset,
     PalettePreset,
     PostHoc,
     PrismConfig,
     QPCRErrorSpace,
     StatsMethod,
     ViabilityReadout,
-    YAxisScale,
     posthoc_choices,
 )
 from .control import find_control_group, is_control_name
@@ -59,31 +60,31 @@ from .last_run import save_last_run
 from .presets.reference import find_reference
 from .tools.concentration import DoseHeaders, parse_dose_headers
 
-METHOD_LABELS = {
-    StatsMethod.AUTO: "Auto",
-    StatsMethod.WELCH: "Parametric, unequal SD",
-    StatsMethod.EQUAL_VARIANCE: "Parametric, equal SD",
-    StatsMethod.NONPARAMETRIC: "Nonparametric",
-}
-# Paired tests work on the differences, so one parametric choice is enough.
-PAIRED_METHOD_LABELS = {
-    StatsMethod.AUTO: "Auto",
-    StatsMethod.WELCH: "Parametric",
-    StatsMethod.NONPARAMETRIC: "Nonparametric",
-}
-_METHOD_BY_LABEL = {
-    label: method
-    for labels in (METHOD_LABELS, PAIRED_METHOD_LABELS)
-    for method, label in labels.items()
-}
+_DATA_TYPE_BY_LABEL = {label: data_type for data_type, label in DATA_TYPE_LABELS.items()}
 _POSTHOC_BY_LABEL = {label: posthoc for posthoc, label in POSTHOC_LABELS.items()}
 
 
-def method_label(method: StatsMethod, paired: bool) -> str:
-    """Dialog label for *method*; paired data have one parametric choice."""
-    if paired and method is StatsMethod.EQUAL_VARIANCE:
-        method = StatsMethod.WELCH
-    return (PAIRED_METHOD_LABELS if paired else METHOD_LABELS)[method]
+def method_labels(paired: bool, groups: int, ordinal: bool) -> dict[StatsMethod, str]:
+    """Test choices named by the test they run; Auto names the one it picks.
+
+    Paired tests work on the differences, so one parametric choice is enough
+    (stored as WELCH). *ordinal*: Auto runs the rank test.
+    """
+    many = groups != 2
+    if paired:
+        parametric = {
+            StatsMethod.WELCH: "Repeated-measures ANOVA" if many else "Paired t-test",
+        }
+        rank = "Friedman" if many else "Wilcoxon"
+        auto = rank if ordinal else parametric[StatsMethod.WELCH]
+    else:
+        parametric = {
+            StatsMethod.EQUAL_VARIANCE: "One-way ANOVA" if many else "Unpaired t-test",
+            StatsMethod.WELCH: "Welch's ANOVA" if many else "Welch's t-test",
+        }
+        rank = "Kruskal-Wallis" if many else "Mann-Whitney"
+        auto = rank if ordinal else parametric[StatsMethod.EQUAL_VARIANCE]
+    return {StatsMethod.AUTO: f"Auto ({auto})", **parametric, StatsMethod.NONPARAMETRIC: rank}
 
 
 READOUT_LABELS = {
@@ -107,6 +108,8 @@ class SelectionSummary:
     payload: Any
     # Labels in the first column (protein / gene names), in sheet order.
     row_labels: list[str] = field(default_factory=list)
+    # The values look like scores (see xstars.data_type)
+    looks_ordinal: bool = False
 
 
 def selection_banner(groups: list[str], sizes: dict[str, int], label: str | None) -> str:
@@ -124,44 +127,90 @@ def _ttk_module() -> Any:
     return ttk
 
 
-def _build_canvas_controls(
-    ttk: Any, parent: Any, config: PrismConfig,
-) -> tuple[Any, Any, Any]:
-    """Fixed/Panel, Panel bar width and y-axis scale; returns their variables."""
-    mode_var = tk.StringVar(value=config.canvas_mode.value)
-    width_var = tk.StringVar(value=config.bar_width.value)
-    y_axis_var = tk.StringVar(value=config.y_axis_scale.value)
-    mode_row = ttk.Frame(parent)
-    mode_row.pack(fill="x")
-    for mode, label in (
-        (CanvasMode.FIXED, "Fixed size"),
-        (CanvasMode.PANEL, "Panel (width by groups)"),
-    ):
-        ttk.Radiobutton(
-            mode_row, text=label, variable=mode_var, value=mode.value,
-        ).pack(side="left", padx=4)
-    width_row = ttk.Frame(parent)
-    width_row.pack(fill="x", pady=(4, 0))
-    ttk.Label(width_row, text="Panel bar width:").pack(side="left", padx=(4, 6))
-    for bar_width, label in (
-        (BarWidth.NARROW, "Narrow"),
-        (BarWidth.MEDIUM, "Medium"),
-        (BarWidth.WIDE, "Wide"),
-    ):
-        ttk.Radiobutton(
-            width_row, text=label, variable=width_var, value=bar_width.value,
-        ).pack(side="left", padx=4)
-    y_axis_row = ttk.Frame(parent)
-    y_axis_row.pack(fill="x", pady=(4, 0))
-    ttk.Label(y_axis_row, text="Y-axis:").pack(side="left", padx=(4, 6))
-    for scale, label in (
-        (YAxisScale.FIT_BRACKETS, "Fit brackets"),
-        (YAxisScale.FIT_DATA, "Fit data (brackets above)"),
-    ):
-        ttk.Radiobutton(
-            y_axis_row, text=label, variable=y_axis_var, value=scale.value,
-        ).pack(side="left", padx=4)
-    return mode_var, width_var, y_axis_var
+class ThemeControls:
+    """The Style, Size and Palette settings, shared by the settings windows."""
+
+    def __init__(self, ttk: Any, parent: Any, config: PrismConfig, pad: dict) -> None:
+        self.style = tk.StringVar(value=config.figure_style.value)
+        self.frame = tk.BooleanVar(value=config.frame)
+        self.points = tk.BooleanVar(value=config.show_points)
+        self.size = tk.StringVar(value=config.figure_size.value)
+        self.palette = tk.StringVar(value=config.journal_palette.value)
+
+        style_frame = ttk.Labelframe(parent, text="Style", padding=6)
+        style_frame.pack(fill="x", **pad)
+        row = ttk.Frame(style_frame)
+        row.pack(fill="x")
+        for style, label in (
+            (FigureStyle.TINT, "Tint"),
+            (FigureStyle.OPEN, "Open"),
+            (FigureStyle.SOLID, "Solid"),
+        ):
+            ttk.Radiobutton(
+                row, text=label, variable=self.style, value=style.value,
+            ).pack(side="left", padx=8)
+        ttk.Checkbutton(style_frame, text="Frame", variable=self.frame).pack(
+            anchor="w", padx=8, pady=(4, 0)
+        )
+        ttk.Checkbutton(style_frame, text="Data points", variable=self.points).pack(
+            anchor="w", padx=8, pady=(2, 0)
+        )
+
+        size_frame = ttk.Labelframe(parent, text="Size", padding=6)
+        size_frame.pack(fill="x", **pad)
+        row = ttk.Frame(size_frame)
+        row.pack(fill="x")
+        for size, label in (
+            (FigureSize.PAPER, "Paper"),
+            (FigureSize.STANDARD, "Standard"),
+            (FigureSize.SLIDES, "Slides"),
+        ):
+            ttk.Radiobutton(
+                row, text=label, variable=self.size, value=size.value,
+            ).pack(side="left", padx=8)
+
+        palette_frame = ttk.Labelframe(parent, text="Palette", padding=6)
+        palette_frame.pack(fill="x", **pad)
+        rows = (ttk.Frame(palette_frame), ttk.Frame(palette_frame))
+        rows[0].pack(fill="x")
+        rows[1].pack(fill="x", pady=(2, 0))
+        for i, palette in enumerate(FIGURE_PALETTES):
+            ttk.Radiobutton(
+                rows[i // 3], text=PALETTE_LABELS[palette],
+                variable=self.palette, value=palette.value,
+            ).pack(side="left", padx=8)
+
+    def reset(self, defaults: PrismConfig) -> None:
+        self.style.set(defaults.figure_style.value)
+        self.frame.set(defaults.frame)
+        self.points.set(defaults.show_points)
+        self.size.set(defaults.figure_size.value)
+        self.palette.set(defaults.journal_palette.value)
+
+    def fields(self, config: PrismConfig) -> dict[str, Any]:
+        """PrismConfig fields for the choices, keeping *config*'s older ones.
+
+        The base theme, journal typography, color style and canvas settings
+        are no longer shown: figures made before 1.6 still use them, so they
+        are kept as they were.
+        """
+        from .styles import get_palette
+
+        palette = JournalPalette(self.palette.get())
+        return {
+            "figure_style": FigureStyle(self.style.get()),
+            "frame": self.frame.get(),
+            "show_points": self.points.get(),
+            "figure_size": FigureSize(self.size.get()),
+            "journal_palette": palette,
+            "palette_preset": PalettePreset.DEFAULT,
+            "palette": get_palette(PalettePreset.DEFAULT, palette),
+            "journal_preset": config.journal_preset,
+            "base_theme": config.base_theme,
+            "canvas_mode": config.canvas_mode,
+            "bar_width": config.bar_width,
+            "y_axis_scale": config.y_axis_scale,
+        }
 
 
 class SettingsDialog:
@@ -182,9 +231,11 @@ class SettingsDialog:
         selection_label: str | None = None,
         request_selection: Callable[[], SelectionSummary | None] | None = None,
         row_labels: list[str] | None = None,
+        looks_ordinal: bool = False,
     ) -> None:
         self.group_names = group_names
         self.group_sizes = group_sizes
+        self.looks_ordinal = looks_ordinal
         self.row_labels = list(dict.fromkeys(row_labels or []))
         self.selection_label = selection_label
         self.request_selection = request_selection
@@ -268,8 +319,9 @@ class SettingsDialog:
         chart_frame.pack(fill="x", **pad)
         self._chart_var = tk.StringVar(value=self.config.chart_type.value)
         chart_labels = {
-            ChartType.BAR_SCATTER: "Bar + Scatter",
+            ChartType.BAR_SCATTER: "Bar",
             ChartType.VIOLIN: "Violin",
+            ChartType.BOX: "Box",
             ChartType.LINE: "Line",
         }
         row = ttk.Frame(chart_frame)
@@ -282,13 +334,6 @@ class SettingsDialog:
             )
             rb.pack(side="left", padx=8)
             self._chart_radios.append(rb)
-
-        # -- Canvas size --
-        canvas_frame = ttk.Labelframe(general_frame, text="Canvas Size", padding=6)
-        canvas_frame.pack(fill="x", **pad)
-        self._canvas_var, self._bar_width_var, self._y_axis_var = _build_canvas_controls(
-            ttk, canvas_frame, self.config,
-        )
 
         # -- Error bars --
         eb_frame = ttk.Labelframe(general_frame, text="Error Bars", padding=6)
@@ -328,24 +373,11 @@ class SettingsDialog:
         self._error_space_combo.pack(side="left", padx=(8, 0))
         self._data_control_states[self._error_space_combo] = "disabled"
 
-        # -- Options --
-        opts_frame = ttk.Labelframe(general_frame, text="Options", padding=6)
-        opts_frame.pack(fill="x", **pad)
-
-        self._points_var = tk.BooleanVar(value=self.config.show_points)
-        ttk.Checkbutton(
-            opts_frame, text="Show data points", variable=self._points_var
-        ).pack(anchor="w", padx=8)
-
-        self._ns_var = tk.BooleanVar(value=self.config.show_ns)
-        self._ns_check = ttk.Checkbutton(
-            opts_frame, text='Show "ns" labels', variable=self._ns_var
-        )
-        self._ns_check.pack(anchor="w", padx=8)
-
+        # ===================== Statistics tab =====================
+        stats_tab, stats_frame = self._make_scrollable(notebook)
 
         # -- Annotation Format --
-        annot_frame = ttk.Labelframe(general_frame, text="Annotation Format", padding=6)
+        annot_frame = ttk.Labelframe(stats_frame, text="Annotation Format", padding=6)
         annot_frame.pack(fill="x", **pad)
         self._annot_var = tk.StringVar(value=self.config.annotation_format.value)
         annot_row = ttk.Frame(annot_frame)
@@ -358,24 +390,39 @@ class SettingsDialog:
             annot_row, text="Scientific (p=1.2e-4)", variable=self._annot_var,
             value=AnnotationFormat.SCIENTIFIC.value,
         ).pack(side="left", padx=8)
+        self._ns_var = tk.BooleanVar(value=self.config.show_ns)
+        self._ns_check = ttk.Checkbutton(
+            annot_frame, text='Show "ns" labels', variable=self._ns_var
+        )
+        self._ns_check.pack(anchor="w", padx=8, pady=(4, 0))
 
         # -- Statistics: test, post-hoc, comparisons, pairing --
-        comp_frame = ttk.Labelframe(general_frame, text="Statistics", padding=6)
+        comp_frame = ttk.Labelframe(stats_frame, text="Statistics", padding=6)
         comp_frame.pack(fill="x", **pad)
         stats_grid = ttk.Frame(comp_frame)
         stats_grid.pack(fill="x", padx=8, pady=(0, 4))
         stats_grid.columnconfigure(1, weight=1)
-        for row, text in enumerate(("Test", "Post-hoc", "Compare")):
+        for row, text in enumerate(("Data type", "Test", "Post-hoc", "Compare")):
             ttk.Label(stats_grid, text=text).grid(row=row, column=0, sticky="w", pady=2)
 
+        self._data_type_var = tk.StringVar(value=DATA_TYPE_LABELS[self.config.data_type])
+        self._data_type_combo = ttk.Combobox(
+            stats_grid, textvariable=self._data_type_var, state="readonly", width=30,
+            values=list(DATA_TYPE_LABELS.values()),
+        )
+        self._data_type_combo.grid(row=0, column=1, sticky="ew", padx=(8, 0), pady=2)
+        self._data_type_combo.bind(
+            "<<ComboboxSelected>>", lambda _event: self._sync_test_choices(), add="+",
+        )
         self._paired_var = tk.BooleanVar(value=self.config.paired)
+        self._method_labels = self._current_method_labels()
         self._method_var = tk.StringVar(
-            value=method_label(self.config.stats_method, self.config.paired)
+            value=self._label_for(self.config.stats_method)
         )
         self._method_combo = ttk.Combobox(
-            stats_grid, textvariable=self._method_var, state="readonly", width=26,
+            stats_grid, textvariable=self._method_var, state="readonly", width=30,
         )
-        self._method_combo.grid(row=0, column=1, sticky="ew", padx=(8, 0), pady=2)
+        self._method_combo.grid(row=1, column=1, sticky="ew", padx=(8, 0), pady=2)
         self._method_combo.bind(
             "<<ComboboxSelected>>", lambda _event: self._sync_posthoc(), add="+",
         )
@@ -385,9 +432,9 @@ class SettingsDialog:
             value=POSTHOC_LABELS.get(self.config.posthoc, "")
         )
         self._posthoc_combo = ttk.Combobox(
-            stats_grid, textvariable=self._posthoc_var, state="readonly", width=26,
+            stats_grid, textvariable=self._posthoc_var, state="readonly", width=30,
         )
-        self._posthoc_combo.grid(row=1, column=1, sticky="ew", padx=(8, 0), pady=2)
+        self._posthoc_combo.grid(row=2, column=1, sticky="ew", padx=(8, 0), pady=2)
         self._posthoc_combo.bind(
             "<<ComboboxSelected>>", lambda _event: self._on_posthoc_picked(), add="+",
         )
@@ -397,14 +444,18 @@ class SettingsDialog:
         choices = ["All pairwise"] + list(self.group_names)
         self._control_combo = ttk.Combobox(
             stats_grid, textvariable=self._control_var,
-            values=choices, state="readonly", width=26,
+            values=choices, state="readonly", width=30,
         )
-        self._control_combo.grid(row=2, column=1, sticky="ew", padx=(8, 0), pady=2)
+        self._control_combo.grid(row=3, column=1, sticky="ew", padx=(8, 0), pady=2)
         self._paired_check = ttk.Checkbutton(
             stats_grid, text="Paired", variable=self._paired_var,
             command=self._sync_test_choices,
         )
-        self._paired_check.grid(row=3, column=0, columnspan=2, sticky="w", pady=2)
+        self._paired_check.grid(row=4, column=0, columnspan=2, sticky="w", pady=2)
+        # One line, shown only while Auto runs the rank tests on detected scores
+        self._ordinal_hint = ttk.Label(stats_grid, text="", foreground="gray", wraplength=360)
+        self._ordinal_hint.grid(row=5, column=0, columnspan=2, sticky="w", pady=(2, 0))
+        self._ordinal_hint.grid_remove()
         if len(self.group_names) < 2:
             self._paired_check.grid_remove()
         # Follows the preset's or a recognised control until the user picks.
@@ -445,96 +496,7 @@ class SettingsDialog:
         # ===================== Theme tab =====================
         theme_tab, theme_content = self._make_scrollable(notebook)
 
-        # -- Base Theme --
-        theme_frame = ttk.Labelframe(theme_content, text="Base Theme", padding=6)
-        theme_frame.pack(fill="x", **pad)
-        self._theme_var = tk.StringVar(value=self.config.base_theme.value)
-        theme_labels = {
-            BaseTheme.CLASSIC: "Classic",
-            BaseTheme.BW: "BW",
-            BaseTheme.MINIMAL: "Minimal",
-            BaseTheme.DARK: "Dark",
-        }
-        theme_row = ttk.Frame(theme_frame)
-        theme_row.pack(fill="x")
-        for bt in BaseTheme:
-            ttk.Radiobutton(
-                theme_row, text=theme_labels[bt],
-                variable=self._theme_var, value=bt.value,
-            ).pack(side="left", padx=8)
-
-        # -- Journal Typography --
-        journal_frame = ttk.Labelframe(theme_content, text="Journal Typography", padding=6)
-        journal_frame.pack(fill="x", **pad)
-        self._preset_var = tk.StringVar(value=self.config.journal_preset.value)
-        preset_labels = {
-            JournalPreset.NONE: "Default",
-            JournalPreset.NATURE: "Nature",
-            JournalPreset.SCIENCE: "Science",
-            JournalPreset.CELL: "Cell",
-            JournalPreset.LANCET: "Lancet",
-            JournalPreset.NEJM: "NEJM",
-            JournalPreset.JAMA: "JAMA",
-            JournalPreset.BMJ: "BMJ",
-        }
-        jp_row1 = ttk.Frame(journal_frame)
-        jp_row1.pack(fill="x")
-        jp_row2 = ttk.Frame(journal_frame)
-        jp_row2.pack(fill="x", pady=(2, 0))
-        for i, jp in enumerate(JournalPreset):
-            row = jp_row1 if i < 4 else jp_row2
-            ttk.Radiobutton(
-                row, text=preset_labels[jp],
-                variable=self._preset_var, value=jp.value,
-            ).pack(side="left", padx=8)
-
-        # -- Journal Palette (ggsci-style) --
-        jpal_frame = ttk.Labelframe(theme_content, text="Journal Palette", padding=6)
-        jpal_frame.pack(fill="x", **pad)
-        self._jpal_var = tk.StringVar(value=self.config.journal_palette.value)
-        jpal_labels = {
-            JournalPalette.DEFAULT: "Default",
-            JournalPalette.NATURE: "Nature",
-            JournalPalette.SCIENCE: "Science",
-            JournalPalette.CELL: "Cell",
-            JournalPalette.LANCET: "Lancet",
-            JournalPalette.NEJM: "NEJM",
-            JournalPalette.JAMA: "JAMA",
-            JournalPalette.BMJ: "BMJ",
-        }
-        jpal_row1 = ttk.Frame(jpal_frame)
-        jpal_row1.pack(fill="x")
-        jpal_row2 = ttk.Frame(jpal_frame)
-        jpal_row2.pack(fill="x", pady=(2, 0))
-        for i, jp in enumerate(JournalPalette):
-            row = jpal_row1 if i < 4 else jpal_row2
-            ttk.Radiobutton(
-                row, text=jpal_labels[jp],
-                variable=self._jpal_var, value=jp.value,
-            ).pack(side="left", padx=8)
-
-        # -- Color Palette --
-        pal_frame = ttk.Labelframe(theme_content, text="Color Style", padding=6)
-        pal_frame.pack(fill="x", **pad)
-        self._palette_var = tk.StringVar(value=self.config.palette_preset.value)
-        pal_labels = {
-            PalettePreset.DEFAULT: "Original",
-            PalettePreset.PASTEL: "Pastel",
-            PalettePreset.DEEP: "Deep",
-            PalettePreset.VIBRANT: "Vibrant",
-            PalettePreset.MUTED: "Muted",
-            PalettePreset.COLORBLIND: "Colorblind",
-        }
-        pal_row1 = ttk.Frame(pal_frame)
-        pal_row1.pack(fill="x")
-        pal_row2 = ttk.Frame(pal_frame)
-        pal_row2.pack(fill="x", pady=(2, 0))
-        for i, pp in enumerate(PalettePreset):
-            row = pal_row1 if i < 3 else pal_row2
-            ttk.Radiobutton(
-                row, text=pal_labels[pp],
-                variable=self._palette_var, value=pp.value,
-            ).pack(side="left", padx=8)
+        self._theme = ThemeControls(ttk, theme_content, self.config, pad)
 
         # -- Reset Settings --
         reset_frame = ttk.Labelframe(theme_content, text="Reset", padding=6)
@@ -561,7 +523,7 @@ class SettingsDialog:
         exp_labels = {
             ExperimentPreset.NONE: "None",
             ExperimentPreset.WB: "Western Blot",
-            ExperimentPreset.QPCR: "qPCR (\u0394\u0394Ct)",
+            ExperimentPreset.QPCR: "qPCR",
             ExperimentPreset.CCK8: "Viability / Inhibition",
             ExperimentPreset.ELISA: "ELISA",
         }
@@ -836,15 +798,17 @@ class SettingsDialog:
             self._toggle_export()
             self._export_check.configure(state="disabled")
 
-        # Preset first: this dialog is for a quick figure. Figure and Theme
-        # then decide the chart content and appearance. Export stays last.
+        # Preset first: this dialog is for a quick figure. Statistics, then
+        # Figure and Theme decide the tests, chart content and appearance.
+        # Export stays last.
         notebook.add(preset_tab, text="  Preset  ")
+        notebook.add(stats_tab, text="  Statistics  ")
         notebook.add(general_tab, text="  Figure  ")
         notebook.add(theme_tab, text="  Theme  ")
         notebook.add(export_tab, text="  Export  ")
         notebook.select(preset_tab)
         self._notebook = notebook
-        self._data_tabs = (preset_tab, general_tab, theme_tab, export_tab)
+        self._data_tabs = (preset_tab, stats_tab, general_tab, theme_tab, export_tab)
 
         # --- OK / Cancel buttons ---
         btn_frame = ttk.Frame(root)
@@ -910,6 +874,7 @@ class SettingsDialog:
         had_data = bool(self.group_names)
         self.group_names = summary.group_names
         self.group_sizes = summary.group_sizes
+        self.looks_ordinal = summary.looks_ordinal
         self.row_labels = list(dict.fromkeys(summary.row_labels))
         self.selection_label = summary.label
         self.selected_payload = summary.payload
@@ -1096,20 +1061,46 @@ class SettingsDialog:
         self._update_bracket_summary()
         self._sync_posthoc()
 
+    def _selected_data_type(self) -> DataType:
+        return _DATA_TYPE_BY_LABEL.get(self._data_type_var.get(), DataType.AUTO)
+
+    def _auto_ordinal(self) -> bool:
+        """Whether Auto runs the rank tests on the selected data."""
+        data_type = self._selected_data_type()
+        return data_type is DataType.ORDINAL or (
+            data_type is DataType.AUTO and self.looks_ordinal
+        )
+
+    def _current_method_labels(self) -> dict[StatsMethod, str]:
+        return method_labels(
+            bool(self._paired_var.get()), len(self.group_names), self._auto_ordinal(),
+        )
+
+    def _label_for(self, method: StatsMethod) -> str:
+        """The label of *method* among the current choices."""
+        labels = self._method_labels
+        if method not in labels:  # the one parametric choice of paired data
+            method = (
+                StatsMethod.WELCH if method is StatsMethod.EQUAL_VARIANCE
+                else StatsMethod.AUTO
+            )
+        return labels[method]
+
     def _selected_method(self) -> StatsMethod:
-        method = _METHOD_BY_LABEL.get(self._method_var.get(), StatsMethod.AUTO)
-        if self._paired_var.get() and method is StatsMethod.EQUAL_VARIANCE:
-            return StatsMethod.WELCH
-        return method
+        chosen = self._method_var.get()
+        for method, label in self._method_labels.items():
+            if label == chosen:
+                return method
+        return StatsMethod.AUTO
 
     def _sync_test_choices(self) -> None:
-        """Offer the methods that fit Paired, then the matching post-hoc tests."""
+        """Name the tests for the data, Paired and Data type, then the post-hoc tests."""
         if not hasattr(self, "_method_combo"):
             return  # widgets not built yet
-        paired = bool(self._paired_var.get())
-        labels = PAIRED_METHOD_LABELS if paired else METHOD_LABELS
-        self._method_combo.configure(values=list(labels.values()))
-        self._method_var.set(method_label(self._selected_method(), paired))
+        method = self._selected_method()
+        self._method_labels = self._current_method_labels()
+        self._method_combo.configure(values=list(self._method_labels.values()))
+        self._method_var.set(self._label_for(method))
         self._sync_posthoc()
 
     def _posthoc_options(self) -> list[PostHoc]:
@@ -1119,9 +1110,35 @@ class SettingsDialog:
             self._selected_method(),
             bool(self._paired_var.get()),
             self._control_combo.get() in self.group_names,
+            ordinal=self._auto_ordinal(),
         )
 
+    def ordinal_hint(self) -> str:
+        """Why Auto runs the rank tests, while it does so on detected scores."""
+        if not (
+            self.looks_ordinal
+            and self._selected_data_type() is DataType.AUTO
+            and self._selected_method() is StatsMethod.AUTO
+        ):
+            return ""
+        parametric = "a t-test" if len(self.group_names) == 2 else "ANOVA"
+        return (
+            "Ordinal data detected, using rank tests. "
+            f"Set Data type to Continuous for {parametric}."
+        )
+
+    def _sync_ordinal_hint(self) -> None:
+        if not hasattr(self, "_ordinal_hint"):
+            return  # widgets not built yet
+        text = self.ordinal_hint()
+        self._ordinal_hint.configure(text=text)
+        if text:
+            self._ordinal_hint.grid()
+        else:
+            self._ordinal_hint.grid_remove()
+
     def _sync_posthoc(self) -> None:
+        self._sync_ordinal_hint()
         if not hasattr(self, "_posthoc_combo"):
             return  # widgets not built yet
         options = [POSTHOC_LABELS[p] for p in self._posthoc_options()]
@@ -1291,22 +1308,16 @@ class SettingsDialog:
             DEFAULT_SETTINGS_PATH.unlink()
         defaults = PrismConfig()
         self._chart_var.set(defaults.chart_type.value)
-        self._canvas_var.set(defaults.canvas_mode.value)
-        self._bar_width_var.set(defaults.bar_width.value)
-        self._y_axis_var.set(defaults.y_axis_scale.value)
         self._hidden_pairs.clear()
         self._update_bracket_summary()
         self._eb_var.set(defaults.error_bar.value)
-        self._points_var.set(defaults.show_points)
         self._paired_var.set(defaults.paired)
-        self._method_var.set(method_label(defaults.stats_method, defaults.paired))
+        self._data_type_var.set(DATA_TYPE_LABELS[defaults.data_type])
+        self._method_var.set(self._method_labels[StatsMethod.AUTO])
         self._posthoc_picked = False
         self._ns_var.set(defaults.show_ns)
         self._annot_var.set(defaults.annotation_format.value)
-        self._preset_var.set(defaults.journal_preset.value)
-        self._theme_var.set(defaults.base_theme.value)
-        self._palette_var.set(defaults.palette_preset.value)
-        self._jpal_var.set(defaults.journal_palette.value)
+        self._theme.reset(defaults)
         self._title_var.set(defaults.title)
         self._ylabel_var.set(defaults.y_label)
         self._comparison_auto = True
@@ -1382,28 +1393,18 @@ class SettingsDialog:
             fit_label = self._cck8_fit_method_var.get()
             preset_fit_method = FitMethod(self._cck8_fit_labels.get(fit_label, "auto"))
 
-        palette_preset = PalettePreset(self._palette_var.get())
-        journal_palette = JournalPalette(self._jpal_var.get())
-        from .styles import get_palette
         self.result = PrismConfig(
             chart_type=ChartType(self._chart_var.get()),
-            canvas_mode=CanvasMode(self._canvas_var.get()),
-            bar_width=BarWidth(self._bar_width_var.get()),
-            y_axis_scale=YAxisScale(self._y_axis_var.get()),
             fig_width=self.config.fig_width,
             fig_height=self.config.fig_height,
             error_bar=ErrorBarType(self._eb_var.get()),
-            show_points=self._points_var.get(),
             paired=self._paired_var.get(),
             stats_method=self._selected_method(),
+            data_type=self._selected_data_type(),
             posthoc=self._selected_posthoc(),
             show_ns=self._ns_var.get(),
             annotation_format=AnnotationFormat(self._annot_var.get()),
-            journal_preset=JournalPreset(self._preset_var.get()),
-            base_theme=BaseTheme(self._theme_var.get()),
-            palette_preset=palette_preset,
-            journal_palette=journal_palette,
-            palette=get_palette(palette_preset, journal_palette),
+            **self._theme.fields(self.config),
             control_group=control_group,
             comparisons=comparisons,
             hidden_comparisons=[
@@ -1510,7 +1511,7 @@ class TransformOnlyDialog:
         exp_labels = {
             ExperimentPreset.NONE: "None",
             ExperimentPreset.WB: "Western Blot",
-            ExperimentPreset.QPCR: "qPCR (ΔΔCt)",
+            ExperimentPreset.QPCR: "qPCR",
             ExperimentPreset.CCK8: "Viability / Inhibition",
             ExperimentPreset.ELISA: "ELISA",
         }
@@ -1703,6 +1704,9 @@ class TransformOnlyDialog:
             palette_preset=saved.palette_preset,
             journal_palette=saved.journal_palette,
             palette=saved.palette,
+            figure_style=saved.figure_style,
+            frame=saved.frame,
+            figure_size=saved.figure_size,
             y_label=saved.y_label,
             title=saved.title,
             # Preset fields from this dialog

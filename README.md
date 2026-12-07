@@ -65,7 +65,7 @@ Quick Run repeats the last analysis you ran from the settings window, with the s
 | **🤖 Auto stat test selection** | ✅ | ❌ Manual | ❌ Manual |
 | **📐 Significance brackets** | ✅ Automatic | ⚠️ Manual placement | ❌ Code required |
 | **🧪 Experiment presets** | ✅ WB, qPCR, CCK-8, ELISA | ❌ | ❌ Build your own |
-| **🎨 Journal-matched themes** | ✅ 1,500+ style combinations | ⚠️ Limited | ❌ Code required |
+| **🎨 Journal-matched themes** | ✅ 3 styles × 3 sizes × 6 palettes, set from the ribbon | ⚠️ Limited | ❌ Code required |
 | **⏱️ Learning time** | 🟢 Minutes | 🟡 Hours | 🔴 Weeks |
 
 > 💬 XSTARS is not trying to replace Prism for every use case. It focuses on the **most common lab scenario**: you finished an experiment, your data is in Excel, and you need a publication-quality figure with correct statistics — fast.
@@ -93,9 +93,12 @@ The statistics and the preset curve fits were run on the same data sets in XSTAR
 
 ### 📊 Chart Types
 
-- **Bar + Scatter** — Mean bars with error bars (SEM / SD / 95% CI) and individual data points
-- **Violin** — Distribution shape with optional scatter overlay
+- **Bar** — Mean bars with error bars (SEM / SD / 95% CI)
+- **Violin** — Distribution shape
+- **Box** — Median and quartiles
 - **Line** — Group means connected by lines
+
+Individual data points are a **Data points** switch on the Theme tab. With **Paired** ticked, each subject's values are joined by a thin gray line.
 
 ### 🤖 Automatic Statistical Testing
 
@@ -143,7 +146,7 @@ Built-in workflows for common lab assays — no manual calculation needed:
 - Reference protein correction (e.g., GAPDH) per lane
 - Multi-target labeled mode: one figure per protein, automatic reference normalization. The reference protein (GAPDH, β-actin, tubulin, …) is recognised by name and can be changed in the settings window
 
-🧬 **qPCR (ΔΔCt)**
+🧬 **qPCR**
 
 - Accepts ΔCt or raw Ct input
 - Automatic ΔΔCt → 2^(−ΔΔCt) fold change calculation
@@ -152,7 +155,7 @@ Built-in workflows for common lab assays — no manual calculation needed:
 💊 **CCK-8 — Viability / Inhibition** (also MTT, CellTiter-Glo and similar)
 
 - Blank subtraction → viability % or inhibition %
-- Group comparison (Bar + Scatter / Violin / Line), dose-response curve, or both at once
+- Group comparison (Bar / Violin / Box / Line), dose-response curve, or both at once
 - Concentrations are read from the column headers (`0.1uM`, `10 µM`, `5 µg/mL`); nM and µM can be mixed
 - Optional IC50 with 95% CI (3-parameter logistic, top fixed at 100%, or log-linear interpolation). IC50 is where the curve crosses 50%; if it is never reached, XSTARS reports `>100` or `<0.1` instead of extrapolating. The 3PL fit also reports the curve's midpoint (relative IC50); both CIs are profile-likelihood intervals
 - Optional box plot at each dose (5 or more wells per dose)
@@ -179,18 +182,17 @@ Group comparison · dose-response curve with IC50 · with box plots · inhibitio
 
 ![ELISA Demo](assets/elisa.gif)
 
-### 🎨 Journal-Ready Theme System
+### 🎨 Figure Style, Size and Palette
 
-Four independent controls — **1,500+ style combinations** to match any journal, any aesthetic:
+Three controls, on the ribbon's **Figure** group and in the settings window:
 
 | Control | Options |
 | --------- | --------- |
-| **🖌️ Base Theme** | Classic · B&W · Minimal · Dark |
-| **📐 Layout** | Journal typography presets — Nature · Science · Cell · Lancet · NEJM · JAMA · BMJ (figure width, font, size) |
-| **🎨 Palette** | Journal-inspired color palettes (ggsci-style) |
-| **💧 Color Style** | Pastel · Deep · Vibrant · Muted · Colorblind-safe |
+| **🖌️ Style** | Tint (light fill) · Open (outline only) · Solid (filled) · optional Frame around the plot |
+| **📐 Size** | Paper · Standard · Slides (text, lines and points scaled together) |
+| **🎨 Palette** | XSTARS · Colorblind · Gray · NPG · Lancet · NEJM |
 
-1,500+ figure styles — Mix Base Theme × Layout × Palette × Color Style to match any journal, any aesthetic, any preference.
+A choice is saved at once and used by the next Run Analysis and Quick Run. Figures made before 1.6 keep their own look when they are redrawn.
 
 ### 📤 Export
 
@@ -207,7 +209,7 @@ Save figures as **PNG**, **TIFF**, **SVG**, or **PDF** — with custom DPI up to
 3. Open Excel → you'll see the **XSTARS** tab in the ribbon
 4. Select your data (with headers) → click **Run** 🎉
 
-> 💡 **New to XSTARS?** Open `XSTARS_Templates.xlsx` (included in the installer) for ready-to-run example datasets covering every chart type and experiment preset — just click Run on any sheet to see XSTARS in action.
+> 💡 **New to XSTARS?** Download `XSTARS_Templates_v1.6.0.xlsx` from the [latest release](https://github.com/Frankkk1912/xstars/releases/latest) for ready-to-run example datasets covering every chart type and experiment preset — just click Run on any sheet to see XSTARS in action.
 
 ### Option B: 📑 WPS Office Support (Windows)
 
@@ -220,7 +222,7 @@ XSTARS provides a standalone distribution for **Kingsoft WPS Spreadsheet**:
 
 ### macOS: 📦 Installer (Recommended — no Python needed)
 
-On an Apple Silicon Mac, download `XSTARS_MacOS_Setup_v1.5.1.pkg`, double-click it, and follow Installer. The per-user package includes Python 3.12, all dependencies, the Excel startup add-in, and the xlwings bridge—there is no Python environment or manual VBA import to prepare. See the [macOS Installer Guide](docs/macos-installer.md) for requirements, unsigned-package release options, and uninstall instructions. WPS for Mac is not supported.
+On an Apple Silicon Mac, download `XSTARS_MacOS_Setup_v1.6.0.pkg`, double-click it, and follow Installer. The per-user package includes Python 3.12, all dependencies, the Excel startup add-in, and the xlwings bridge—there is no Python environment or manual VBA import to prepare. See the [macOS Installer Guide](docs/macos-installer.md) for requirements, unsigned-package release options, and uninstall instructions. WPS for Mac is not supported.
 
 #### macOS Developer Mode (source-debugging fallback)
 
@@ -279,9 +281,10 @@ All options are in a tabbed dialog:
 
 | Tab | Options |
 | ----- | --------- |
-| **⚡ Figure** | Chart type, error bars, data points, annotation format, statistics (test, post-hoc, comparisons, paired) |
-| **🎨 Theme** | Base Theme · Layout · Palette · Color Style (each independently adjustable from the ribbon) |
 | **🧪 Preset** | Experiment type (WB / qPCR / CCK-8 / ELISA) and specific options |
+| **📐 Statistics** | Data type, test, post-hoc, comparisons, paired, annotation format |
+| **⚡ Figure** | Chart type, error bars, title, axis label |
+| **🎨 Theme** | Style · Frame · Data points · Size · Palette (also on the ribbon's Figure menus) |
 | **📤 Export** | Output format, DPI, file path |
 
 Settings persist across sessions in `~/.xstars/settings.json`. 💾

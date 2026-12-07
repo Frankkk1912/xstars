@@ -6,17 +6,52 @@ Layers (merged in order, later overrides earlier):
   3. JOURNAL_PRESETS — typographic specs (font size, line width, fig size)
 
 Palette is orthogonal and returned separately via ``get_palette()``.
+
+matplotlib keeps its settings in one global table, so figures are built
+under ``STYLE_LOCK``: two threads drawing in different styles at once would
+otherwise mix them.
 """
 
 from __future__ import annotations
 
 import colorsys
-from contextlib import AbstractContextManager
+import logging
+import threading
+from collections.abc import Iterator, Sequence
+from contextlib import AbstractContextManager, contextmanager
+from functools import lru_cache
 
 import matplotlib as mpl
 import matplotlib.colors as mcolors
+from matplotlib import font_manager
 
-from .config import BaseTheme, JournalPalette, JournalPreset, PalettePreset
+from .config import (
+    DEFAULT_PALETTE,
+    XSTARS_PALETTE,
+    BaseTheme,
+    JournalPalette,
+    JournalPreset,
+    PalettePreset,
+)
+
+STYLE_LOCK = threading.RLock()
+
+# matplotlib warns when a font lacks the normal weight, e.g. "Failed to find
+# font weight normal for Hiragino Sans GB, now using 300", and uses the
+# nearest weight anyway. xlwings on macOS shows anything on stderr as an
+# Error box, so only errors are logged.
+logging.getLogger("matplotlib.font_manager").setLevel(logging.ERROR)
+
+# For characters the chosen font lacks, such as Chinese group names; the
+# first installed one is used. macOS, Windows, then Linux.
+CJK_FONTS: tuple[str, ...] = (
+    "PingFang SC", "Hiragino Sans GB", "Heiti SC", "STHeiti",
+    "Microsoft YaHei", "DengXian", "SimHei",
+    "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei",
+    "Arial Unicode MS",
+)
+# Bundled with matplotlib, so always present.
+LAST_RESORT_FONT = "DejaVu Sans"
 
 # ── Layer 1: universal defaults (theme-independent) ──────────────────────
 
@@ -305,10 +340,15 @@ def _adjust_colors(colors: list[str], preset: PalettePreset) -> list[str]:
 # ── Journal palettes (ggsci-inspired) ────────────────────────────────────
 
 JOURNAL_PALETTES: dict[JournalPalette, list[str]] = {
-    JournalPalette.DEFAULT: [
-        "#1F77B4", "#D62728", "#2CA02C", "#FF7F0E",
-        "#9467BD", "#8C564B", "#E377C2", "#7F7F7F",
-        "#BCBD22", "#17BECF",
+    JournalPalette.DEFAULT: list(DEFAULT_PALETTE),
+    JournalPalette.XSTARS: list(XSTARS_PALETTE),
+    JournalPalette.COLORBLIND: [
+        "#0072B2", "#E69F00", "#009E73", "#D55E00",
+        "#CC79A7", "#56B4E9", "#F0E442", "#999999",
+    ],
+    JournalPalette.GRAY: [
+        "#F2F2F2", "#C8C8C8", "#9A9A9A", "#6E6E6E",
+        "#444444", "#E0E0E0", "#B0B0B0", "#808080",
     ],
     JournalPalette.NATURE: [
         "#E64B35", "#4DBBD5", "#00A087", "#3C5488",
@@ -378,12 +418,64 @@ def get_journal_figsize(
     return None
 
 
+@lru_cache(maxsize=1)
+def _installed_fonts() -> frozenset[str]:
+    return frozenset(entry.name for entry in font_manager.fontManager.ttflist)
+
+
+def font_family(preferred: Sequence[str]) -> list[str]:
+    """The installed fonts among *preferred*, then Chinese fallbacks.
+
+    Text uses the first font in the list that has each character. Only
+    installed names are listed: matplotlib logs a warning for every missing
+    one, each time text is drawn.
+    """
+    installed = _installed_fonts()
+    family = [
+        name for name in (*preferred, *CJK_FONTS)
+        if name in installed and name != LAST_RESORT_FONT
+    ]
+    return [*dict.fromkeys(family), LAST_RESORT_FONT]
+
+
+@contextmanager
+def figure_style(
+    preset: JournalPreset = JournalPreset.NONE,
+    base_theme: BaseTheme = BaseTheme.CLASSIC,
+    *,
+    named_fonts: bool = False,
+    ink: str | None = None,
+    size_rc: dict | None = None,
+) -> Iterator[None]:
+    """Build a figure in this style; other threads wait until it is done.
+
+    With *named_fonts*, text records the installed font names, so the
+    saved file shows the same font the layout was measured with. *ink*
+    colors the axes, ticks and text, except in the Dark theme. *size_rc*
+    replaces the default type sizes and line widths when no journal preset
+    is chosen.
+    """
+    rc = get_theme_rcparams(base_theme, preset)
+    if size_rc and preset not in JOURNAL_PRESETS:
+        rc.update(size_rc)
+    if ink is not None and base_theme is not BaseTheme.DARK:
+        rc.update({
+            key: ink
+            for key in ("text.color", "axes.labelcolor", "axes.edgecolor",
+                        "xtick.color", "ytick.color")
+        })
+    if named_fonts:
+        rc["font.family"] = font_family(rc["font.sans-serif"])
+    with STYLE_LOCK, mpl.rc_context(rc=rc):
+        yield
+
+
 def get_prism_context(
     preset: JournalPreset = JournalPreset.NONE,
     base_theme: BaseTheme = BaseTheme.CLASSIC,
 ) -> AbstractContextManager[None]:
     """Return a context manager that temporarily applies the merged style."""
-    return mpl.rc_context(rc=get_theme_rcparams(base_theme, preset))
+    return figure_style(preset, base_theme)
 
 
 # Legacy helper

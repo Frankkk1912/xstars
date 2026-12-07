@@ -35,7 +35,7 @@ from xstars.artifacts import (
 )
 from xstars.config import ExperimentPreset, PrismConfig
 from xstars.data_handler import DataHandler
-from xstars.plot_engine import export_figure
+from xstars.plot_engine import export_figure, new_figure
 from xstars.stats_engine import StatsResult
 from xstars.tools.standard_curve import fit_standard_curve
 
@@ -424,8 +424,9 @@ def test_darwin_rebuild_export_supports_formats_without_com_or_clipboard(
     picture = StrictPicture("XSTARS_Plot_1")
     book, sheet = _darwin_book(tmp_path, [picture])
     target = tmp_path / f"chart{suffix}"
-    fig, axis = plt.subplots()
+    fig, axis = new_figure((4.0, 3.0))
     axis.plot([0, 1], [1, 0])
+    pyplot_figures = plt.get_fignums()
 
     with (
         patch("xstars.main.artifacts.load_artifact", return_value=object()),
@@ -444,7 +445,7 @@ def test_darwin_rebuild_export_supports_formats_without_com_or_clipboard(
     assert not list(tmp_path.glob(f".{target.stem}.*{suffix}"))
     assert picture.com_accesses == []
     clipboard.assert_not_called()
-    assert not plt.fignum_exists(fig.number)
+    assert plt.get_fignums() == pyplot_figures
 
 
 @pytest.mark.parametrize(
@@ -493,7 +494,8 @@ def test_darwin_failed_save_preserves_existing_output_and_removes_temp(tmp_path)
     book, sheet = _darwin_book(tmp_path, [picture])
     target = tmp_path / "existing.png"
     target.write_bytes(b"known-good")
-    fig = plt.figure()
+    fig, _axis = new_figure((4.0, 3.0))
+    pyplot_figures = plt.get_fignums()
 
     with (
         patch("xstars.main.artifacts.load_artifact", return_value=object()),
@@ -505,7 +507,7 @@ def test_darwin_failed_save_preserves_existing_output_and_removes_temp(tmp_path)
 
     assert target.read_bytes() == b"known-good"
     assert not list(tmp_path.glob(".existing.*.png"))
-    assert not plt.fignum_exists(fig.number)
+    assert plt.get_fignums() == pyplot_figures
 
 
 def test_darwin_multi_export_uses_numbered_names_dpi_and_no_windows_helper(tmp_path):

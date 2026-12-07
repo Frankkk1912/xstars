@@ -506,7 +506,7 @@ def test_incomplete_standard_curve_params_fail_closed(tmp_path, frame):
 def test_figures_without_analysis_rules_keep_those_of_1_5_0():
     """Figures written before 1.5.1 keep Welch tests under Auto when rebuilt."""
     snapshot = artifacts._config_to_dict(PrismConfig())
-    assert snapshot["analysis_version"] == "1.5.1"
-    assert artifacts._config_from_dict(snapshot).analysis_version == "1.5.1"
+    assert snapshot["analysis_version"] == "1.6"
+    assert artifacts._config_from_dict(snapshot).analysis_version == "1.6"
     del snapshot["analysis_version"]
     assert artifacts._config_from_dict(snapshot).analysis_version == "1.5.0"

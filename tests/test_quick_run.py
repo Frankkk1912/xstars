@@ -19,6 +19,7 @@ from xstars.config import (
     BaseTheme,
     ComparisonMode,
     ExperimentPreset,
+    LookVersion,
     PalettePreset,
     PostHoc,
     PrismConfig,
@@ -157,6 +158,13 @@ def test_elisa_is_not_recorded(settings_path):
     save_last_run(_cck8_run(), list(PLATE.columns), labeled=False)
     save_last_run(PrismConfig(experiment_preset=ExperimentPreset.ELISA), ["A"], False)
     assert load_last_run().config.experiment_preset is ExperimentPreset.CCK8
+
+
+def test_new_figures_get_the_current_look(last_run_path, settings_path):
+    save_last_run(replace(_cck8_run(), look_version=LookVersion.V1_5), list(PLATE.columns), labeled=False)
+    assert "look_version" not in last_run_path.read_text(encoding="utf-8")
+    config, _ = quick_run_config(list(PLATE.columns), None)
+    assert config.look_version is PrismConfig().look_version
 
 
 def test_unreadable_record_is_ignored(last_run_path, settings_path):

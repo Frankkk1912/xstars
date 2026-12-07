@@ -279,9 +279,10 @@ def test_wps_elisa_writes_marks_and_says_how_many():
     result = _analysis.elisa_selections(_standards(), _samples(rows), PrismConfig(),
                                         output_start_cell="A20")
     tables = [table.values for table in result.writeback_plan.tables]
-    assert ["Standard range", "0 – 1000"] in tables[1]
-    processed = tables[-1]
-    assert processed[0] == ["Control", "Treated"]
+    assert ["Standard range", "0 – 1000"] in tables[0]
+    processed = next(t for t in tables if t[0] == ["Control", "Treated"])
+    # Concentrations come before the statistics.
+    assert tables.index(processed) < tables.index(next(t for t in tables if t[0][0] == "Group A"))
     assert processed[3][1] == ">1000"
     assert "1 value(s) outside the standards" in result.writeback_plan.status_message
 

@@ -16,7 +16,7 @@ from typing import Any
 
 import pandas as pd
 
-from ..config import LEGACY_ANALYSIS_VERSION, PrismConfig
+from ..config import LEGACY_ANALYSIS_VERSION, LookVersion, PrismConfig
 from ..plot_engine import PlotEngine
 from ..presets.cck8 import CCK8FitInfo
 from ..stats_engine import StatsEngine
@@ -73,6 +73,8 @@ def _config_from_snapshot(raw: Mapping[str, Any]) -> PrismConfig:
     unknown = set(raw) - allowed
     if unknown:
         raise ContractError(ErrorCode.PAYLOAD_CORRUPT, "render payload has unknown config fields")
+    # Figures saved before the look was recorded keep their original look.
+    config.look_version = LookVersion.V1_5
     for name, value in raw.items():
         current = getattr(config, name)
         if isinstance(current, Enum):
@@ -88,9 +90,25 @@ def _config_from_snapshot(raw: Mapping[str, Any]) -> PrismConfig:
                 value = CCK8FitInfo(**value)
             except TypeError as exc:
                 raise ContractError(ErrorCode.PAYLOAD_CORRUPT, "invalid CCK-8 render state") from exc
+        elif not _same_kind(current, value):
+            raise ContractError(
+                ErrorCode.PAYLOAD_CORRUPT,
+                f"render payload has invalid config field: {name}",
+            )
         setattr(config, name, value)
     config.export_path = ""
     return config
+
+
+def _same_kind(current: Any, value: Any) -> bool:
+    """Whether a saved setting has the type of its default: numbers stay numbers."""
+    if isinstance(current, bool) or isinstance(value, bool):
+        return isinstance(current, bool) is isinstance(value, bool)
+    if isinstance(current, (int, float)):
+        return isinstance(value, (int, float))
+    if isinstance(current, str):
+        return isinstance(value, str)
+    return True
 
 
 def _atomic_write_payload(path: Path, payload: Mapping[str, Any]) -> None:
@@ -298,10 +316,6 @@ def render_payload_export(
         export_figure(figure, str(output), dpi)
     except (OSError, ValueError) as exc:
         raise ContractError(ErrorCode.EXPORT_PATH, f"cannot write export: {exc}") from exc
-    finally:
-        from matplotlib import pyplot as plt
-
-        plt.close(figure)
     with suppress(OSError):
         output.chmod(0o600)
     return {

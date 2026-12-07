@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>XSTARS v1.6 出图预览</title>
+<style>
+/* VOICE: a lab's proof sheet: calm, exact, nothing between the reader and the figures.
+   IDEA: the v1.5 preview's theme tab again, now printing from the real 1.6 code.
+   PICTURE: the live figure at true size beside its settings.
+   COLOUR and TYPE: the earlier preview's slate and blue; system CJK sans; mono for sizes.
+   LAYOUT: the tool first, then v1.5 beside v1.6, then the four edge cases. */
+:root{color-scheme:light dark;--bg:light-dark(#eef1f4,#151b21);--panel:light-dark(#fff,#1e262e);--fg:light-dark(#1b2530,#e6ebf0);--mut:light-dark(#5b6875,#9aa7b4);--line:light-dark(#d3dae1,#36424d);--acc:light-dark(#2f5f9c,#8db6ea);--accsoft:light-dark(#e3ecf7,#24364b);--tag:light-dark(#eceef1,#2c343c);
+ --ui:"PingFang SC","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif;--num:"SF Mono",Menlo,Consolas,monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 var(--ui);overflow-x:clip}
+main{max-width:1160px;margin:0 auto;padding:clamp(24px,4vw,48px) max(4vw,16px) 64px;display:grid;gap:40px}
+h1{font-size:34px;line-height:1.15;margin:0 0 8px;text-wrap:balance}h2{font-size:21px;margin:0 0 4px}p{margin:0;max-width:62em;color:var(--mut)}
+.tool{display:grid;grid-template-columns:300px minmax(0,1fr);background:var(--panel);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.ctl{padding:20px;display:grid;gap:18px;align-content:start;border-right:1px solid var(--line)}
+fieldset{border:0;margin:0;padding:0}legend{padding:0;font-weight:600;font-size:14px;color:var(--mut);margin-bottom:6px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}.col{display:grid;gap:4px}
+label.o{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:4px;padding:8px 10px;min-height:40px;cursor:pointer;font-size:15px}
+label.o:has(:checked){border-color:var(--acc);background:var(--accsoft)}label.o:has(:focus-visible){outline:2px solid var(--acc);outline-offset:2px}
+label.o input{accent-color:var(--acc);margin:0;width:16px;height:16px}label.o:has(:disabled){opacity:.45;cursor:not-allowed}
+.sw{margin-left:auto;display:flex}.sw i{width:16px;height:16px;box-shadow:inset 0 0 0 1px rgb(0 0 0/.14)}
+.tag{display:inline-block;font-size:13px;font-weight:500;line-height:1;padding:4px 6px;border-radius:3px;background:var(--tag);color:var(--mut);margin-left:auto;white-space:nowrap}
+.note{font-size:13px;color:var(--mut)}
+.view{display:grid;grid-template-rows:1fr auto;min-width:0}
+.paper{background:#fff;display:grid;place-items:center;padding:24px;min-height:520px;overflow:auto}
+.paper.dark{background:#2b2b2b}
+.paper img{height:auto;max-width:none}
+.cap{border-top:1px solid var(--line);padding:10px 20px;display:flex;flex-wrap:wrap;gap:4px 22px;font-size:14px;color:var(--mut);align-items:center}
+.cap b{font:500 14px var(--num);color:var(--fg)}.cap label{margin-left:auto;cursor:pointer;display:flex;gap:6px;align-items:center;min-height:40px}
+.pairs{display:grid;gap:16px;margin-top:14px}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);background:#fff;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+figure{margin:0;padding:14px 16px 20px;display:grid;gap:10px;grid-template-rows:auto 1fr;overflow-x:auto}
+figure+figure{border-left:1px solid #e3e8ed}
+figcaption{font-size:13px;color:#5b6875;display:flex;justify-content:space-between;gap:12px}
+figcaption span{font-variant-numeric:tabular-nums;white-space:nowrap}
+figure img{place-self:center;max-width:none;height:auto}
+@media(max-width:760px){.tool{grid-template-columns:minmax(0,1fr)}.ctl{border-right:0;border-bottom:1px solid var(--line)}.paper{min-height:340px;padding:16px}.cap label{margin-left:0}}
+@media(max-width:600px){.pair{grid-template-columns:minmax(0,1fr)}figure+figure{border-left:0;border-top:1px solid #e3e8ed}h1{font-size:28px}}
+</style></head><body>
+<main>
+<header><h1>XSTARS v1.6 出图预览</h1>
+<p>右边的图都由 XSTARS 1.6 的新代码实际画出，数据与 11 月 30 日的预览相同（从预览图反推）。空心、实心、论文小图和幻灯片还没写进代码，外观确认后再做，所以暂时不能选。</p></header>
+
+<section class="tool" aria-label="主题设置预览">
+<form class="ctl" id="f">
+<fieldset><legend>图型</legend><div class="seg" id="chart"></div></fieldset>
+<fieldset><legend>风格</legend><div class="seg" id="style"></div><div class="note" id="stylenote" hidden>折线图和剂量曲线没有填充，不受风格影响。</div></fieldset>
+<fieldset><legend>尺寸</legend><div class="seg" id="size"></div></fieldset>
+<fieldset><legend>配色</legend><div class="col" id="pal"></div></fieldset>
+<label class="o"><input type="checkbox" id="gray" checked>对照组用灰色<span class="tag">待确认</span></label>
+<label class="o"><input type="checkbox" id="dark">深色主题<span class="tag">待确认</span></label>
+</form>
+<div class="view"><div class="paper" id="paper"><img id="img" alt="当前设置画出的图"></div>
+<div class="cap"><span>图宽 × 高 <b id="dim"></b></span><span>轴标题 <b>10 pt</b></span><label><input type="checkbox" id="zoom">放大到同样宽度</label></div></div>
+</section>
+
+<section><h2>v1.5 现状和 v1.6 新代码</h2>
+<p>左边是 v1.5 默认，右边是 v1.6 新代码（浅色填充、标准尺寸、XSTARS 配色），按实际尺寸显示。v1.5 画的图在 1.6 里重画时保持原样。</p>
+<div class="pairs" id="main"></div></section>
+
+<section><h2>容易出问题的情况</h2><p>只有 2 个组、长组名、中文和 8 个组。左边同样是 v1.5 的现状。</p>
+<div class="pairs" id="edge"></div></section>
+</main>
+<script>{
+const SIZES=__SIZES__;
+const O={chart:[["bar","柱状"],["violin","小提琴"],["box","箱形（新增）"],["line","折线"],["dose","剂量曲线"]],
+ style:[["tint","浅色填充",1],["open","空心",0],["solid","实心",0]],
+ size:[["paper","论文小图",0],["standard","标准",1],["slides","幻灯片",0]],
+ pal:[["xstars","XSTARS（对照灰）"],["cvd","色盲友好"],["npg","NPG 风格"],["lancet","Lancet 风格"],["nejm","NEJM 风格"],["jama","JAMA 风格"]]};
+const P=__PALS__;
+const D={chart:"bar",style:"tint",size:"standard",pal:"xstars"};
+const $=i=>document.getElementById(i);
+for(const g in O)for(const [v,t,on] of O[g]){
+ const l=document.createElement("label");l.className="o";
+ const i=document.createElement("input");i.type="radio";i.name=g;i.value=v;i.id=g+"-"+v;i.checked=D[g]===v;if(on===0)i.disabled=true;
+ l.append(i,t);
+ if(g==="pal"){const s=document.createElement("span");s.className="sw";s.dataset.pal=v;l.append(s)}
+ $(g).append(l)}
+const q=n=>document.querySelector(`input[name=${n}]:checked`).value;
+function swatches(){const gray=$("gray").checked;for(const s of document.querySelectorAll(".sw")){const v=s.dataset.pal,c=v==="xstars"||!gray?P[v]:["#8C9199",...P[v]];s.innerHTML=c.slice(0,5).map(x=>`<i style="background:${x}"></i>`).join("")}}
+function show(){
+ const c=q("chart"),pal=q("pal"),plain=c==="line"||c==="dose",xs=pal==="xstars";
+ $("stylenote").hidden=!plain;
+ $("gray").disabled=xs;
+ const gray=xs||$("gray").checked?1:0,dark=$("dark").checked?1:0;
+ const key=`img/${c}/${pal}-${gray}-${dark}.png`,[w,h]=SIZES[key],z=$("zoom").checked?480:w,i=$("img");
+ i.src=key;i.width=z;i.height=Math.round(h*z/w);
+ $("paper").classList.toggle("dark",!!dark);
+ $("dim").textContent=Math.round(w/96*25.4)+" × "+Math.round(h/96*25.4)+" mm";
+ swatches()}
+const PAIRS=[["bar","柱状"],["violin","小提琴"],["line","折线"],["dose","剂量曲线"]],EDGE=[["two","2 个组"],["long","长组名"],["chinese","中文"],["eight","8 个组"]];
+const fig=(k,label,v)=>{const s=`img/pairs/${k}-${v}.png`,[w,h]=SIZES[s];return `<figure><figcaption>${label}，${v==="15"?"v1.5 现状":"v1.6 新代码"}<span>${Math.round(w/96*25.4)} × ${Math.round(h/96*25.4)} mm</span></figcaption><img src="${s}" width="${w}" height="${h}" alt="${label}，${v==="15"?"v1.5 现状":"v1.6 新代码"}" loading="lazy"></figure>`};
+const pairs=list=>list.map(([k,t])=>`<div class="pair">${fig(k,t,"15")}${fig(k,t,"16")}</div>`).join("");
+$("main").innerHTML=pairs(PAIRS);$("edge").innerHTML=pairs(EDGE);
+$("f").addEventListener("change",show);$("zoom").addEventListener("change",show);$("f").addEventListener("submit",e=>e.preventDefault());
+show();
+}</script>
+</body></html>

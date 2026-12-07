@@ -67,6 +67,11 @@ Sub ResetSettings(control As IRibbonControl)
     RunCmd "run_reset_settings"
 End Sub
 
+' Figure menus (from 1.6): the control id is the xstars.exe command, e.g. run_set_style_tint.
+Sub SetFigure(control As IRibbonControl)
+    RunCmd control.Id
+End Sub
+
 ' --- Base Theme ---
 Sub SetBaseThemeClassic(control As IRibbonControl)
     RunCmd "run_set_base_theme_classic"
@@ -177,7 +182,7 @@ End Sub
 
 Sub ShowAbout(control As IRibbonControl)
     Dim msg As String
-    msg = "XSTARS v1.5.1" & vbCrLf & vbCrLf & _
+    msg = "XSTARS v1.6.0" & vbCrLf & vbCrLf & _
           "Quick statistical analysis and publication-quality" & vbCrLf & _
           "visualization inside Excel & WPS." & vbCrLf & vbCrLf & _
           "Author: Yuxing Dai (Frank) -- SYSU" & vbCrLf & _
@@ -186,4 +191,12 @@ Sub ShowAbout(control As IRibbonControl)
           "Documentation & source:" & vbCrLf & _
           "https://github.com/Frankkk1912/xstars"
     MsgBox msg, vbInformation, "About XSTARS"
+End Sub
+
+' WPS also loads this Excel add-in but cannot show its icons; it has its own
+' XSTARS tab, so the Excel tab hides there. WPS reports itself as Microsoft
+' Excel, so the install folder tells them apart.
+Sub TabVisible(control As IRibbonControl, ByRef returnedVal)
+    returnedVal = InStr(1, Application.Path, "WPS Office", vbTextCompare) = 0 And _
+                  InStr(1, Application.Path, "Kingsoft", vbTextCompare) = 0
 End Sub

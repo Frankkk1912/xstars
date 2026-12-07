@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>v1.6 出图对照</title>
+<style>
+/* VOICE: a lab's proof sheet: calm, exact, nothing between the reader and the figures.
+   IDEA: a printer's contact sheet, the agreed proof beside the new print.
+   PICTURE: the figure pairs themselves, on white paper, at true size.
+   COLOUR and TYPE: the preview page's slate and blue; XSTARS gray for "provisional" tags; system CJK sans.
+   LAYOUT: questions first in one ruled panel, then the five charts, then the four edge cases. */
+:root{color-scheme:light dark;--bg:light-dark(#eef1f4,#151b21);--panel:light-dark(#fff,#1e262e);--ink:light-dark(#1b2530,#e6ebf0);--mut:light-dark(#5b6875,#9aa7b4);--line:light-dark(#d3dae1,#36424d);--acc:light-dark(#2f5f9c,#8db6ea);--tag:light-dark(#eceef1,#2c343c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "PingFang SC","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif;overflow-x:clip}
+main{max-width:1180px;margin:0 auto;padding:clamp(24px,4vw,48px) max(4vw,16px) 64px;display:grid;gap:40px}
+h1{font-size:34px;line-height:1.15;margin:0 0 8px;text-wrap:balance}
+h2{font-size:21px;margin:0 0 4px}
+p{margin:0;max-width:62em;color:var(--mut)}
+.ask{background:var(--panel);border:1px solid var(--line);border-radius:6px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.ask section{padding:18px 20px}.ask section+section{border-left:1px solid var(--line)}
+.ask h3{font-size:15px;margin:0 0 8px}
+.ask ul{margin:0;padding-left:1.1em;display:grid;gap:6px;font-size:15px}
+.ask li span{color:var(--mut)}
+.tag{display:inline-block;font-size:13px;font-weight:500;line-height:1;padding:4px 7px;border-radius:3px;background:var(--tag);color:var(--mut);margin-left:8px;vertical-align:2px}
+.bar{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;justify-content:space-between}
+.bar label{display:flex;align-items:center;gap:8px;cursor:pointer;font-size:15px;min-height:44px}
+.bar input{width:18px;height:18px;accent-color:var(--acc)}
+.pairs{display:grid;gap:16px;margin-top:14px}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);background:#fff;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.ph{grid-column:1/-1;padding:10px 16px;font-weight:600;font-size:15px;color:#1b2530;border-bottom:1px solid #e3e8ed;background:#f7f9fa}
+.ph .tag{background:#eceef1;color:#5b6875}
+figure{margin:0;padding:14px 16px 20px;display:grid;gap:10px;grid-template-rows:auto 1fr;overflow-x:auto}
+figure+figure{border-left:1px solid #e3e8ed}
+figcaption{font-size:13px;color:#5b6875;display:flex;justify-content:space-between;gap:12px}
+figcaption span{font-variant-numeric:tabular-nums;white-space:nowrap}
+figure img{place-self:center;max-width:none;height:auto}
+@media(max-width:860px){.ask{grid-template-columns:minmax(0,1fr)}.ask section+section{border-left:0;border-top:1px solid var(--line)}}
+@media(max-width:600px){.pair{grid-template-columns:minmax(0,1fr)}figure+figure{border-left:0;border-top:1px solid #e3e8ed}h1{font-size:28px}}
+</style></head><body>
+<main>
+<header><h1>v1.6 默认外观：预览和新实现对照</h1>
+<p>左边是 11 月 30 日定下的出图预览，右边是 XSTARS 1.6 新代码画的图，按实际尺寸并排（标准尺寸、浅色填充、XSTARS 配色）。模拟数据是从预览图的像素里反推的，所以点的排列和个别星号级别会有出入。v1.5 做的图重画后和以前完全一样。</p></header>
+
+<div class="ask">
+<section><h3>请先看：像不像、好不好看</h3>
+<ul><li>五种图和四种边界情况都在下面</li><li>有不满意的地方请直接指出是哪张图、哪一处</li><li>确认之前不会改设置窗口</li></ul></section>
+<section><h3>暂定：按预览做了，请一并确认</h3>
+<ul><li>箱形图（新图型）</li><li>空心散点，白芯、组色描边</li><li>细括号不带竖脚，只画与对照组的比较</li><li>XSTARS 配色，对照组灰色</li><li>尺寸规则 <span>绘图区高 48 mm；宽按组数，柱状每组 13 mm，其余 15 mm；括号放不进轴内（数据会少于轴高 75%）时放到轴外、画布加高</span></li></ul></section>
+<section><h3>待确认：还没做，需要你决定</h3>
+<ul><li>深色主题保留还是去掉？</li><li>期刊配色（NPG、Lancet、NEJM 等）的对照组也用灰色吗？</li></ul>
+<h3 style="margin-top:14px">已知的小差别</h3>
+<ul><li>小提琴上下的尖头比预览略短</li><li>IC₅₀ 显示 2.77，预览是 2.76（反推数据的误差）</li></ul></section>
+</div>
+
+<section><div class="bar"><h2>五种图</h2><label><input type="checkbox" id="zoom">放大 2 倍</label></div>
+<div class="pairs">
+{{MAIN}}
+</div></section>
+
+<section><h2>容易出问题的情况</h2><p>只有 2 个组、长组名、中文和 8 个组。</p>
+<div class="pairs">
+{{EDGE}}
+</div></section>
+</main>
+<script>{
+const z=document.getElementById('zoom');
+const set=()=>{const k=z.checked?2:1;for(const i of document.querySelectorAll('figure img')){i.style.width=(i.dataset.w*k)+'px'}};
+z.addEventListener('change',set);set();
+}</script>
+</body></html>
