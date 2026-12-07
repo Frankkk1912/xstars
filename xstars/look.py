@@ -135,6 +135,7 @@ class Look:
     bracket_gap: float = 6.5  # above the highest value spanned, points
     bracket_stack_gap: float = 5.3  # above a lower bracket's label, points
     bracket_inset: float = 0.07  # in group spacings
+    bracket_foot: float = 5.0  # short ends, when chosen, points
     stars_baseline: float = 0.3  # above the line, points
     text_baseline: float = 3.3  # "ns" and p-values, above the line, points
     ns_font_scale: float | None = None  # None: as the stars
@@ -275,7 +276,7 @@ _LENGTHS = (
     "box_edge_width", "median_width", "reference_width", "group_edge_width",
     "group_cap_size", "median_line_width", "quartile_line_width", "mean_ring_width",
     "plot_height", "curve_plot_width", "group_name_pad", "canvas_pad", "well_spread",
-    "bracket_gap", "bracket_stack_gap", "stars_baseline", "text_baseline",
+    "bracket_gap", "bracket_stack_gap", "bracket_foot", "stars_baseline", "text_baseline",
 )
 
 

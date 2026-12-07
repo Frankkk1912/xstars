@@ -130,9 +130,12 @@ def _ttk_module() -> Any:
 class ThemeControls:
     """The Style, Size and Palette settings, shared by the settings windows."""
 
-    def __init__(self, ttk: Any, parent: Any, config: PrismConfig, pad: dict) -> None:
+    def __init__(
+        self, ttk: Any, parent: Any, config: PrismConfig, pad: dict, points_parent: Any,
+    ) -> None:
         self.style = tk.StringVar(value=config.figure_style.value)
         self.frame = tk.BooleanVar(value=config.frame)
+        self.feet = tk.BooleanVar(value=config.bracket_feet)
         self.points = tk.BooleanVar(value=config.show_points)
         self.size = tk.StringVar(value=config.figure_size.value)
         self.palette = tk.StringVar(value=config.journal_palette.value)
@@ -149,11 +152,15 @@ class ThemeControls:
             ttk.Radiobutton(
                 row, text=label, variable=self.style, value=style.value,
             ).pack(side="left", padx=8)
-        ttk.Checkbutton(style_frame, text="Frame", variable=self.frame).pack(
-            anchor="w", padx=8, pady=(4, 0)
+        checks = ttk.Frame(style_frame)
+        checks.pack(fill="x", pady=(4, 0))
+        ttk.Checkbutton(checks, text="Frame", variable=self.frame).pack(side="left", padx=8)
+        ttk.Checkbutton(checks, text="Bracket feet", variable=self.feet).pack(
+            side="left", padx=8
         )
-        ttk.Checkbutton(style_frame, text="Data points", variable=self.points).pack(
-            anchor="w", padx=8, pady=(2, 0)
+        # Data points sit with the chart type, on the Figure tab.
+        ttk.Checkbutton(points_parent, text="Data points", variable=self.points).pack(
+            anchor="w", padx=8, pady=(4, 0)
         )
 
         size_frame = ttk.Labelframe(parent, text="Size", padding=6)
@@ -183,6 +190,7 @@ class ThemeControls:
     def reset(self, defaults: PrismConfig) -> None:
         self.style.set(defaults.figure_style.value)
         self.frame.set(defaults.frame)
+        self.feet.set(defaults.bracket_feet)
         self.points.set(defaults.show_points)
         self.size.set(defaults.figure_size.value)
         self.palette.set(defaults.journal_palette.value)
@@ -200,6 +208,7 @@ class ThemeControls:
         return {
             "figure_style": FigureStyle(self.style.get()),
             "frame": self.frame.get(),
+            "bracket_feet": self.feet.get(),
             "show_points": self.points.get(),
             "figure_size": FigureSize(self.size.get()),
             "journal_palette": palette,
@@ -496,7 +505,9 @@ class SettingsDialog:
         # ===================== Theme tab =====================
         theme_tab, theme_content = self._make_scrollable(notebook)
 
-        self._theme = ThemeControls(ttk, theme_content, self.config, pad)
+        self._theme = ThemeControls(
+            ttk, theme_content, self.config, pad, points_parent=chart_frame,
+        )
 
         # -- Reset Settings --
         reset_frame = ttk.Labelframe(theme_content, text="Reset", padding=6)
@@ -1696,6 +1707,7 @@ class TransformOnlyDialog:
             fig_height=saved.fig_height,
             error_bar=saved.error_bar,
             show_points=saved.show_points,
+            bracket_feet=saved.bracket_feet,
             paired=saved.paired,
             show_ns=saved.show_ns,
             annotation_format=saved.annotation_format,

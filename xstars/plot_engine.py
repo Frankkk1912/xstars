@@ -720,7 +720,7 @@ class PlotEngine:
         ax.yaxis.set_major_locator(MultipleLocator(step))
         data_per_pt = (top - bottom) / height_pt
         if brackets:
-            ann.draw_over_groups(ax, brackets, data_per_pt, look)
+            ann.draw_over_groups(ax, brackets, data_per_pt, look, feet=cfg.bracket_feet)
             if ax.get_title() and needed > top:
                 # Brackets above the axis: the title goes over them.
                 ax.set_title(ax.get_title(), y=1.0 + (needed - top) / (top - bottom))

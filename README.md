@@ -98,7 +98,7 @@ The statistics and the preset curve fits were run on the same data sets in XSTAR
 - **Box** — Median and quartiles
 - **Line** — Group means connected by lines
 
-Individual data points are a **Data points** switch on the Theme tab. With **Paired** ticked, each subject's values are joined by a thin gray line.
+Individual data points are a **Data points** switch under Chart Type on the Figure tab. With **Paired** ticked, each subject's values are joined by a thin gray line.
 
 ### 🤖 Automatic Statistical Testing
 
@@ -283,8 +283,8 @@ All options are in a tabbed dialog:
 | ----- | --------- |
 | **🧪 Preset** | Experiment type (WB / qPCR / CCK-8 / ELISA) and specific options |
 | **📐 Statistics** | Data type, test, post-hoc, comparisons, paired, annotation format |
-| **⚡ Figure** | Chart type, error bars, title, axis label |
-| **🎨 Theme** | Style · Frame · Data points · Size · Palette (also on the ribbon's Figure menus) |
+| **⚡ Figure** | Chart type, data points, error bars, title, axis label |
+| **🎨 Theme** | Style · Frame · Bracket feet · Size · Palette (also on the ribbon's Figure menus) |
 | **📤 Export** | Output format, DPI, file path |
 
 Settings persist across sessions in `~/.xstars/settings.json`. 💾

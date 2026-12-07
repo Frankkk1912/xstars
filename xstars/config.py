@@ -379,6 +379,7 @@ class PrismConfig:
 
     # Significance display
     show_ns: bool = True  # show "ns" for non-significant pairs
+    bracket_feet: bool = False  # short ends on significance brackets (from 1.6)
 
     # Output options
     output_stats: bool = True  # write stats table to Excel

@@ -189,7 +189,9 @@ class ELISADialog:
 
         from ..ui_dialog import ThemeControls
 
-        self._theme = ThemeControls(ttk, theme_content, self.config, pad)
+        self._theme = ThemeControls(
+            ttk, theme_content, self.config, pad, points_parent=chart_frame,
+        )
 
         # ===================== Tab 3: Standard Curve =====================
         curve_tab, curve_frame = self._make_scrollable(notebook)

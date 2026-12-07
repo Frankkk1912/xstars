@@ -364,16 +364,26 @@ def _extent(bracket: GroupBracket, x_per_pt: float, look: Look) -> tuple[float, 
 
 
 def draw_over_groups(
-    ax: Axes, brackets: list[GroupBracket], data_per_pt: float, look: Look
+    ax: Axes, brackets: list[GroupBracket], data_per_pt: float, look: Look,
+    feet: bool = False,
 ) -> None:
-    """Draw planned brackets: a line, and the label centered above it."""
+    """Draw planned brackets: a line, and the label centered above it.
+
+    With *feet*, each end drops ``look.bracket_foot`` points.
+    """
     color = rcParams["text.color"]
+    foot = look.bracket_foot * data_per_pt if feet else 0.0
     for bracket in brackets:
+        x0 = bracket.left + look.bracket_inset
+        x1 = bracket.right - look.bracket_inset
+        xs, ys = (
+            ([x0, x0, x1, x1], [bracket.y - foot, bracket.y, bracket.y, bracket.y - foot])
+            if feet else ([x0, x1], [bracket.y, bracket.y])
+        )
         line, = ax.plot(
-            [bracket.left + look.bracket_inset, bracket.right - look.bracket_inset],
-            [bracket.y, bracket.y],
+            xs, ys,
             color=color, linewidth=rcParams["axes.linewidth"], solid_capstyle="butt",
-            clip_on=False, scalex=False, scaley=False,
+            solid_joinstyle="miter", clip_on=False, scalex=False, scaley=False,
         )
         line.set_gid("significance_bracket")
         label = ax.text(
