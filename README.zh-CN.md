@@ -99,7 +99,7 @@
 - **箱线图（Box）** — 中位数和四分位数
 - **折线图** — 各组均值连线
 
-个体数据点在 Theme 选项卡的 **Data points** 开关里控制。勾选 **Paired** 后，每个样本的数值会用灰色细线连起来。
+个体数据点在 Figure 选项卡 Chart Type 下的 **Data points** 开关里控制。勾选 **Paired** 后，每个样本的数值会用灰色细线连起来。
 
 ### 🤖 自动统计检验
 
@@ -284,8 +284,8 @@ pip install "xstars[excel]"
 | -------- | ------ |
 | **🧪 预设** | 实验类型（WB / qPCR / CCK-8 / ELISA）及专属选项 |
 | **📐 统计** | 数据类型、检验、事后检验、比较方式、配对、标注格式 |
-| **⚡ Figure** | 图表类型、误差线、标题、纵轴标签 |
-| **🎨 主题** | Style · Frame · Data points · Size · Palette（也可在功能区的 Figure 菜单里选） |
+| **⚡ Figure** | 图表类型、数据点、误差线、标题、纵轴标签 |
+| **🎨 主题** | Style · Frame · Bracket feet · Size · Palette（也可在功能区的 Figure 菜单里选） |
 | **📤 导出** | 输出格式、DPI、文件路径 |
 
 设置跨会话持久化，保存在 `~/.xstars/settings.json`。💾

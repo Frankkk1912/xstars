@@ -610,10 +610,11 @@ def _start_here(ws) -> None:
         ("Statistics", ("Data type, test, post-hoc, comparisons, Paired, brackets, "
                         "star or p-value labels."),
          "数据类型、检验、事后检验、比较方式、配对、显著性标注。"),
-        ("Figure", "Chart type (Bar, Violin, Box, Line), error bars, title, y-axis label.",
-         "图表类型（Bar、Violin、Box、Line）、误差线、标题、纵轴标签。"),
-        ("Theme", "Style, Frame, Data points, Size, Palette.",
-         "Style、Frame、Data points（散点）、Size、Palette。"),
+        ("Figure", ("Chart type (Bar, Violin, Box, Line), Data points, error bars, "
+                    "title, y-axis label."),
+         "图表类型（Bar、Violin、Box、Line）、Data points（散点）、误差线、标题、纵轴标签。"),
+        ("Theme", "Style, Frame, Bracket feet, Size, Palette.",
+         "Style、Frame、Bracket feet（括号短脚）、Size、Palette。"),
         ("Export", "Format, DPI and folder.", "格式、DPI 和保存位置。"),
     ]:
         item(tab, en, zh)
