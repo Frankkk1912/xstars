@@ -210,7 +210,7 @@
 3. 打开 Excel → 功能区出现 **XSTARS** 选项卡
 4. 选中数据（含表头）→ 点击 **Run** 🎉
 
-> 💡 **第一次使用？** 从 [最新 Release](https://github.com/Frankkk1912/xstars/releases/latest) 下载 `XSTARS_Templates_v1.6.0.xlsx`，里面已预置了覆盖所有图表类型和实验预设的示例数据——在任意 Sheet 上直接点击 Run，即可看到 XSTARS 的完整效果。
+> 💡 **第一次使用？** 从 [最新 Release](https://github.com/Frankkk1912/xstars/releases/latest) 下载 `XSTARS_Templates_v1.7.0.xlsx`，里面已预置了覆盖所有图表类型和实验预设的示例数据——在任意 Sheet 上直接点击 Run，即可看到 XSTARS 的完整效果。
 
 ### 方式 B：📑 Windows WPS Office 支持
 
@@ -223,7 +223,7 @@ XSTARS 现已提供面向 **WPS 电子表格** 的独立发行版本：
 
 ### macOS：📦 安装包（推荐 —— 无需 Python）
 
-在 Apple Silicon Mac 上下载 `XSTARS_MacOS_Setup_v1.6.0.pkg`，双击后按安装向导操作。用户级安装包已内置 Python 3.12、全部依赖、Excel 启动加载项和 xlwings 桥接，无需准备 Python 环境或手工导入 VBA。系统要求、未签名包放行方式和卸载说明见 [macOS 安装器指南](docs/macos-installer.md)。不支持 WPS for Mac。
+在 Apple Silicon Mac 上下载 `XSTARS_MacOS_Setup_v1.7.0.pkg`，双击后按安装向导操作。用户级安装包已内置 Python 3.12、全部依赖、Excel 启动加载项和 xlwings 桥接，无需准备 Python 环境或手工导入 VBA。系统要求、未签名包放行方式和卸载说明见 [macOS 安装器指南](docs/macos-installer.md)。不支持 WPS for Mac。
 
 #### macOS 开发者模式（源码调试备选）
 
@@ -250,6 +250,8 @@ pip install "xstars[excel]"
 ```
 
 `xstars` 只安装统计和作图依赖。`xstars[excel]` 额外安装 xlwings 和 ttkbootstrap，供 Excel/WPS 界面使用。可运行的简短示例见 [README.pypi.md](README.pypi.md)。
+
+从 1.7.0 起，其他程序通过 `xstars.api` 调用 XSTARS（1.x 内保持稳定：`api.analyze(table, "wb", plot=False)`）。公开接口、保存的图里带的数据指纹、XLUMEN 也会跑的契约测试，见[契约文档](docs/contract/README.md)。
 
 ---
 

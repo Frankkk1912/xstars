@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "xstars"
-version = "1.6.0"
+version = "1.7.0"
 description = "Excel and WPS wet-lab statistics and figures for Western blot (WB), qPCR, CCK-8, and ELISA. Not the astronomy XSTAR code."
 readme = "README.pypi.md"
 requires-python = ">=3.10"
@@ -76,3 +76,7 @@ include-package-data = false
 
 [tool.setuptools.packages.find]
 include = ["xstars*"]
+
+[tool.setuptools.package-data]
+# Contract cases XLUMEN checks against the installed package.
+"xstars.contract" = ["*.json"]

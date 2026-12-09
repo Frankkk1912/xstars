@@ -4,6 +4,7 @@ include README.md
 include README.zh-CN.md
 include pyproject.toml
 recursive-include xstars *.py
+recursive-include xstars/contract *.json
 recursive-include tests *.py
 
 global-exclude *.xlam *.xlsm *.xlsx *.xls *.gif *.exe *.pkg

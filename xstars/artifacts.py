@@ -56,6 +56,7 @@ from .config import (
 from .look import look_for
 from .plot_engine import PlotEngine, fit_canvas, new_figure, resolve_figsize, style_for
 from .presets.cck8 import CCK8FitInfo
+from .provenance import attach, curve_provenance
 from .stats_engine import PairResult, StatsResult
 
 SCHEMA_VERSION = 1
@@ -394,7 +395,7 @@ def build_standard_curve_figure(
             ax.set_title("Standard Curve")
         ax.legend(fontsize=look.legend_font_size)
         fit_canvas(fig, ax, config)
-    return fig
+    return attach(fig, curve_provenance(config, str(method)))
 
 
 def _predict_standard_curve(
@@ -586,6 +587,8 @@ def _config_from_dict(snapshot: Any) -> PrismConfig:
         "analysis_version",
         "figure_style", "frame", "figure_size",
         "data_type",
+        "data_sha256",
+        "check_updates",
     })
     missing = sorted(expected_fields - snapshot.keys() - optional_fields)
     if missing:

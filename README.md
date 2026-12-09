@@ -209,7 +209,7 @@ Save figures as **PNG**, **TIFF**, **SVG**, or **PDF** — with custom DPI up to
 3. Open Excel → you'll see the **XSTARS** tab in the ribbon
 4. Select your data (with headers) → click **Run** 🎉
 
-> 💡 **New to XSTARS?** Download `XSTARS_Templates_v1.6.0.xlsx` from the [latest release](https://github.com/Frankkk1912/xstars/releases/latest) for ready-to-run example datasets covering every chart type and experiment preset — just click Run on any sheet to see XSTARS in action.
+> 💡 **New to XSTARS?** Download `XSTARS_Templates_v1.7.0.xlsx` from the [latest release](https://github.com/Frankkk1912/xstars/releases/latest) for ready-to-run example datasets covering every chart type and experiment preset — just click Run on any sheet to see XSTARS in action.
 
 ### Option B: 📑 WPS Office Support (Windows)
 
@@ -222,7 +222,7 @@ XSTARS provides a standalone distribution for **Kingsoft WPS Spreadsheet**:
 
 ### macOS: 📦 Installer (Recommended — no Python needed)
 
-On an Apple Silicon Mac, download `XSTARS_MacOS_Setup_v1.6.0.pkg`, double-click it, and follow Installer. The per-user package includes Python 3.12, all dependencies, the Excel startup add-in, and the xlwings bridge—there is no Python environment or manual VBA import to prepare. See the [macOS Installer Guide](docs/macos-installer.md) for requirements, unsigned-package release options, and uninstall instructions. WPS for Mac is not supported.
+On an Apple Silicon Mac, download `XSTARS_MacOS_Setup_v1.7.0.pkg`, double-click it, and follow Installer. The per-user package includes Python 3.12, all dependencies, the Excel startup add-in, and the xlwings bridge—there is no Python environment or manual VBA import to prepare. See the [macOS Installer Guide](docs/macos-installer.md) for requirements, unsigned-package release options, and uninstall instructions. WPS for Mac is not supported.
 
 #### macOS Developer Mode (source-debugging fallback)
 
@@ -249,6 +249,8 @@ pip install "xstars[excel]"
 ```
 
 `xstars` installs the stats and figure stack only. `xstars[excel]` adds xlwings and ttkbootstrap for the Excel/WPS UI. A short working example is in [README.pypi.md](README.pypi.md).
+
+From 1.7.0, programs call XSTARS through `xstars.api` (stable within 1.x: `api.analyze(table, "wb", plot=False)`). See [the contract docs](docs/contract/README.md) for the public API, the data fingerprint saved figures carry, and the tests XLUMEN runs too.
 
 ---
 

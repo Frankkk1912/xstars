@@ -37,6 +37,8 @@ from ..plot_engine import (
     style_for,
 )
 from ..presets import BasePreset, get_preset
+from ..fingerprint import data_fingerprint
+from ..provenance import attach, curve_provenance
 from ..presets.cck8 import CCK8FitInfo, CCK8Options, CCK8Preset
 from ..presets.elisa import ELISAOptions, ELISAPreset
 from ..presets.qpcr import QPCROptions, QPCRPreset
@@ -62,6 +64,20 @@ from .contracts import (
 )
 
 DOSE_CURVE_SOURCE = "dose_response_figure"
+
+
+def with_fingerprint(config: PrismConfig, rows: Any) -> PrismConfig:
+    """*config* with the fingerprint of the selected table, unless it has one.
+
+    A table that cannot be fingerprinted (empty) leaves the config as it is:
+    the figure is still made, only without the fingerprint.
+    """
+    if config.data_sha256:
+        return config
+    try:
+        return replace(config, data_sha256=data_fingerprint(rows))
+    except (TypeError, ValueError):
+        return config
 
 
 @dataclass
@@ -438,11 +454,14 @@ def _qpcr_title_suffix(preset: BasePreset | None) -> str:
     return PROCESSED_DATA_SUFFIX if isinstance(preset, QPCRPreset) else ""
 
 
-def analyze_dataframe(df_wide: pd.DataFrame, config: PrismConfig) -> AnalysisResult:
+def analyze_dataframe(
+    df_wide: pd.DataFrame, config: PrismConfig, *, plot: bool = True
+) -> AnalysisResult:
     """Run the shared transform → stats → plot pipeline without host I/O.
 
     *config* is left unchanged; ``result.render_config`` holds the settings
-    the figure was drawn with.
+    the figure was drawn with. With ``plot=False`` nothing is drawn or
+    saved and ``result.figure`` is None; the numbers are the same.
     """
     transformed, preset, config = transform_dataframe(df_wide, config)
     curve_info = _dose_response_info(config, preset)
@@ -452,6 +471,14 @@ def analyze_dataframe(df_wide: pd.DataFrame, config: PrismConfig) -> AnalysisRes
         config.ic50_fit_info = None if both else curve_info
 
     stats_result = StatsEngine(config).analyze(_stats_input_frame(transformed, preset))
+    if not plot:
+        return AnalysisResult(
+            transformed_data=transformed,
+            stats_result=stats_result,
+            figure=None,
+            render_config=config,
+            preset=preset,
+        )
     figure = PlotEngine(config).plot(transformed, stats_result)
     if config.export_path:
         export_figure(figure, config.export_path, config.export_dpi)
@@ -634,8 +661,17 @@ def split_selection_labels(
     conversion. Rows whose numeric cells are all empty are removed from both
     outputs so labels remain aligned with their measurements.
     """
-    headers = [str(value).strip() for value in payload.values[0]]
-    raw = pd.DataFrame(payload.values[1:], columns=pd.Index(headers, dtype=object))
+    return split_labels(payload.values)
+
+
+def split_labels(
+    values: Sequence[Sequence[Any]],
+) -> tuple[pd.Series | None, pd.DataFrame]:
+    """:func:`split_selection_labels` for rows of cells, header row first."""
+    headers = [str(value).strip() for value in values[0]]
+    raw = pd.DataFrame(
+        [list(row) for row in values[1:]], columns=pd.Index(headers, dtype=object)
+    )
     if raw.empty:
         return None, DataHandler.clean(raw)
 
@@ -663,6 +699,7 @@ def _analyze_labeled(
     *,
     start_row: int,
     start_column: int,
+    plot: bool = True,
 ) -> LabeledAnalysisResult:
     """Run Excel-equivalent labeled WB/qPCR analysis and plan each target."""
     DataHandler.validate(frame)
@@ -685,6 +722,11 @@ def _analyze_labeled(
             _stats_input_frame(transformed, preset)
         )
         render_config = replace(config, title=str(target_name), export_path="")
+        if not plot:
+            targets.append(TargetAnalysisResult(
+                str(target_name), transformed, stats_result, None, render_config
+            ))
+            continue
         figure = PlotEngine(render_config).plot(transformed, stats_result)
 
         if config.export_path:
@@ -772,7 +814,9 @@ def _analyze_labeled(
             f" · reference {labeled_reference(labels, config)}"
         ),
     )
-    notices = list(dict.fromkeys(layout_notice(target.figure) for target in targets))
+    notices = list(dict.fromkeys(
+        layout_notice(target.figure) for target in targets if target.figure is not None
+    ))
     for notice in filter(None, notices):
         plan.status_message += f" | {notice}"
     return LabeledAnalysisResult(targets, preset, plan)
@@ -787,6 +831,7 @@ def analyze_selection(
     include_processed_data: bool = False,
 ) -> AnalysisResult | LabeledAnalysisResult:
     """Analyze a serialized selection and return a host-neutral result."""
+    config = with_fingerprint(config, payload.values)
     labels, frame = split_selection_labels(payload)
     row, column = parse_cell(output_start_cell)
     if uses_labeled_rows(labels, config):
@@ -861,6 +906,7 @@ def plot_standard_curve(
         axis.set_title(title)
         axis.legend(fontsize=look.legend_font_size)
         fit_canvas(figure, axis, config)
+    attach(figure, curve_provenance(config, fit.method))
     return fit, figure
 
 
@@ -877,6 +923,7 @@ def standard_curve_selection(
     frame = DataHandler.from_selection_payload(payload)
     if frame.shape[1] < 2:
         raise ValueError("Select at least two concentration columns.")
+    config = with_fingerprint(config, payload.values)
     fit, figure = plot_standard_curve(frame, config, fit_result=fit_result)
     image_row, column = parse_cell(output_start_cell)
     image_rows = picture_rows(figure)
@@ -997,6 +1044,8 @@ def elisa_selections(
     config = replace(
         config, experiment_preset=ExperimentPreset.ELISA, elisa_fit_result=fit
     )
+    standard_config = with_fingerprint(config, standard_payload.values)
+    config = with_fingerprint(config, sample_payload.values)
     sample_frame = DataHandler.from_selection_payload(sample_payload)
     preset = cast(ELISAPreset, get_preset(ExperimentPreset.ELISA))
     preset.last_result = None
@@ -1012,7 +1061,7 @@ def elisa_selections(
     extra_images: list[tuple[str, str]] = []
     if show_fit_curve:
         _curve_fit, curve_figure = plot_standard_curve(
-            standard_frame, config, fit_result=fit
+            standard_frame, standard_config, fit_result=fit
         )
         result.extra_figures["standard_curve_figure"] = curve_figure
         result.extra_render_data["standard_curve_figure"] = standard_frame

@@ -1,0 +1,550 @@
+{
+ "contract_version": "1",
+ "analysis_version": "1.6",
+ "tolerance": {
+  "relative": 1e-09,
+  "absolute": 1e-12
+ },
+ "note": "Numbers are rounded to 12 significant digits; compare within the tolerance.",
+ "cases": [
+  {
+   "name": "generic_two_groups",
+   "preset": "none",
+   "table": [
+    [
+     "Control",
+     "Treated"
+    ],
+    [
+     1.02,
+     1.85
+    ],
+    [
+     0.97,
+     2.1
+    ],
+    [
+     1.1,
+     1.93
+    ],
+    [
+     0.91,
+     2.24
+    ]
+   ],
+   "options": {},
+   "fingerprint": "7f12ad8ff0898a7d2534af50aa45fadc24bfe0236547342b56120c0491643a26",
+   "labeled": false,
+   "analyses": [
+    {
+     "name": "",
+     "data": {
+      "columns": [
+       "Control",
+       "Treated"
+      ],
+      "rows": [
+       [
+        1.02,
+        1.85
+       ],
+       [
+        0.97,
+        2.1
+       ],
+       [
+        1.1,
+        1.93
+       ],
+       [
+        0.91,
+        2.24
+       ]
+      ]
+     },
+     "method": "Unpaired t-test",
+     "selection": "Auto",
+     "omnibus_p": null,
+     "pairs": [
+      {
+       "a": "Control",
+       "b": "Treated",
+       "test": "Unpaired t-test",
+       "statistic": -10.719091238,
+       "p": 3.89304471254e-05,
+       "stars": "****"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "generic_three_groups",
+   "preset": "none",
+   "table": [
+    [
+     "Control",
+     "Low",
+     "High"
+    ],
+    [
+     10.1,
+     12.4,
+     15.8
+    ],
+    [
+     9.6,
+     13.0,
+     16.4
+    ],
+    [
+     10.4,
+     12.1,
+     17.1
+    ],
+    [
+     9.9,
+     12.8,
+     15.2
+    ]
+   ],
+   "options": {},
+   "fingerprint": "b2df4410b07580c124d7c28d7c1ea5929d664b2cf2b8d382d612a2a6aae8bda8",
+   "labeled": false,
+   "analyses": [
+    {
+     "name": "",
+     "data": {
+      "columns": [
+       "Control",
+       "Low",
+       "High"
+      ],
+      "rows": [
+       [
+        10.1,
+        12.4,
+        15.8
+       ],
+       [
+        9.6,
+        13.0,
+        16.4
+       ],
+       [
+        10.4,
+        12.1,
+        17.1
+       ],
+       [
+        9.9,
+        12.8,
+        15.2
+       ]
+      ]
+     },
+     "method": "One-way ANOVA + Dunnett",
+     "selection": "Auto",
+     "omnibus_p": 3.13499838666e-07,
+     "pairs": [
+      {
+       "a": "Control",
+       "b": "Low",
+       "test": "Dunnett",
+       "statistic": -6.5113986678,
+       "p": 0.000206481196513,
+       "stars": "***"
+      },
+      {
+       "a": "Control",
+       "b": "High",
+       "test": "Dunnett",
+       "statistic": -15.4882783846,
+       "p": 1.62011820915e-07,
+       "stars": "****"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "wb_labeled",
+   "preset": "wb",
+   "table": [
+    [
+     "Label",
+     "Control",
+     "siRNA-1",
+     "siRNA-2"
+    ],
+    [
+     "p-AKT",
+     15230.5,
+     8120.25,
+     6050.75
+    ],
+    [
+     "p-AKT",
+     14810.0,
+     7905.5,
+     6312.0
+    ],
+    [
+     "p-AKT",
+     15502.25,
+     8344.0,
+     5899.5
+    ],
+    [
+     "GAPDH",
+     20110.0,
+     19876.5,
+     20345.25
+    ],
+    [
+     "GAPDH",
+     19850.75,
+     20012.0,
+     19788.5
+    ],
+    [
+     "GAPDH",
+     20290.5,
+     20150.25,
+     20033.0
+    ]
+   ],
+   "options": {},
+   "fingerprint": "86073839513425092c76192004d9ed056c4c0897a28b9f7f4833205b137c91b1",
+   "labeled": true,
+   "analyses": [
+    {
+     "name": "p-AKT",
+     "data": {
+      "columns": [
+       "Control",
+       "siRNA-1",
+       "siRNA-2"
+      ],
+      "rows": [
+       [
+        1.00204474307,
+        0.540523413506,
+        0.393487737128
+       ],
+       [
+        0.987104569249,
+        0.522665545961,
+        0.422025932913
+       ],
+       [
+        1.01085068768,
+        0.54787171582,
+        0.389631659356
+       ]
+      ]
+     },
+     "method": "One-way ANOVA + Dunnett",
+     "selection": "Auto",
+     "omnibus_p": 9.43265245148e-09,
+     "pairs": [
+      {
+       "a": "Control",
+       "b": "siRNA-1",
+       "test": "Dunnett",
+       "statistic": 39.2769129468,
+       "p": 3.32397280996e-08,
+       "stars": "****"
+      },
+      {
+       "a": "Control",
+       "b": "siRNA-2",
+       "test": "Dunnett",
+       "statistic": 50.7555293417,
+       "p": 7.1681703612e-09,
+       "stars": "****"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "qpcr_labeled_raw_ct",
+   "preset": "qpcr",
+   "table": [
+    [
+     "Label",
+     "Control",
+     "Treated"
+    ],
+    [
+     "IL6",
+     27.81,
+     25.02
+    ],
+    [
+     "IL6",
+     27.95,
+     24.88
+    ],
+    [
+     "IL6",
+     27.66,
+     25.31
+    ],
+    [
+     "GAPDH",
+     17.12,
+     17.2
+    ],
+    [
+     "GAPDH",
+     17.3,
+     17.05
+    ],
+    [
+     "GAPDH",
+     17.01,
+     17.18
+    ]
+   ],
+   "options": {},
+   "fingerprint": "8bb9244bcc95d5039046566527f8e0be7754995a1f4ced2e1ba53dcb808c4ebe",
+   "labeled": true,
+   "analyses": [
+    {
+     "name": "IL6",
+     "data": {
+      "columns": [
+       "Control",
+       "Treated"
+      ],
+      "rows": [
+       [
+        0.981685855247,
+        7.17676327016
+       ],
+       [
+        1.00928480121,
+        7.12718974512
+       ],
+       [
+        1.00928480121,
+        5.78907694976
+       ]
+      ]
+     },
+     "method": "Unpaired t-test",
+     "selection": "Auto",
+     "omnibus_p": null,
+     "pairs": [
+      {
+       "a": "Control",
+       "b": "Treated",
+       "test": "Unpaired t-test",
+       "statistic": -26.6789152616,
+       "p": 1.17333417583e-05,
+       "stars": "****"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "cck8_viability",
+   "preset": "cck8",
+   "table": [
+    [
+     "Blank",
+     "Control",
+     "1",
+     "10",
+     "100"
+    ],
+    [
+     0.081,
+     1.452,
+     1.301,
+     0.902,
+     0.411
+    ],
+    [
+     0.079,
+     1.498,
+     1.276,
+     0.951,
+     0.388
+    ],
+    [
+     0.083,
+     1.42,
+     1.334,
+     0.877,
+     0.402
+    ]
+   ],
+   "options": {},
+   "fingerprint": "fbdea8e27458f06ec13487b2c0459181394c6e7a159ea0b7b2fde9a3ac9dbb1f",
+   "labeled": false,
+   "analyses": [
+    {
+     "name": "",
+     "data": {
+      "columns": [
+       "Control",
+       "1",
+       "10",
+       "100"
+      ],
+      "rows": [
+       [
+        99.6607705355,
+        88.6842742913,
+        59.6801550763,
+        23.9883692755
+       ],
+       [
+        103.004603828,
+        86.8669735886,
+        63.2420644536,
+        22.316452629
+       ],
+       [
+        97.3346256361,
+        91.0831112188,
+        57.8628543736,
+        23.3341410225
+       ]
+      ]
+     },
+     "method": "One-way ANOVA + Dunnett",
+     "selection": "Auto",
+     "omnibus_p": 5.78052369067e-10,
+     "pairs": [
+      {
+       "a": "Control",
+       "b": "1",
+       "test": "Dunnett",
+       "statistic": 5.97440538422,
+       "p": 0.000869901248244,
+       "stars": "***"
+      },
+      {
+       "a": "Control",
+       "b": "10",
+       "test": "Dunnett",
+       "statistic": 21.3464593249,
+       "p": 6.53478622205e-08,
+       "stars": "****"
+      },
+      {
+       "a": "Control",
+       "b": "100",
+       "test": "Dunnett",
+       "statistic": 41.2481278052,
+       "p": 3.52509814041e-10,
+       "stars": "****"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "elisa_four_pl",
+   "preset": "elisa",
+   "table": [
+    [
+     "Control",
+     "LPS"
+    ],
+    [
+     0.412,
+     1.105
+    ],
+    [
+     0.398,
+     1.188
+    ],
+    [
+     0.431,
+     1.062
+    ]
+   ],
+   "options": {
+    "preset_elisa_fit_method": "four_pl"
+   },
+   "fingerprint": "e22c1d8442a69f48448a09ec11e6f3d2c64bb0a2c94c1dc21191f0569ec01cb5",
+   "labeled": false,
+   "analyses": [
+    {
+     "name": "",
+     "data": {
+      "columns": [
+       "Control",
+       "LPS"
+      ],
+      "rows": [
+       [
+        74.5886066473,
+        264.022768475
+       ],
+       [
+        71.5945380464,
+        294.873892808
+       ],
+       [
+        78.6862495082,
+        248.967694771
+       ]
+      ]
+     },
+     "method": "Unpaired t-test",
+     "selection": "Auto",
+     "omnibus_p": null,
+     "pairs": [
+      {
+       "a": "Control",
+       "b": "LPS",
+       "test": "Unpaired t-test",
+       "statistic": -14.2196565578,
+       "p": 0.000142039701912,
+       "stars": "***"
+      }
+     ]
+    }
+   ],
+   "standards": [
+    [
+     0,
+     15.6,
+     31.25,
+     62.5,
+     125,
+     250,
+     500,
+     1000
+    ],
+    [
+     0.052,
+     0.118,
+     0.201,
+     0.355,
+     0.64,
+     1.05,
+     1.62,
+     2.11
+    ],
+    [
+     0.049,
+     0.124,
+     0.196,
+     0.362,
+     0.628,
+     1.071,
+     1.598,
+     2.135
+    ]
+   ]
+  }
+ ]
+}

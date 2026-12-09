@@ -29,9 +29,7 @@ pip install "xstars[excel]"
 ```python
 import pandas as pd
 
-from xstars.application.analysis import analyze_dataframe
-from xstars.config import PrismConfig
-from xstars.plot_engine import PlotEngine
+from xstars import api
 
 df = pd.DataFrame(
     {
@@ -39,13 +37,17 @@ df = pd.DataFrame(
         "Treatment": [2.1, 2.4, 1.9, 2.2, 2.0, 2.3],
     }
 )
-config = PrismConfig(title="Treatment vs control", y_label="Signal")
-result = analyze_dataframe(df, config)
-figure = PlotEngine(config).plot(result.transformed_data, result.stats_result)
-figure.savefig("xstars_figure.png", dpi=200)
+result = api.analyze(df, title="Treatment vs control", y_label="Signal")
+print(result.stats_table)
+api.save_figure(result.figure, "xstars_figure.pdf")
 ```
 
-`analyze_dataframe` runs the shared transform, statistics, and plot pipeline. `PlotEngine` draws the figure that this example writes to `xstars_figure.png`.
+`xstars.api` is the public interface, stable within 1.x (from 1.7.0): pass a
+table, pick a preset (`"wb"`, `"qpcr"`, `"cck8"`, `"elisa"`), and use
+`plot=False` for numbers only. Saved figures carry a data fingerprint and
+how they were made, and PDF/SVG text stays editable. Details:
+[docs/contract/public-api.md](https://github.com/Frankkk1912/xstars/blob/main/docs/contract/public-api.md).
+Depend on `xstars>=1.7,<2`.
 
 ## Links
 
