@@ -5,6 +5,7 @@ repo_url: https://github.com/Frankkk1912/xstars
 repo_name: Frankkk1912/xstars
 edit_uri: ""
 docs_dir: website
+exclude_docs: build.py
 copyright: MIT licensed · Made by <a href="https://frankkk1912.github.io">Yuxing Dai (Frank)</a>
 
 theme:
