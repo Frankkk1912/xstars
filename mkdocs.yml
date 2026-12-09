@@ -1,12 +1,12 @@
 site_name: XSTARS
 site_description: Free Excel and WPS add-in for publication-quality figures with automatic statistics.
-site_url: https://frankkk1912.github.io/xstars/
+site_url: https://xstars.figvela.com/
 repo_url: https://github.com/Frankkk1912/xstars
 repo_name: Frankkk1912/xstars
 edit_uri: ""
 docs_dir: website
 exclude_docs: build.py
-copyright: MIT licensed · Made by <a href="https://frankkk1912.github.io">Yuxing Dai (Frank)</a>
+copyright: MIT licensed · A <a href="https://figvela.com">Figvela</a> tool by <a href="https://frankkk1912.github.io">Yuxing Dai (Frank)</a>
 
 theme:
   name: material
