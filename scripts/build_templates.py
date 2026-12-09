@@ -18,7 +18,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "XSTARS_Templates.xlsx"
-VERSION = "1.6.0"
+VERSION = "1.7.0"
 REPO_URL = "https://github.com/Frankkk1912/xstars"
 # Columns from one example to the next, so results do not run into each other.
 BLOCK_COLUMNS = 9

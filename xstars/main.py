@@ -24,6 +24,7 @@ from .error_log import log_error
 from .last_run import clear_last_run, quick_run_config, quick_status
 from .data_handler import DataHandler
 from .data_type import frame_looks_ordinal
+from .fingerprint import data_fingerprint
 from .plot_engine import PlotEngine, canvas_export_options, export_figure
 from .stats_engine import StatsEngine
 from .ui_dialog import SettingsDialog, SelectionSummary, TransformOnlyDialog
@@ -544,6 +545,7 @@ def _run_elisa_impl(book: Any) -> None:
     raw = raw_frames.pop(id(sel), None)
     if raw is None:
         raw = cast(pd.DataFrame, sel.options(pd.DataFrame, header=1, index=False).value)
+    handler.data_sha256 = _frame_fingerprint(raw)
     raw.columns = [str(c).strip() for c in raw.columns]
     handler._selection_ref = sel
 
@@ -579,6 +581,7 @@ def _run_elisa_impl(book: Any) -> None:
     sample_df = _select_sample_data(book, sheet)
     if sample_df is None:
         return
+    config.data_sha256 = str(sample_df.attrs.get(_FINGERPRINT_ATTR, ""))
 
     # 4. Back-calculate: sample OD → concentration within the standards
     calculation = back_calculate_frame(fit, sample_df)
@@ -678,6 +681,26 @@ def _run_elisa_impl(book: Any) -> None:
         + (f" | {calculation.note()}" if calculation.note() else "")
         + (f" | {layout_notice(fig)}" if layout_notice(fig) else "")
     )
+
+
+_FINGERPRINT_ATTR = "xstars_data_sha256"
+
+
+def _frame_fingerprint(raw: pd.DataFrame) -> str:
+    """The data fingerprint of a range read with ``header=1``, or "" if none.
+
+    Uses the frame already read, so Excel is not asked twice. An empty header
+    cell may already be the text "None"; it counts as empty. The result
+    matches the fingerprint XLUMEN computed for the table it copied (see
+    ``xstars.fingerprint``).
+    """
+    try:
+        header = [None if str(name) == "None" else name for name in raw.columns]
+        rows = [list(row) for row in raw.itertuples(index=False, name=None)]
+        return data_fingerprint([header, *rows])
+    except Exception:  # noqa: BLE001 - a figure without a fingerprint is fine
+        _ARTIFACT_LOGGER.debug("No data fingerprint for the selection", exc_info=True)
+        return ""
 
 
 def _has_label_column(df: pd.DataFrame) -> bool:
@@ -799,7 +822,8 @@ def _analysis_settings(book: Any, preset_type: ExperimentPreset | None = None):
         groups = handler.group_names(frame)
         label = f"{sel.sheet.name}!{sel.address}"
         return SelectionSummary(groups, handler.group_sizes(frame), label,
-                                labels is not None, (labels, frame, sel.sheet, sel),
+                                labels is not None,
+                                (labels, frame, sel.sheet, sel, handler.data_sha256),
                                 row_labels=[] if labels is None else list(labels),
                                 looks_ordinal=frame_looks_ordinal(frame))
 
@@ -840,8 +864,9 @@ def _analysis_settings(book: Any, preset_type: ExperimentPreset | None = None):
     config = dialog.show()
     if config is None or dialog.selected_payload is None:
         return None
-    labels, frame, sheet, sel = dialog.selected_payload
+    labels, frame, sheet, sel, data_sha256 = dialog.selected_payload
     handler._selection_ref = sel
+    config.data_sha256 = data_sha256
     return config, handler, labels, frame, sheet, sel
 
 
@@ -1098,6 +1123,7 @@ def _read_selection_auto(handler: DataHandler, book: Any, *, selection=None,
     sel = selection if selection is not None else book.selection
     if raw is None:
         raw = cast(pd.DataFrame, sel.options(pd.DataFrame, header=1, index=False).value)
+    handler.data_sha256 = _frame_fingerprint(raw)
     raw.columns = [str(c).strip() for c in raw.columns]
     handler._selection_ref = sel
 
@@ -1153,6 +1179,7 @@ def _run_quick_impl(book: Any) -> None:
                                           raw=raw_frames.pop(id(sel), None))
     handler.validate(df_wide)
     config, repeated = quick_run_config(handler.group_names(df_wide), labels)
+    config.data_sha256 = handler.data_sha256
     handler.config = config
     if _run_labeled(book, sheet, handler, labels, df_wide, config, quick=repeated):
         return
@@ -2091,9 +2118,12 @@ def _select_sample_data_macos(book: Any, sheet) -> pd.DataFrame | None:
     if picked is None:
         return None
     _rng, raw = picked
+    fingerprint = _frame_fingerprint(raw)
     for col in raw.columns:
         raw[col] = pd.to_numeric(raw[col], errors="coerce")
-    return raw.dropna(how="all").reset_index(drop=True)
+    samples = raw.dropna(how="all").reset_index(drop=True)
+    samples.attrs[_FINGERPRINT_ATTR] = fingerprint
+    return samples
 
 
 def _select_sample_data(book: Any, sheet) -> pd.DataFrame | None:
@@ -2118,10 +2148,13 @@ def _select_sample_data(book: Any, sheet) -> pd.DataFrame | None:
     try:
         rng = sheet.range(result.Address)
         raw = rng.options(pd.DataFrame, header=1, index=False).value
+        fingerprint = _frame_fingerprint(raw)
         raw.columns = [str(c).strip() for c in raw.columns]
         for col in raw.columns:
             raw[col] = pd.to_numeric(raw[col], errors="coerce")
-        return raw.dropna(how="all").reset_index(drop=True)
+        samples = raw.dropna(how="all").reset_index(drop=True)
+        samples.attrs[_FINGERPRINT_ATTR] = fingerprint
+        return samples
     except Exception:
         return None
 

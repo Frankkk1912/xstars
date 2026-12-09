@@ -59,6 +59,8 @@ from .control import find_control_group, is_control_name
 from .last_run import save_last_run
 from .presets.reference import find_reference
 from .tools.concentration import DoseHeaders, parse_dose_headers
+from .update_check import notice as update_notice
+from .update_check import start_background_check
 
 _DATA_TYPE_BY_LABEL = {label: data_type for data_type, label in DATA_TYPE_LABELS.items()}
 _POSTHOC_BY_LABEL = {label: posthoc for posthoc, label in POSTHOC_LABELS.items()}
@@ -809,6 +811,14 @@ class SettingsDialog:
             self._toggle_export()
             self._export_check.configure(state="disabled")
 
+        updates_frame = ttk.Labelframe(export_content, text="Updates", padding=6)
+        updates_frame.pack(fill="x", **pad)
+        self._update_var = tk.BooleanVar(value=self.config.check_updates)
+        ttk.Checkbutton(
+            updates_frame, text="Tell me about new versions (checks once a day)",
+            variable=self._update_var,
+        ).pack(anchor="w", padx=8, pady=2)
+
         # Preset first: this dialog is for a quick figure. Statistics, then
         # Figure and Theme decide the tests, chart content and appearance.
         # Export stays last.
@@ -820,6 +830,13 @@ class SettingsDialog:
         notebook.select(preset_tab)
         self._notebook = notebook
         self._data_tabs = (preset_tab, stats_tab, general_tab, theme_tab, export_tab)
+
+        # One gray line when a newer release is out (never installs anything)
+        self._update_notice = ttk.Label(root, text="", foreground="gray", cursor="hand2")
+        self._update_url = ""
+        self._update_notice.bind("<Button-1>", lambda _event: self._open_update_page())
+        if self.config.check_updates:
+            self._show_update_notice(start_background_check())
 
         # --- OK / Cancel buttons ---
         btn_frame = ttk.Frame(root)
@@ -842,6 +859,26 @@ class SettingsDialog:
             )
 
         self._set_data_enabled()
+
+    def _show_update_notice(self, running: Any = None, tries: int = 0) -> None:
+        """Show the cached notice; while a check runs, look again for up to 5 s."""
+        found = update_notice()
+        if found is not None:
+            text, self._update_url = found
+            self._update_notice.configure(text=text)
+            if not self._update_notice.winfo_ismapped():
+                self._update_notice.pack(fill="x", padx=12, pady=(2, 0))
+            return
+        if running is not None and running.is_alive() and tries < 10:
+            with suppress(Exception):
+                self._root.after(500, lambda: self._show_update_notice(running, tries + 1))
+
+    def _open_update_page(self) -> None:
+        if self._update_url:
+            import webbrowser
+
+            with suppress(Exception):
+                webbrowser.open(self._update_url)
 
     def _set_data_enabled(self) -> None:
         selected = self._notebook.select()
@@ -1447,6 +1484,7 @@ class SettingsDialog:
             preset_dose_box=preset_dose_box,
             preset_dose_axis_scale=preset_dose_axis_scale,
             preset_fit_method=preset_fit_method,
+            check_updates=self._update_var.get(),
         )
         # Persist settings for next session
         self.result.save()

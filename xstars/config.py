@@ -387,6 +387,9 @@ class PrismConfig:
 
     # Export
     export_path: str = ""  # empty = no file export; set to path to save chart
+    # Fingerprint of the analyzed table (xstars.fingerprint), written into
+    # saved figure files. Belongs to one data set: never saved as a default.
+    data_sha256: str = ""
     export_format: str = "png"  # png, tiff, jpg, svg, pdf
     export_dpi: int = 300  # 150, 300, 600, 1200
 
@@ -423,6 +426,9 @@ class PrismConfig:
     # xlwings insertion
     insert_offset_cols: int = 2  # columns to the right of selection
 
+    # Show a line in the settings window when a newer release is out (1.7)
+    check_updates: bool = True
+
     # ---- persistence ----
 
     def to_dict(self) -> dict:
@@ -445,6 +451,7 @@ class PrismConfig:
         # Drop transient fields that shouldn't persist
         for key in (
             "export_path",
+            "data_sha256",
             "look_version",
             "paired",
             "stats_method",
@@ -514,6 +521,7 @@ class PrismConfig:
         for f in cls.__dataclass_fields__:
             if f in (
                 "export_path",
+                "data_sha256",
                 "look_version",
                 "paired",
                 "stats_method",

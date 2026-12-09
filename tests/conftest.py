@@ -15,6 +15,16 @@ def error_log_path(tmp_path, monkeypatch):
     return path
 
 
+@pytest.fixture(autouse=True)
+def no_update_check(tmp_path, monkeypatch):
+    """Tests never ask GitHub for the latest release."""
+    def offline():
+        raise OSError("tests are offline")
+
+    monkeypatch.setattr("xstars.update_check.STATE_PATH", tmp_path / "update_check.json")
+    monkeypatch.setattr("xstars.update_check.fetch_latest", offline)
+
+
 @pytest.fixture
 def two_group_normal() -> pd.DataFrame:
     """Two groups drawn from normal distributions with different means."""
