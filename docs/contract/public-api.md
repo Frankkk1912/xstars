@@ -87,5 +87,7 @@ what a redraw needs), `provenance`.
 ## Checked by
 
 `xstars/contract/analysis_cases.json`: fixed tables for every preset and the
-numbers `analyze` must return. `python -m xstars.contract` runs them against
+numbers `analyze` must return. Closed-form statistics must agree within 1e-9
+(relative); cases built on an iterative curve fit (ELISA) carry their own
+tolerance of 1e-6, as fits differ slightly between platforms. `python -m xstars.contract` runs them against
 the installed package.

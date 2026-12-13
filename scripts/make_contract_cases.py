@@ -203,6 +203,11 @@ ANALYSIS_TABLES: list[tuple[str, str, list, dict, list | None]] = [
 ]
 
 
+# Closed-form statistics agree to ~1e-12 everywhere; fitted curves do not.
+TOLERANCE = {"relative": 1e-9, "absolute": 1e-12}
+FITTED_TOLERANCE = {"relative": 1e-6, "absolute": 1e-9}
+
+
 def _number(value: object) -> object:
     if value is None:
         return None
@@ -258,12 +263,17 @@ def analysis_cases() -> dict:
         }
         if standards is not None:
             case["standards"] = standards
+        if preset == "elisa":
+            # Concentrations come from an iterative curve fit: about 1e-9
+            # relative differences between platforms are expected.
+            case["tolerance"] = FITTED_TOLERANCE
         cases.append(case)
     return {
         "contract_version": CONTRACT_VERSION,
         "analysis_version": ANALYSIS_VERSION,
-        "tolerance": {"relative": 1e-9, "absolute": 1e-12},
-        "note": "Numbers are rounded to 12 significant digits; compare within the tolerance.",
+        "tolerance": TOLERANCE,
+        "note": "Numbers are rounded to 12 significant digits; compare within the tolerance "
+                "(a case's own tolerance, if it has one, replaces this one).",
         "cases": cases,
     }
 

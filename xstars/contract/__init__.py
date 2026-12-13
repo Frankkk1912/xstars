@@ -72,10 +72,12 @@ def check_analyses(analyze: Any = None) -> list[str]:
     if analyze is None:
         from ..api import analyze as analyze
     document = load_cases("analysis")
-    tolerance = document["tolerance"]
     problems: list[str] = []
     for case in document["cases"]:
         name = case["name"]
+        # Fitted curves (ELISA) are solved iteratively: their numbers vary a
+        # little across platforms, so such a case carries a looser tolerance.
+        tolerance = case.get("tolerance", document["tolerance"])
         result = analyze(
             case["table"], case["preset"], plot=False,
             standards=case.get("standards"), **case["options"],
