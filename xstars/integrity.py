@@ -108,15 +108,42 @@ def check_frame(frame: Any) -> list[Finding]:
         for c in frame.columns})
 
 
-def summary(findings: Sequence[Finding]) -> str:
-    """One line for the result sheet."""
-    if not findings:
-        return "Data check: no repeated groups or values found"
+def safe_check(frame: Any) -> list[Finding]:
+    """``check_frame``, or nothing when the table cannot be checked.
+
+    The check is an extra: it must never stop an analysis.
+    """
+    try:
+        return check_frame(frame)
+    except Exception:  # noqa: BLE001
+        return []
+
+
+def counts(findings: Sequence[Finding]) -> tuple[int, int]:
+    """(warnings, notes)."""
     warnings = sum(f.level == WARNING for f in findings)
-    notes = len(findings) - warnings
-    parts = [f"{n} {word}{'s' if n != 1 else ''}"
-             for n, word in ((warnings, "warning"), (notes, "note")) if n]
-    return "Data check: " + ", ".join(parts)
+    return warnings, len(findings) - warnings
+
+
+def summary(findings: Sequence[Finding]) -> str:
+    """For example "1 warning, 2 notes"."""
+    if not findings:
+        return "No repeated groups or values found"
+    return ", ".join(f"{n} {word}{'s' if n != 1 else ''}"
+                     for n, word in zip(counts(findings), ("warning", "note")) if n)
+
+
+def rows(findings: Sequence[Finding]) -> list[list[str]]:
+    """Label/value rows for the result sheet: the summary, then one row per finding."""
+    return [["Data check", summary(findings)], *[["", f.text] for f in findings]]
+
+
+def hint(findings: Sequence[Finding]) -> str:
+    """One line for the settings window; "" when there is nothing to check."""
+    if not findings:
+        return ""
+    more = f" (+{len(findings) - 1} more)" if len(findings) > 1 else ""
+    return f"Data check: {findings[0].text}{more} Compare with your records."
 
 
 # --- pairs of groups -------------------------------------------------------
@@ -157,7 +184,7 @@ def _pair(name_a: str, a: np.ndarray, name_b: str, b: np.ndarray, levels: float)
     same = tuple(r for r, p, q in zip(rows, x, y) if _eq(p, q))
     if len(same) >= MIN_SHARED:
         return Finding(SHARED, WARNING, pair,
-                       f"{name_a} and {name_b} hold the same value in rows {_list(same)}.", same)
+                       f"{name_a} and {name_b} hold the same value in data rows {_list(same)}.", same)
     shared = sum((Counter(_keys(all_a)) & Counter(_keys(all_b))).values())
     smaller = min(all_a.size, all_b.size)
     if shared >= max(MIN_SHARED, math.ceil(smaller / 2)):
@@ -205,7 +232,7 @@ def _same_rows(names: list[str], columns: list[np.ndarray]) -> list[Finding]:
         if key in seen:
             findings.append(Finding(
                 SAME_ROWS, WARNING, tuple(names[i] for i in keep),
-                f"Rows {seen[key] + 1} and {r + 1} hold the same values in all {len(keep)} groups.",
+                f"Data rows {seen[key] + 1} and {r + 1} hold the same values in all {len(keep)} groups.",
                 (seen[key] + 1, r + 1)))
         else:
             seen[key] = r

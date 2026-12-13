@@ -17,7 +17,7 @@ from typing import Any, cast
 
 import pandas as pd
 
-from . import artifacts
+from . import artifacts, integrity
 from .annotations import layout_notice
 from .config import ExperimentPreset, PrismConfig
 from .error_log import log_error
@@ -825,7 +825,8 @@ def _analysis_settings(book: Any, preset_type: ExperimentPreset | None = None):
                                 labels is not None,
                                 (labels, frame, sel.sheet, sel, handler.data_sha256),
                                 row_labels=[] if labels is None else list(labels),
-                                looks_ordinal=frame_looks_ordinal(frame))
+                                looks_ordinal=frame_looks_ordinal(frame),
+                                data_check=integrity.hint(integrity.safe_check(frame)))
 
     initial = read_summary(selection) if selection is not None else None
     if initial is not None:
@@ -859,6 +860,7 @@ def _analysis_settings(book: Any, preset_type: ExperimentPreset | None = None):
         base_config=base_config, selection_label=initial.label if initial else None,
         request_selection=provider, row_labels=initial.row_labels if initial else None,
         looks_ordinal=initial.looks_ordinal if initial else False,
+        data_check=initial.data_check if initial else "",
     )
     dialog.selected_payload = initial.payload if initial else None
     config = dialog.show()
@@ -925,6 +927,7 @@ def _run_wb_labeled(
 
     if config.y_label == "Value":
         config = replace(config, y_label=preset.default_y_label)
+    config, data_check = _application_analysis.with_data_check(config, df_numeric)
 
     sel = handler._selection_ref
     # Each target under the data: its figure, then its tables.
@@ -999,9 +1002,13 @@ def _run_wb_labeled(
                 sheet, stats_start_row, stats_col, stats_result
             )
 
+    if config.output_stats:
+        sheet.range((stats_start_row, stats_col)).value = integrity.rows(data_check)
+
     book.app.status_bar = quick_status(
         f"XSTARS: WB labeled mode — {len(target_dfs)} target(s) analyzed"
         + f" · reference {_application_analysis.labeled_reference(labels, config)}"
+        + _application_analysis._data_check_status(data_check)
         + "".join(f" | {notice}" for notice in layout_notices),
         quick,
     )
@@ -1025,6 +1032,7 @@ def _run_qpcr_labeled(
 
     if config.y_label == "Value":
         config = replace(config, y_label=preset.default_y_label)
+    config, data_check = _application_analysis.with_data_check(config, df_numeric)
 
     sel = handler._selection_ref
     # Each target under the data: its figure, then its tables.
@@ -1103,9 +1111,13 @@ def _run_qpcr_labeled(
                 sheet, stats_start_row, stats_col, stats_result
             )
 
+    if config.output_stats:
+        sheet.range((stats_start_row, stats_col)).value = integrity.rows(data_check)
+
     book.app.status_bar = quick_status(
         f"XSTARS: qPCR labeled mode — {len(target_dfs)} gene(s) analyzed"
         + f" · reference {_application_analysis.labeled_reference(labels, config)}"
+        + _application_analysis._data_check_status(data_check)
         + "".join(f" | {notice}" for notice in layout_notices),
         quick,
     )

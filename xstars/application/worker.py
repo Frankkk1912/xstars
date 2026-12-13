@@ -31,6 +31,7 @@ from ..config import (
     PrismConfig,
 )
 from ..data_handler import DataHandler
+from .. import integrity
 from ..data_type import frame_looks_ordinal
 from ..error_log import log_error
 from ..figure_settings import FIGURE_COMMANDS, apply_figure_setting
@@ -274,7 +275,8 @@ def _dialog_config(
                                 f"{payload.sheet}!{payload.address}",
                                 labels is not None, payload,
                                 row_labels=[] if labels is None else list(labels),
-                                looks_ordinal=frame_looks_ordinal(frame))
+                                looks_ordinal=frame_looks_ordinal(frame),
+                                data_check=integrity.hint(integrity.safe_check(frame)))
 
     initial = summary(selection) if selection is not None else None
 
@@ -296,6 +298,7 @@ def _dialog_config(
         request_selection=provider if interaction_enabled or selection is None else None,
         row_labels=initial.row_labels if initial else None,
         looks_ordinal=initial.looks_ordinal if initial else False,
+        data_check=initial.data_check if initial else "",
     )
     dialog.selected_payload = selection
     chosen = dialog.show()

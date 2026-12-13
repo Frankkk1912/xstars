@@ -61,7 +61,9 @@ Other `PrismConfig` fields are accepted but may change.
 
 `Result`: `preset`, `fingerprint`, `labeled`, `analyses` (list of
 `Analysis`), `extra_figures` (`"dose_response_figure"`,
-`"standard_curve_figure"`), `standard_curve` (ELISA fit), `target(name)`, and
+`"standard_curve_figure"`), `standard_curve` (ELISA fit), `data_check`
+(findings of the [data check](data-check.md), each with `kind`, `level`,
+`groups`, `text`, `rows`), `target(name)`, and
 for a single analysis the shortcuts `data`, `stats`, `stats_table`,
 `figure`, `settings`.
 

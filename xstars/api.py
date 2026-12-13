@@ -93,6 +93,9 @@ class Result:
     # and "standard_curve_figure" (ELISA).
     extra_figures: dict[str, Any] = field(default_factory=dict)
     standard_curve: Any = None  # ELISA: the fitted CurveFitResult
+    # Data check (xstars.integrity): groups or values that may have been
+    # entered twice. Each finding has kind, level, groups, text and rows.
+    data_check: list[Any] = field(default_factory=list)
 
     def _single(self) -> Analysis:
         if len(self.analyses) != 1:
@@ -245,6 +248,7 @@ def analyze(
             labels, frame, config, start_row=1, start_column=1, plot=plot
         )
         result.labeled = True
+        result.data_check = list(labeled.data_check)
         result.analyses = [
             Analysis(t.name, t.transformed_data, t.stats_result, t.render_config, t.figure)
             for t in labeled.target_results
@@ -272,6 +276,7 @@ def analyze(
         result.standard_curve = fit
 
     single = engine.analyze_dataframe(frame, config, plot=plot)
+    result.data_check = list(single.data_check)
     result.analyses = [
         Analysis("", single.transformed_data, single.stats_result, single.render_config, single.figure)
     ]

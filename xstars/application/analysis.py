@@ -17,6 +17,7 @@ import numpy as np
 import pandas as pd
 from matplotlib.figure import Figure
 
+from .. import integrity
 from ..annotations import layout_notice
 from ..config import (
     DoseFigure,
@@ -66,6 +67,25 @@ from .contracts import (
 DOSE_CURVE_SOURCE = "dose_response_figure"
 
 
+def with_data_check(config: PrismConfig, frame: Any) -> tuple[PrismConfig, list[integrity.Finding]]:
+    """Check the table as selected (before any transform); the counts go into *config*."""
+    findings = integrity.safe_check(frame)
+    warnings, notes = integrity.counts(findings)
+    return replace(config, data_check=f"{warnings},{notes}"), findings
+
+
+def _append_data_check(
+    tables: list[TableWriteback], findings: Sequence[integrity.Finding], row: int, column: int
+) -> int:
+    values = integrity.rows(findings)
+    tables.append(TableWriteback(start_cell=cell_to_a1(row, column), values=values))
+    return row + len(values) + 1
+
+
+def _data_check_status(findings: Sequence[integrity.Finding]) -> str:
+    return f" | Data check: {integrity.summary(findings)}" if findings else ""
+
+
 def with_fingerprint(config: PrismConfig, rows: Any) -> PrismConfig:
     """*config* with the fingerprint of the selected table, unless it has one.
 
@@ -96,6 +116,8 @@ class AnalysisResult:
     extra_render_data: dict[str, pd.DataFrame] = field(default_factory=dict)
     # Settings of extra figures that are drawn differently from the primary one.
     extra_render_configs: dict[str, PrismConfig] = field(default_factory=dict)
+    # Data check of the table as given (xstars.integrity); changes no number.
+    data_check: list[integrity.Finding] = field(default_factory=list)
 
     @property
     def figure_sources(self) -> dict[str, Any]:
@@ -125,6 +147,7 @@ class LabeledAnalysisResult:
     target_results: list[TargetAnalysisResult]
     preset: BasePreset
     writeback_plan: WritebackPlan = field(default_factory=WritebackPlan)
+    data_check: list[integrity.Finding] = field(default_factory=list)
 
     @property
     def figure_sources(self) -> dict[str, Any]:
@@ -464,6 +487,7 @@ def analyze_dataframe(
     saved and ``result.figure`` is None; the numbers are the same.
     """
     transformed, preset, config = transform_dataframe(df_wide, config)
+    config, findings = with_data_check(config, df_wide)
     curve_info = _dose_response_info(config, preset)
     if isinstance(preset, CCK8Preset):
         # With both figures the group comparison is primary and the curve extra.
@@ -478,6 +502,7 @@ def analyze_dataframe(
             figure=None,
             render_config=config,
             preset=preset,
+            data_check=findings,
         )
     figure = PlotEngine(config).plot(transformed, stats_result)
     if config.export_path:
@@ -489,6 +514,7 @@ def analyze_dataframe(
         figure=figure,
         render_config=config,
         preset=preset,
+        data_check=findings,
     )
     if curve_info is not None and config.ic50_fit_info is None:
         curve_config = replace(config, ic50_fit_info=curve_info, export_path="")
@@ -627,6 +653,9 @@ def build_analysis_writeback_plan(
         current_row = _append_stats_summary(
             tables, result.stats_result, current_row, start_column
         )
+        current_row = _append_data_check(
+            tables, result.data_check, current_row, start_column
+        )
 
     # A fit is only made on request, so it does not follow output_stats.
     fit_rows = _fit_table(result.preset, config)
@@ -642,7 +671,8 @@ def build_analysis_writeback_plan(
     plan = WritebackPlan(
         tables=tables,
         images=images,
-        status_message=f"XSTARS: {result.stats_result.decision_path}",
+        status_message=f"XSTARS: {result.stats_result.decision_path}"
+        + _data_check_status(result.data_check),
     )
     notice = layout_notice(result.figure)
     if notice:
@@ -711,6 +741,7 @@ def _analyze_labeled(
     target_frames = cast(Any, preset).transform_labeled(labels, frame, options)
     if config.y_label == "Value":
         config = replace(config, y_label=preset.default_y_label)
+    config, findings = with_data_check(config, frame)
 
     targets: list[TargetAnalysisResult] = []
     tables: list[TableWriteback] = []
@@ -801,6 +832,9 @@ def _analyze_labeled(
                 tables, stats_result, current_row, start_column
             )
 
+    if config.output_stats and plot:
+        _append_data_check(tables, findings, current_row, start_column)
+
     preset_label, kind = (
         ("WB", "target")
         if config.experiment_preset is ExperimentPreset.WB
@@ -812,6 +846,7 @@ def _analyze_labeled(
         status_message=(
             f"XSTARS: {preset_label} labeled mode — {len(targets)} {kind}(s) analyzed"
             f" · reference {labeled_reference(labels, config)}"
+            + _data_check_status(findings)
         ),
     )
     notices = list(dict.fromkeys(
@@ -819,7 +854,7 @@ def _analyze_labeled(
     ))
     for notice in filter(None, notices):
         plan.status_message += f" | {notice}"
-    return LabeledAnalysisResult(targets, preset, plan)
+    return LabeledAnalysisResult(targets, preset, plan, findings)
 
 
 def analyze_selection(

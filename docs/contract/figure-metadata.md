@@ -35,6 +35,7 @@ XLUMEN 0.5 already does.
 | `analysis_version` | the analysis rules the numbers follow |
 | `preset` | `none`, `wb`, `qpcr`, `cck8`, `elisa` |
 | `data_sha256`, `fingerprint_rule` | the fingerprint and `xstars-fp-1` (when known) |
+| `data_check` | `{"rule":"xstars-check-1","warnings":0,"notes":0}`: what the [data check](data-check.md) found in the table |
 | `test` | what ran, e.g. `One-way ANOVA + Dunnett` |
 | `test_choice` | `auto` (XSTARS chose) or `user` (chosen in Statistics) |
 | `auto_test`, `auto_reason` | what Auto runs on these data, and why when it is not the default |
