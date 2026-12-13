@@ -25,10 +25,6 @@ Sub RunXSTARSQuick(control As IRibbonControl)
     RunCmd "run_quick"
 End Sub
 
-Sub RunDataCheck(control As IRibbonControl)
-    RunCmd "run_data_check"
-End Sub
-
 Sub RunXSTARSWB(control As IRibbonControl)
     RunCmd "run_wb"
 End Sub

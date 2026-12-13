@@ -114,6 +114,12 @@ def test_ribbon_has_the_data_check_button():
     from pathlib import Path as P
 
     root = P(__file__).resolve().parents[1]
-    assert 'onAction="RibbonCallbacks.RunDataCheck"' in (root / "ribbon/customUI14.xml").read_text("utf-8")
+    assert 'id="run_data_check"' in (root / "ribbon/customUI14.xml").read_text("utf-8")
+    import zipfile
+
+    for name, part in (("XSTARS.xlam", "customUI/customUI.xml"),
+                       ("XSTARS_mac.xlsm", "customUI/customUI14.xml")):
+        with zipfile.ZipFile(root / "installer/mac/assets" / name) as archive:
+            assert 'id="run_data_check"' in archive.read(part).decode("utf-8")
     assert 'id="xstarsDataCheck"' in (root / "wps-addon/ribbon.xml").read_text("utf-8")
     assert (root / "wps-addon/assets/data-check.svg").exists()

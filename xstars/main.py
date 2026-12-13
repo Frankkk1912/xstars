@@ -1823,6 +1823,10 @@ def run_figure_setting(command: str) -> None:
     The macOS add-in calls this through RunPython with the control's id; the
     Windows add-in runs the same-named wrapper below through xstars.exe.
     """
+    if command == "run_data_check":
+        # The Data Check button shares the add-ins' run-by-id callback.
+        run_data_check()
+        return
     book = xw.Book.caller()
     try:
         from .figure_settings import apply_figure_setting
