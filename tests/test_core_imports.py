@@ -33,7 +33,7 @@ CORE_MODULES = (
 def test_pyproject_keeps_excel_ui_out_of_the_core_install():
     text = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
     core, _, extras = text.partition("[project.optional-dependencies]")
-    assert 'version = "1.6.0"' in core
+    assert 'version = "1.7.0"' in core
     assert 'license = "MIT"' in core
     assert 'name = "Yuxing Dai (@Frankkk1912)"' in core
     assert "email" not in core

@@ -1,0 +1,299 @@
+"""The public XSTARS API (stable within 1.x from 1.7.0).
+
+Other programs, XLUMEN first, call XSTARS through this module only::
+
+    from xstars import api
+
+    result = api.analyze(table, preset="wb", plot=False)
+    result.stats_table          # pairwise tests, as written to Excel
+    result.fingerprint          # the table's data fingerprint
+    api.save_figure(api.analyze(table).figure, "fig.pdf")
+
+What stays the same within 1.x is listed in ``docs/contract/public-api.md``.
+Anything not named there (other modules, private names) may change in any
+release. Numbers change only when ``ANALYSIS_VERSION`` changes, and the
+release notes say so.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from dataclasses import dataclass, field, fields, replace
+from enum import Enum
+from typing import Any
+
+import pandas as pd
+
+from . import __version__
+from .config import ANALYSIS_VERSION, ExperimentPreset, PrismConfig
+from .fingerprint import RULE as FINGERPRINT_RULE
+from .fingerprint import data_fingerprint, table_rows
+from .stats_engine import StatsResult
+
+API_VERSION = "1.0"
+PRESETS = tuple(preset.value for preset in ExperimentPreset)
+
+__all__ = [
+    "ANALYSIS_VERSION",
+    "API_VERSION",
+    "FINGERPRINT_RULE",
+    "PRESETS",
+    "Analysis",
+    "Result",
+    "analyze",
+    "fingerprint",
+    "make_settings",
+    "save_figure",
+    "version",
+]
+
+
+def version() -> str:
+    """The installed XSTARS version, e.g. ``"1.7.0"``."""
+    return __version__
+
+
+@dataclass
+class Analysis:
+    """One analyzed data set: the whole table, or one target of a labeled table."""
+
+    name: str  # the target protein or gene; "" for an unlabeled table
+    data: pd.DataFrame  # after the preset's transform (fold change, % viability, ...)
+    stats: StatsResult
+    settings: PrismConfig  # every setting used, preset defaults filled in
+    figure: Any = None  # matplotlib Figure, or None with plot=False
+
+    @property
+    def stats_table(self) -> pd.DataFrame:
+        """Pairwise comparisons: Group A, Group B, Test, Statistic, p-value, Significance."""
+        return self.stats.to_dataframe()
+
+    @property
+    def summary(self) -> list[list[str]]:
+        """The label/value rows of the Statistics summary written to Excel."""
+        return [list(row) for row in self.stats.summary]
+
+    @property
+    def provenance(self) -> dict[str, Any]:
+        """What ``save_figure`` writes into the file (see figure-metadata.md)."""
+        from .provenance import analysis_provenance
+
+        return analysis_provenance(self.settings, self.stats)
+
+
+@dataclass
+class Result:
+    """Everything one ``analyze`` call produced."""
+
+    preset: str
+    fingerprint: str  # "" only if the table had no cells to fingerprint
+    analyses: list[Analysis]
+    labeled: bool = False  # True: one Analysis per target (WB/qPCR with labels)
+    # Extra figures, e.g. "dose_response_figure" (CCK-8 with both figures)
+    # and "standard_curve_figure" (ELISA).
+    extra_figures: dict[str, Any] = field(default_factory=dict)
+    standard_curve: Any = None  # ELISA: the fitted CurveFitResult
+
+    def _single(self) -> Analysis:
+        if len(self.analyses) != 1:
+            names = ", ".join(a.name for a in self.analyses)
+            raise ValueError(f"This result has one analysis per target ({names}); use .analyses.")
+        return self.analyses[0]
+
+    @property
+    def data(self) -> pd.DataFrame:
+        return self._single().data
+
+    @property
+    def stats(self) -> StatsResult:
+        return self._single().stats
+
+    @property
+    def stats_table(self) -> pd.DataFrame:
+        return self._single().stats_table
+
+    @property
+    def figure(self) -> Any:
+        return self._single().figure
+
+    @property
+    def settings(self) -> PrismConfig:
+        return self._single().settings
+
+    def target(self, name: str) -> Analysis:
+        for analysis in self.analyses:
+            if analysis.name == name:
+                return analysis
+        raise KeyError(name)
+
+
+def fingerprint(table: Any) -> str:
+    """The data fingerprint (rule ``xstars-fp-1``) of a table.
+
+    *table* is a DataFrame (column names are the header row), tab-separated
+    text, or rows of cells with the header row first.
+    """
+    return data_fingerprint(table_rows(table))
+
+
+def make_settings(settings: PrismConfig | Mapping[str, Any] | None = None, **options: Any) -> PrismConfig:
+    """Settings from a ``PrismConfig``, a dict of its field names, and keywords.
+
+    Enum fields take the enum or its value (``stats_method="welch"``).
+    Defaults are XSTARS's built-in ones, never the user's saved Excel
+    settings, so a call gives the same result on every computer.
+    """
+    if isinstance(settings, PrismConfig):
+        config = replace(settings)
+        values: dict[str, Any] = dict(options)
+    else:
+        config = PrismConfig()
+        values = {**dict(settings or {}), **options}
+    known = {item.name: item for item in fields(PrismConfig)}
+    changes: dict[str, Any] = {}
+    for name, value in values.items():
+        if name not in known:
+            raise TypeError(f"Unknown XSTARS setting: {name!r}")
+        current = getattr(config, name)
+        if isinstance(current, Enum) and not isinstance(value, Enum):
+            enum_type = type(current)
+            try:
+                value = enum_type(value)
+            except ValueError:
+                try:
+                    value = enum_type[str(value).upper()]
+                except KeyError:
+                    allowed = ", ".join(repr(item.value) for item in enum_type)
+                    raise ValueError(f"{name} must be one of {allowed}; got {value!r}") from None
+        changes[name] = value
+    return replace(config, **changes)
+
+
+def _preset(value: Any) -> ExperimentPreset:
+    if isinstance(value, ExperimentPreset):
+        return value
+    text = str(value or "none").strip().lower().replace("-", "").replace("_", "")
+    aliases = {"": "none", "generic": "none", "westernblot": "wb"}
+    text = aliases.get(text, text)
+    try:
+        return ExperimentPreset(text)
+    except ValueError:
+        raise ValueError(f"preset must be one of {', '.join(PRESETS)}; got {value!r}") from None
+
+
+def analyze(
+    table: Any,
+    preset: str | ExperimentPreset = "none",
+    *,
+    settings: PrismConfig | Mapping[str, Any] | None = None,
+    plot: bool = True,
+    standards: Any = None,
+    **options: Any,
+) -> Result:
+    """Analyze a table the way the Excel add-in does, without Excel.
+
+    *table* is what a user would select in Excel: a DataFrame (columns are
+    groups) or rows of cells with the header row first. A first column of
+    names (protein or gene) makes WB and qPCR tables "labeled": each target
+    is analyzed against the reference, as in Excel.
+
+    *preset* is ``"none"``, ``"wb"``, ``"qpcr"``, ``"cck8"`` or ``"elisa"``.
+    ELISA also needs *standards*: the standard table, concentrations as the
+    header row and OD values below.
+
+    *settings* and keyword *options* are ``PrismConfig`` fields (see
+    ``make_settings``). As in the Excel dialog, an empty control group is
+    guessed from the group names and a CCK-8 blank from "Blank"-like names.
+
+    With ``plot=False`` only the numbers are computed (faster; no figures).
+    """
+    from .application import analysis as engine
+
+    config = make_settings(settings, **options)
+    config = replace(config, experiment_preset=_preset(preset), export_path="")
+    rows = table_rows(table)
+    if not rows or not rows[0]:
+        raise ValueError("The table needs a header row and data rows.")
+    try:
+        data_sha256 = data_fingerprint(rows)
+    except ValueError:
+        data_sha256 = ""
+    if not config.data_sha256:
+        config = replace(config, data_sha256=data_sha256)
+
+    labels, frame = engine.split_labels(rows)
+    groups = [str(column) for column in frame.columns]
+    explicit = set(options) | (
+        set(settings) if isinstance(settings, Mapping) else set()
+    )
+    kind = config.experiment_preset
+    if kind is not ExperimentPreset.NONE and not config.preset_control_group and groups:
+        config = replace(config, preset_control_group=engine.guess_control(groups))
+    if kind is ExperimentPreset.CCK8 and not config.preset_blank_group:
+        config = replace(config, preset_blank_group=engine.guess_blank(groups))
+    if (
+        labels is not None
+        and kind in (ExperimentPreset.WB, ExperimentPreset.QPCR)
+        and "preset_has_reference" not in explicit
+        and not isinstance(settings, PrismConfig)
+    ):
+        config = replace(config, preset_has_reference=True)
+
+    result = Result(preset=kind.value, fingerprint=data_sha256, analyses=[])
+    if engine.uses_labeled_rows(labels, config):
+        labeled = engine._analyze_labeled(
+            labels, frame, config, start_row=1, start_column=1, plot=plot
+        )
+        result.labeled = True
+        result.analyses = [
+            Analysis(t.name, t.transformed_data, t.stats_result, t.render_config, t.figure)
+            for t in labeled.target_results
+        ]
+        return result
+
+    standard_frame = None
+    if kind is ExperimentPreset.ELISA:
+        if standards is None:
+            raise ValueError("ELISA needs standards: the standard table (concentration headers, OD rows).")
+        from .config import keeps_zero_standards
+        from .data_handler import DataHandler
+        from .tools.standard_curve import fit_standard_curve, wide_to_conc_od
+
+        standard_rows = table_rows(standards)
+        standard_frame = DataHandler.from_values(standard_rows)
+        conc, od = wide_to_conc_od(standard_frame)
+        if len(conc) < 2:
+            raise ValueError("A standard curve needs at least 2 valid points.")
+        fit = config.elisa_fit_result or fit_standard_curve(
+            conc, od, config.preset_elisa_fit_method,
+            zero_standards=keeps_zero_standards(config.analysis_version),
+        )
+        config = replace(config, elisa_fit_result=fit)
+        result.standard_curve = fit
+
+    single = engine.analyze_dataframe(frame, config, plot=plot)
+    result.analyses = [
+        Analysis("", single.transformed_data, single.stats_result, single.render_config, single.figure)
+    ]
+    if plot:
+        result.extra_figures.update(single.extra_figures)
+        if standard_frame is not None:
+            curve_config = replace(config, data_sha256=fingerprint(standards))
+            _fit, curve = engine.plot_standard_curve(
+                standard_frame, curve_config, fit_result=result.standard_curve
+            )
+            result.extra_figures["standard_curve_figure"] = curve
+    return result
+
+
+def save_figure(figure: Any, path: str, dpi: int = 300) -> None:
+    """Save a figure from ``analyze`` with XSTARS's export settings.
+
+    The file gets the data fingerprint and provenance (PNG, SVG, PDF, TIFF,
+    JPEG) and keeps text editable in PDF and SVG.
+    """
+    from .plot_engine import export_figure
+
+    if figure is None:
+        raise ValueError("No figure: analyze(..., plot=True) draws one.")
+    export_figure(figure, str(path), dpi)

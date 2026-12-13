@@ -1,0 +1,91 @@
+# Public API (`xstars.api`), stable within 1.x
+
+From 1.7.0 programs call XSTARS through `xstars.api`. Everything listed here
+keeps working, with the same meaning, in every 1.x release. Other modules
+and names starting with `_` may change in any release. Depend on
+`xstars>=1.7,<2`.
+
+```python
+from xstars import api
+
+result = api.analyze(table, "wb", plot=False)   # numbers only
+for target in result.analyses:                  # one per protein (labeled)
+    print(target.name, target.stats.method)
+    print(target.stats_table)
+
+result = api.analyze(table, "cck8")             # with figures
+api.save_figure(result.figure, "viability.pdf")
+```
+
+## Functions
+
+| Name | Promise |
+| --- | --- |
+| `analyze(table, preset="none", *, settings=None, plot=True, standards=None, **options) -> Result` | The Excel add-in's analysis for the same table and settings, without Excel. |
+| `fingerprint(table) -> str` | Data fingerprint, rule `xstars-fp-1` ([data-fingerprint.md](data-fingerprint.md)). |
+| `save_figure(figure, path, dpi=300)` | Saves like the add-in: metadata ([figure-metadata.md](figure-metadata.md)) and editable text. |
+| `make_settings(settings=None, **options) -> PrismConfig` | Settings from built-in defaults (never the user's saved Excel settings). |
+| `version() -> str` | Installed XSTARS version. |
+| `API_VERSION`, `ANALYSIS_VERSION`, `FINGERPRINT_RULE`, `PRESETS` | Constants. |
+
+### `analyze` arguments
+
+- `table`: a pandas DataFrame (columns are groups), tab-separated text, or
+  rows of cells with the header row first: whatever a user would select in
+  Excel. A mostly non-numeric first column makes WB and qPCR tables
+  *labeled*: one analysis per target against the reference (the last
+  protein or gene, or `preset_reference_protein` / `preset_reference_gene`).
+- `preset`: `"none"`, `"wb"`, `"qpcr"`, `"cck8"`, `"elisa"`.
+- `standards` (ELISA only): concentrations as the header row, OD rows below.
+- `plot=False`: no figures are drawn; every number is the same.
+- `settings` / `**options`: `PrismConfig` field names. Enum fields take the
+  value text, e.g. `stats_method="welch"`. As in the Excel dialog, an empty
+  control is guessed from the group names (Control, DMSO, siNC, 对照…, else
+  the first group) and a CCK-8 blank from Blank-like names.
+
+Option names promised in 1.x:
+
+- Statistics: `paired`, `stats_method`, `data_type`, `posthoc`,
+  `comparisons`, `control_group`, `alpha`
+- Presets: `preset_control_group`, `preset_has_reference`,
+  `preset_reference_protein`, `preset_reference_gene`, `preset_input_format`,
+  `preset_blank_group`, `preset_readout`, `preset_dose_figure`,
+  `preset_fit_ic50`, `preset_elisa_fit_method`
+- Figure: `chart_type`, `error_bar`, `title`, `x_label`, `y_label`,
+  `figure_style`, `figure_size`, `frame`, `journal_palette`, `show_ns`,
+  `bracket_feet`, `annotation_format`, `hidden_comparisons`
+
+Other `PrismConfig` fields are accepted but may change.
+
+## Results
+
+`Result`: `preset`, `fingerprint`, `labeled`, `analyses` (list of
+`Analysis`), `extra_figures` (`"dose_response_figure"`,
+`"standard_curve_figure"`), `standard_curve` (ELISA fit), `target(name)`, and
+for a single analysis the shortcuts `data`, `stats`, `stats_table`,
+`figure`, `settings`.
+
+`Analysis`: `name` (target, or `""`), `data` (after the preset's transform:
+fold change, % viability, concentration), `stats` (`StatsResult`),
+`stats_table` (Group A, Group B, Test, Statistic, p-value, Significance),
+`summary` (the Statistics rows written to Excel), `figure` (matplotlib
+Figure or None), `settings` (all settings used, preset defaults filled in;
+what a redraw needs), `provenance`.
+
+`StatsResult` fields promised: `method`, `selection` (`"Auto"`/`"User"`),
+`auto_method`, `decision_path`, `omnibus_test`, `omnibus_statistic`,
+`omnibus_p`, `pairs` (each `group_a`, `group_b`, `test_name`, `statistic`,
+`p_value`, `stars`), `control_group`, `summary`, `to_dataframe()`.
+
+## What may change in 1.x
+
+- Numbers, only with a new `ANALYSIS_VERSION`, announced in the release
+  notes; the contract cases are regenerated in that release.
+- How figures look (the look is versioned separately).
+- New functions, arguments with defaults, result fields and provenance keys.
+
+## Checked by
+
+`xstars/contract/analysis_cases.json`: fixed tables for every preset and the
+numbers `analyze` must return. `python -m xstars.contract` runs them against
+the installed package.

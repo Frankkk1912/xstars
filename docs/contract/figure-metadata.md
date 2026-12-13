@@ -1,0 +1,53 @@
+# Figure metadata
+
+From 1.7.0 every figure file XSTARS saves (dialog export, ribbon Export, WPS
+export, `xstars.api.save_figure`) carries the data fingerprint and a
+provenance record. Pictures inserted into the worksheet are not files and
+carry nothing.
+
+## Text block
+
+```
+xstars-data-sha256: <64 hex digits>
+xstars-provenance: {"alpha":0.05,"analysis_version":"1.6",...}
+```
+
+The fingerprint line comes first and is left out when the table is unknown.
+The provenance line is one line of ASCII JSON (non-ASCII escaped), keys
+sorted. Readers search for `xstars-data-sha256\s*[:=]\s*([0-9a-f]{64})`, as
+XLUMEN 0.5 already does.
+
+## Where it goes
+
+| Format | Place |
+| --- | --- |
+| PNG | text chunks `xstars-data-sha256` (hex only), `xstars-provenance` (JSON), `Description` (the block), `Software` |
+| SVG | `<dc:description>` (the block) |
+| PDF | Info `/Subject` (the block), `/Keywords` = `xstars-data-sha256=<hex>`, `/Creator` |
+| TIFF | ImageDescription, tag 270 (the block) |
+| JPEG | EXIF ImageDescription, tag 270 (the block), Software tag 305 |
+
+## Provenance fields
+
+| Key | Meaning |
+| --- | --- |
+| `generator`, `xstars_version` | `"XSTARS 1.7.0"`, `"1.7.0"` |
+| `analysis_version` | the analysis rules the numbers follow |
+| `preset` | `none`, `wb`, `qpcr`, `cck8`, `elisa` |
+| `data_sha256`, `fingerprint_rule` | the fingerprint and `xstars-fp-1` (when known) |
+| `test` | what ran, e.g. `One-way ANOVA + Dunnett` |
+| `test_choice` | `auto` (XSTARS chose) or `user` (chosen in Statistics) |
+| `auto_test`, `auto_reason` | what Auto runs on these data, and why when it is not the default |
+| `data_type` | e.g. `Continuous (detected)` |
+| `paired`, `comparisons`, `control_group`, `alpha` | the comparison setup |
+| `figure`, `fit` | standard-curve figures only: `standard_curve` and the fit model |
+
+Fields may be added in 1.x; none is removed or renamed.
+
+## Editable text
+
+PDF and EPS embed TrueType fonts (`pdf.fonttype 42`) and SVG keeps `<text>`
+elements (`svg.fonttype none`), so labels can be edited in Illustrator,
+Inkscape or XLUMEN. A font that cannot be embedded as TrueType falls back
+to the 1.6 output for that file. SVG names the font; a computer without it
+shows a substitute.

@@ -73,6 +73,7 @@ from .figure_parts import (
     wrap_label,
 )
 from .look import Look, look_for
+from .provenance import analysis_provenance, attach, savefig_options
 from .stats_engine import StatsResult
 from .styles import JOURNAL_PALETTES, STYLE_LOCK, figure_style, get_journal_figsize
 
@@ -118,11 +119,29 @@ def style_for(config: PrismConfig) -> AbstractContextManager[None]:
     )
 
 
+# Text stays text in vector files (from 1.7): TrueType fonts in PDF and EPS
+# instead of Type 3 drawings, and <text> elements in SVG instead of outlines,
+# so labels can be edited in Illustrator, Inkscape or XLUMEN.
+EDITABLE_TEXT_RC = {"pdf.fonttype": 42, "ps.fonttype": 42, "svg.fonttype": "none"}
+
+
 def export_figure(fig: Figure, path: str, dpi: int = 300) -> None:
-    """Save the full canvas. Format is inferred from extension by matplotlib."""
+    """Save the full canvas. Format is inferred from extension by matplotlib.
+
+    The file gets the figure's provenance and data fingerprint (see
+    ``xstars.provenance``), and vector formats keep their text editable.
+    """
+    options = {**canvas_export_options(fig, dpi), **savefig_options(fig, path)}
     # Older figures name no font, so the global settings must hold still.
     with STYLE_LOCK:
-        fig.savefig(path, **canvas_export_options(fig, dpi))
+        try:
+            with matplotlib.rc_context(EDITABLE_TEXT_RC):
+                fig.savefig(path, **options)
+        except (RuntimeError, ValueError, OSError):
+            if not str(path).lower().endswith((".pdf", ".eps", ".ps")):
+                raise
+            # A font TrueType embedding cannot handle: keep the 1.6 output.
+            fig.savefig(path, **options)
 
 
 def canvas_export_options(fig: Figure, dpi: int = 200) -> dict[str, Any]:
@@ -310,7 +329,18 @@ class PlotEngine:
         df_wide: pd.DataFrame,
         stats_result: StatsResult | None = None,
     ) -> Figure:
-        """Dispatch to the correct chart builder and return the Figure."""
+        """Dispatch to the correct chart builder and return the Figure.
+
+        The figure carries its provenance for ``export_figure``.
+        """
+        figure = self._plot(df_wide, stats_result)
+        return attach(figure, analysis_provenance(self.config, stats_result))
+
+    def _plot(
+        self,
+        df_wide: pd.DataFrame,
+        stats_result: StatsResult | None = None,
+    ) -> Figure:
         cfg = self.config
 
         # IC50 dose-response mode: bypass normal chart builders
