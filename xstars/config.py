@@ -390,10 +390,6 @@ class PrismConfig:
     # Fingerprint of the analyzed table (xstars.fingerprint), written into
     # saved figure files. Belongs to one data set: never saved as a default.
     data_sha256: str = ""
-    # Data check of the analyzed table (xstars.integrity) as "warnings,notes",
-    # e.g. "1,0"; written into saved figure files. "": not checked. Belongs
-    # to one data set: never saved as a default.
-    data_check: str = ""
     export_format: str = "png"  # png, tiff, jpg, svg, pdf
     export_dpi: int = 300  # 150, 300, 600, 1200
 
@@ -456,7 +452,6 @@ class PrismConfig:
         for key in (
             "export_path",
             "data_sha256",
-            "data_check",
             "look_version",
             "paired",
             "stats_method",
@@ -527,7 +522,6 @@ class PrismConfig:
             if f in (
                 "export_path",
                 "data_sha256",
-                "data_check",
                 "look_version",
                 "paired",
                 "stats_method",

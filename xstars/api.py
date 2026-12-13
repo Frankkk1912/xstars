@@ -93,9 +93,6 @@ class Result:
     # and "standard_curve_figure" (ELISA).
     extra_figures: dict[str, Any] = field(default_factory=dict)
     standard_curve: Any = None  # ELISA: the fitted CurveFitResult
-    # Data check (xstars.integrity): groups or values that may have been
-    # entered twice. Each finding has kind, level, groups, text and rows.
-    data_check: list[Any] = field(default_factory=list)
 
     def _single(self) -> Analysis:
         if len(self.analyses) != 1:
@@ -137,6 +134,24 @@ def fingerprint(table: Any) -> str:
     text, or rows of cells with the header row first.
     """
     return data_fingerprint(table_rows(table))
+
+
+def data_check(table: Any) -> list[Any]:
+    """Groups or values in *table* that may have been entered twice.
+
+    *table* is what ``analyze`` takes; a first column of names is left out.
+    Returns the findings of ``xstars.integrity`` (each with ``kind``,
+    ``level``, ``groups``, ``text``, ``rows``); an empty list when nothing
+    stands out. Nothing is changed and no statistics are run.
+    """
+    from .application import analysis as engine
+    from .integrity import check_frame
+
+    rows = table_rows(table)
+    if not rows or not rows[0]:
+        raise ValueError("The table needs a header row and data rows.")
+    _labels, frame = engine.split_labels(rows)
+    return check_frame(frame)
 
 
 def make_settings(settings: PrismConfig | Mapping[str, Any] | None = None, **options: Any) -> PrismConfig:
@@ -248,7 +263,6 @@ def analyze(
             labels, frame, config, start_row=1, start_column=1, plot=plot
         )
         result.labeled = True
-        result.data_check = list(labeled.data_check)
         result.analyses = [
             Analysis(t.name, t.transformed_data, t.stats_result, t.render_config, t.figure)
             for t in labeled.target_results
@@ -276,7 +290,6 @@ def analyze(
         result.standard_curve = fit
 
     single = engine.analyze_dataframe(frame, config, plot=plot)
-    result.data_check = list(single.data_check)
     result.analyses = [
         Analysis("", single.transformed_data, single.stats_result, single.render_config, single.figure)
     ]

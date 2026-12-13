@@ -9,6 +9,10 @@ Sub RunXSTARSQuick(control As IRibbonControl)
     RunPython "import xstars.main; xstars.main.run_quick()"
 End Sub
 
+Sub RunDataCheck(control As IRibbonControl)
+    RunPython "import xstars.main; xstars.main.run_data_check()"
+End Sub
+
 Sub RunXSTARSWB(control As IRibbonControl)
     RunPython "import xstars.main; xstars.main.run_wb()"
 End Sub

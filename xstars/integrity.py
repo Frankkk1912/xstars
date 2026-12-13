@@ -32,6 +32,9 @@ a control normalised to 1, are left out.
 
 A finding is a prompt to compare the table with the lab record. It is not a
 verdict: matches do happen by chance, more often with few decimals.
+
+The check runs only when asked: the Data Check button (Tools) in Excel and
+WPS, or ``xstars.api.data_check``. An analysis does not run it.
 """
 
 from __future__ import annotations
@@ -108,17 +111,6 @@ def check_frame(frame: Any) -> list[Finding]:
         for c in frame.columns})
 
 
-def safe_check(frame: Any) -> list[Finding]:
-    """``check_frame``, or nothing when the table cannot be checked.
-
-    The check is an extra: it must never stop an analysis.
-    """
-    try:
-        return check_frame(frame)
-    except Exception:  # noqa: BLE001
-        return []
-
-
 def counts(findings: Sequence[Finding]) -> tuple[int, int]:
     """(warnings, notes)."""
     warnings = sum(f.level == WARNING for f in findings)
@@ -126,24 +118,21 @@ def counts(findings: Sequence[Finding]) -> tuple[int, int]:
 
 
 def summary(findings: Sequence[Finding]) -> str:
-    """For example "1 warning, 2 notes"."""
+    """For example "Data check: 1 warning, 2 notes"."""
     if not findings:
-        return "No repeated groups or values found"
-    return ", ".join(f"{n} {word}{'s' if n != 1 else ''}"
-                     for n, word in zip(counts(findings), ("warning", "note")) if n)
+        return "Data check: no repeated groups or values found"
+    return "Data check: " + ", ".join(
+        f"{n} {word}{'s' if n != 1 else ''}"
+        for n, word in zip(counts(findings), ("warning", "note")) if n)
 
 
-def rows(findings: Sequence[Finding]) -> list[list[str]]:
-    """Label/value rows for the result sheet: the summary, then one row per finding."""
-    return [["Data check", summary(findings)], *[["", f.text] for f in findings]]
-
-
-def hint(findings: Sequence[Finding]) -> str:
-    """One line for the settings window; "" when there is nothing to check."""
+def report(findings: Sequence[Finding]) -> str:
+    """What the Data Check tool shows: the summary, the findings, what to do."""
     if not findings:
-        return ""
-    more = f" (+{len(findings) - 1} more)" if len(findings) > 1 else ""
-    return f"Data check: {findings[0].text}{more} Compare with your records."
+        return summary(findings) + "."
+    lines = [f"{'!' if f.level == WARNING else '·'} {f.text}" for f in findings]
+    return "\n".join([summary(findings), "", *lines, "",
+                      "Compare these with your records. Nothing was changed."])
 
 
 # --- pairs of groups -------------------------------------------------------

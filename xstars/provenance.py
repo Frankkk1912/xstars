@@ -41,11 +41,6 @@ def analysis_provenance(config: Any, stats_result: Any = None) -> dict[str, Any]
     if fp:
         info["data_sha256"] = fp
         info["fingerprint_rule"] = RULE
-    check = str(getattr(config, "data_check", "") or "").split(",")
-    if len(check) == 2 and all(part.isdigit() for part in check):
-        from .integrity import RULE as CHECK_RULE
-
-        info["data_check"] = {"rule": CHECK_RULE, "warnings": int(check[0]), "notes": int(check[1])}
     if stats_result is not None:
         selection = str(getattr(stats_result, "selection", "") or "")
         info["test"] = str(getattr(stats_result, "method", "") or "") or str(

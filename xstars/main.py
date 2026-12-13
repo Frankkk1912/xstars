@@ -825,8 +825,7 @@ def _analysis_settings(book: Any, preset_type: ExperimentPreset | None = None):
                                 labels is not None,
                                 (labels, frame, sel.sheet, sel, handler.data_sha256),
                                 row_labels=[] if labels is None else list(labels),
-                                looks_ordinal=frame_looks_ordinal(frame),
-                                data_check=integrity.hint(integrity.safe_check(frame)))
+                                looks_ordinal=frame_looks_ordinal(frame))
 
     initial = read_summary(selection) if selection is not None else None
     if initial is not None:
@@ -860,7 +859,6 @@ def _analysis_settings(book: Any, preset_type: ExperimentPreset | None = None):
         base_config=base_config, selection_label=initial.label if initial else None,
         request_selection=provider, row_labels=initial.row_labels if initial else None,
         looks_ordinal=initial.looks_ordinal if initial else False,
-        data_check=initial.data_check if initial else "",
     )
     dialog.selected_payload = initial.payload if initial else None
     config = dialog.show()
@@ -927,7 +925,6 @@ def _run_wb_labeled(
 
     if config.y_label == "Value":
         config = replace(config, y_label=preset.default_y_label)
-    config, data_check = _application_analysis.with_data_check(config, df_numeric)
 
     sel = handler._selection_ref
     # Each target under the data: its figure, then its tables.
@@ -1002,13 +999,9 @@ def _run_wb_labeled(
                 sheet, stats_start_row, stats_col, stats_result
             )
 
-    if config.output_stats:
-        sheet.range((stats_start_row, stats_col)).value = integrity.rows(data_check)
-
     book.app.status_bar = quick_status(
         f"XSTARS: WB labeled mode — {len(target_dfs)} target(s) analyzed"
         + f" · reference {_application_analysis.labeled_reference(labels, config)}"
-        + _application_analysis._data_check_status(data_check)
         + "".join(f" | {notice}" for notice in layout_notices),
         quick,
     )
@@ -1032,7 +1025,6 @@ def _run_qpcr_labeled(
 
     if config.y_label == "Value":
         config = replace(config, y_label=preset.default_y_label)
-    config, data_check = _application_analysis.with_data_check(config, df_numeric)
 
     sel = handler._selection_ref
     # Each target under the data: its figure, then its tables.
@@ -1111,13 +1103,9 @@ def _run_qpcr_labeled(
                 sheet, stats_start_row, stats_col, stats_result
             )
 
-    if config.output_stats:
-        sheet.range((stats_start_row, stats_col)).value = integrity.rows(data_check)
-
     book.app.status_bar = quick_status(
         f"XSTARS: qPCR labeled mode — {len(target_dfs)} gene(s) analyzed"
         + f" · reference {_application_analysis.labeled_reference(labels, config)}"
-        + _application_analysis._data_check_status(data_check)
         + "".join(f" | {notice}" for notice in layout_notices),
         quick,
     )
@@ -2169,6 +2157,64 @@ def _select_sample_data(book: Any, sheet) -> pd.DataFrame | None:
         return samples
     except Exception:
         return None
+
+
+def run_data_check() -> None:
+    """Data Check tool: look over the selected table for repeated groups or values."""
+    book = xw.Book.caller()
+    try:
+        _run_data_check_impl(book)
+    except _USER_ERRORS as exc:
+        _show_error(book, str(exc))
+    except Exception:
+        _show_error(book, traceback.format_exc(), is_unexpected=True)
+
+
+def _run_data_check_impl(book: Any) -> None:
+    """Report only: nothing is written to the sheet and no statistics are run."""
+    raw_frames: dict[int, pd.DataFrame] = {}
+    sel = _read_valid_selection(book)
+    if sel is None:
+        sel = _prompt_data_range(book, book.sheets.active, "XSTARS Data Check",
+                                 "Select data with headers (A1:C6):", raw_frames=raw_frames)
+    if sel is None:
+        return
+    handler = DataHandler()
+    _labels, df_wide = _read_selection_auto(handler, book, selection=sel,
+                                            raw=raw_frames.pop(id(sel), None))
+    handler.validate(df_wide)
+    findings = integrity.check_frame(df_wide)
+    book.app.status_bar = f"XSTARS: {integrity.summary(findings)}"
+    _show_message(book, integrity.report(findings),
+                  warning=any(f.level == integrity.WARNING for f in findings))
+
+
+def _show_message(book: Any, text: str, *, warning: bool = False) -> None:
+    """A plain message box (Tk, or Excel's own when Tk is unavailable)."""
+    root = None
+    try:
+        import tkinter as tk
+        from tkinter import messagebox
+
+        root = tk.Tk()
+        root.withdraw()
+        try:
+            root.attributes("-topmost", True)
+        except Exception as exc:
+            _ARTIFACT_LOGGER.debug("Tk topmost hint unavailable: %s", exc)
+        show = messagebox.showwarning if warning else messagebox.showinfo
+        show("XSTARS Data Check", text, parent=root)
+    except Exception:
+        try:
+            book.app.macro("MsgBox")(text, 48 if warning else 64, "XSTARS Data Check")
+        except Exception as exc:
+            _ARTIFACT_LOGGER.debug("Message box unavailable: %s", exc)
+    finally:
+        if root is not None:
+            try:
+                root.destroy()
+            except Exception as exc:
+                _ARTIFACT_LOGGER.debug("Tk root cleanup failed: %s", exc)
 
 
 def run_transform_only() -> None:

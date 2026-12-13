@@ -32,8 +32,8 @@ def test_frame_and_summary():
     frame = pd.DataFrame({"Ctrl": [0.452, 0.431, 0.467], "Drug": [0.452, 0.431, 0.467]})
     found = check_frame(frame)
     assert [f.level for f in found] == [WARNING]
-    assert summary(found) == "1 warning"
-    assert summary([]) == "No repeated groups or values found"
+    assert summary(found) == "Data check: 1 warning"
+    assert summary([]) == "Data check: no repeated groups or values found"
     assert NOTE in {f.level for f in check_groups({"A": [5.12, 5.12, 5.12, 6.4, 7.03]})}
 
 
@@ -49,71 +49,71 @@ def test_random_data_stays_quiet():
     assert hits <= 4  # 3 decimals, 4 groups of n = 3-8: under 0.2% false alarms
 
 
-# --- in the analysis -------------------------------------------------------
+# --- the Data Check tool ---------------------------------------------------
 
 PASTED = [["Control", "Drug L", "Drug H"],
           [0.452, 0.612, 0.612], [0.431, 0.588, 0.588], [0.467, 0.634, 0.634], [0.449, 0.601, 0.601]]
 CLEAN = [row[:2] + [v] for row, v in zip(PASTED, ["Drug H", 0.812, 0.790, 0.835, 0.774])]
 
 
-def _plan_rows(table):
+def test_report_lists_findings_and_says_nothing_changed():
+    from xstars.integrity import report
+
+    assert report([]) == "Data check: no repeated groups or values found."
+    text = report(check_groups({"A": [1.23, 1.41, 1.08], "B": [1.73, 1.91, 1.58]}))
+    assert text.splitlines() == [
+        "Data check: 1 warning", "", "! B = A + 0.5 in every row.", "",
+        "Compare these with your records. Nothing was changed."]
+
+
+def test_api_data_check_skips_the_label_column():
+    from xstars import api
+    from xstars.contract import load_cases
+
+    assert [f.kind for f in api.data_check(PASTED)] == ["identical"]
+    assert api.data_check(CLEAN) == []
+    assert api.data_check(load_cases("analysis")["cases"][2]["table"]) == []
+
+
+def test_an_analysis_does_not_run_the_check():
+    from xstars import api
     from xstars.application.analysis import analyze_selection
     from xstars.application.contracts import SelectionPayload
     from xstars.config import PrismConfig
 
     result = analyze_selection(
-        SelectionPayload(sheet="Sheet1", address="A1:C5", values=table),
+        SelectionPayload(sheet="Sheet1", address="A1:C5", values=PASTED),
         PrismConfig(), output_start_cell="A8")
-    rows = [row for table in result.writeback_plan.tables for row in table.values]
-    return result, rows
+    cells = [str(cell) for table in result.writeback_plan.tables for row in table.values for cell in row]
+    assert not any("Data check" in cell for cell in cells)
+    assert "Data check" not in result.writeback_plan.status_message
+    assert "data_check" not in api.analyze(PASTED, plot=False).analyses[0].provenance
 
 
-def test_result_sheet_gets_a_data_check_row():
-    result, rows = _plan_rows(PASTED)
-    start = rows.index(["Data check", "1 warning"])
-    assert rows[start + 1] == ["", "Drug L and Drug H hold the same 4 values in the same rows."]
-    assert result.writeback_plan.status_message.endswith("| Data check: 1 warning")
-    clean, rows = _plan_rows(CLEAN)
-    assert ["Data check", "No repeated groups or values found"] in rows
-    assert "Data check" not in clean.writeback_plan.status_message
+def test_wps_worker_reports_and_writes_nothing(tmp_path):
+    from xstars.application.worker import execute_request
+
+    def run(table):
+        return execute_request(
+            {"version": "1.0", "command": "run_data_check",
+             "selection": {"version": "1.0", "sheet": "Sheet1", "address": "$A$1:$C$5",
+                           "values": table},
+             "config": {}, "cancelPath": str((tmp_path / "cancel").resolve())},
+            tmp_path)
+
+    flagged = run(PASTED)
+    assert flagged["ok"] and flagged["message"].startswith("Data check: 1 warning")
+    assert flagged["findings"][0]["kind"] == "identical"
+    plan = flagged["writebackPlan"]
+    assert plan["statusMessage"] == "XSTARS: Data check: 1 warning"
+    assert not plan.get("tables") and not plan.get("images")
+    assert run(CLEAN)["message"] == "Data check: no repeated groups or values found."
 
 
-def test_the_check_changes_no_number():
-    from xstars import api
+def test_ribbon_has_the_data_check_button():
+    from pathlib import Path as P
 
-    flagged, clean_frame = api.analyze(PASTED, plot=False), pd.DataFrame(PASTED[1:], columns=PASTED[0])
-    assert [f.kind for f in flagged.data_check] == ["identical"]
-    from xstars.config import PrismConfig
-    from xstars.stats_engine import StatsEngine
-
-    direct = StatsEngine(PrismConfig()).analyze(clean_frame)
-    assert [p.p_value for p in flagged.stats.pairs] == [p.p_value for p in direct.pairs]
-
-
-def test_api_provenance_and_labeled_tables():
-    from xstars import api
-    from xstars.contract import load_cases
-
-    result = api.analyze(PASTED, plot=False)
-    assert result.analyses[0].provenance["data_check"] == {
-        "rule": "xstars-check-1", "warnings": 1, "notes": 0}
-    wb = api.analyze(load_cases("analysis")["cases"][2]["table"], "wb", plot=False)
-    assert wb.labeled and wb.data_check == []
-    assert wb.analyses[0].provenance["data_check"]["warnings"] == 0
-
-
-def test_data_check_is_never_saved_as_a_setting(tmp_path):
-    from xstars.config import PrismConfig
-
-    path = tmp_path / "settings.json"
-    PrismConfig(data_check="1,0").save(path)
-    assert "data_check" not in json.loads(path.read_text(encoding="utf-8"))
-    assert PrismConfig.load(path).data_check == ""
-
-
-def test_hint_for_the_settings_window():
-    from xstars.integrity import hint
-
-    assert hint([]) == ""
-    assert hint(check_groups({"A": [1.23, 1.41, 1.08], "B": [1.73, 1.91, 1.58]})) == (
-        "Data check: B = A + 0.5 in every row. Compare with your records.")
+    root = P(__file__).resolve().parents[1]
+    assert 'onAction="RibbonCallbacks.RunDataCheck"' in (root / "ribbon/customUI14.xml").read_text("utf-8")
+    assert 'id="xstarsDataCheck"' in (root / "wps-addon/ribbon.xml").read_text("utf-8")
+    assert (root / "wps-addon/assets/data-check.svg").exists()

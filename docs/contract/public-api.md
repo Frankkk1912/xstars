@@ -22,6 +22,7 @@ api.save_figure(result.figure, "viability.pdf")
 | Name | Promise |
 | --- | --- |
 | `analyze(table, preset="none", *, settings=None, plot=True, standards=None, **options) -> Result` | The Excel add-in's analysis for the same table and settings, without Excel. |
+| `data_check(table) -> list` | Groups or values that may have been entered twice ([data-check.md](data-check.md)); each finding has `kind`, `level`, `groups`, `text`, `rows`. Runs no statistics. |
 | `fingerprint(table) -> str` | Data fingerprint, rule `xstars-fp-1` ([data-fingerprint.md](data-fingerprint.md)). |
 | `save_figure(figure, path, dpi=300)` | Saves like the add-in: metadata ([figure-metadata.md](figure-metadata.md)) and editable text. |
 | `make_settings(settings=None, **options) -> PrismConfig` | Settings from built-in defaults (never the user's saved Excel settings). |
@@ -61,9 +62,7 @@ Other `PrismConfig` fields are accepted but may change.
 
 `Result`: `preset`, `fingerprint`, `labeled`, `analyses` (list of
 `Analysis`), `extra_figures` (`"dose_response_figure"`,
-`"standard_curve_figure"`), `standard_curve` (ELISA fit), `data_check`
-(findings of the [data check](data-check.md), each with `kind`, `level`,
-`groups`, `text`, `rows`), `target(name)`, and
+`"standard_curve_figure"`), `standard_curve` (ELISA fit), `target(name)`, and
 for a single analysis the shortcuts `data`, `stats`, `stats_table`,
 `figure`, `settings`.
 

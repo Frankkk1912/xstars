@@ -1,13 +1,14 @@
 # Data check
 
-From 1.7.0 XSTARS looks over the selected table before any statistics and
-lists groups that may be the same numbers entered twice: a block pasted into
-the wrong column, or a group typed in again with a constant added. The check
-only reports. It never changes a value, a test or a P value, and a finding is
-a prompt to compare the table with the lab record, not a verdict.
+From 1.7.0 the Data Check tool looks over the selected table and lists groups
+that may be the same numbers entered twice: a block pasted into the wrong
+column, or a group typed in again with a constant added. It runs only when
+asked; an analysis does not run it. The check only reports. It never changes
+a value, a test or a P value, and a finding is a prompt to compare the table
+with the lab record, not a verdict.
 
 Rule set: `xstars-check-1` (`xstars/integrity.py`). The check reads the table
-as selected, before the preset's transform; columns are groups.
+as selected; columns are groups, and a first column of names is left out.
 
 ## Findings
 
@@ -45,14 +46,14 @@ On simulated clean data (2 to 6 groups, n = 3 to 6, 5,000 tables each)
 warnings appeared on 0% of tables with three decimals, 0.14% with two and
 0.04% with one.
 
-## Where it shows
+## How to run it
 
-- Result sheet: a `Data check` row under the Statistics summary, then one row
-  per finding. Clean data read `No repeated groups or values found`.
-- Status bar: `Data check: 1 warning` is added when there are findings.
-- Settings window: one line under Detected Data when there are findings.
-- Figure files: provenance key `data_check` with `rule`, `warnings`, `notes`
-  ([figure-metadata.md](figure-metadata.md)).
-- `xstars.api`: `Result.data_check`, the list of findings.
+- Excel and WPS: select the data with its header row, then XSTARS → Tools →
+  Data Check. A message lists the findings and the status bar shows the
+  summary. Nothing is written to the sheet.
+- Python: `xstars.api.data_check(table)` returns the list of findings.
+
+Running the check with every analysis is planned as an option in a later
+advanced menu.
 
 Test cases: `tests/data/integrity_cases.json`.

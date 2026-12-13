@@ -275,8 +275,7 @@ def _dialog_config(
                                 f"{payload.sheet}!{payload.address}",
                                 labels is not None, payload,
                                 row_labels=[] if labels is None else list(labels),
-                                looks_ordinal=frame_looks_ordinal(frame),
-                                data_check=integrity.hint(integrity.safe_check(frame)))
+                                looks_ordinal=frame_looks_ordinal(frame))
 
     initial = summary(selection) if selection is not None else None
 
@@ -298,7 +297,6 @@ def _dialog_config(
         request_selection=provider if interaction_enabled or selection is None else None,
         row_labels=initial.row_labels if initial else None,
         looks_ordinal=initial.looks_ordinal if initial else False,
-        data_check=initial.data_check if initial else "",
     )
     dialog.selected_payload = selection
     chosen = dialog.show()
@@ -686,6 +684,23 @@ def execute_request(
         or command in {Command.RESET_SETTINGS, Command.ABOUT}
     ):
         return _execute_setting(command, config)
+    if command is Command.DATA_CHECK:
+        selection_data = request.get("selection")
+        if not isinstance(selection_data, Mapping):
+            raise ContractError(ErrorCode.INVALID_SELECTION, "selection must be an object")
+        _labels, frame = split_selection_labels(SelectionPayload.from_dict(selection_data))
+        DataHandler().validate(frame)
+        findings = integrity.check_frame(frame)
+        return _success(
+            command,
+            WritebackPlan(status_message=f"XSTARS: {integrity.summary(findings)}"),
+            message=integrity.report(findings),
+            findings=[
+                {"kind": f.kind, "level": f.level, "groups": list(f.groups),
+                 "text": f.text, "rows": list(f.rows)}
+                for f in findings
+            ],
+        )
     if command is Command.EXPORT:
         export_request = request.get("export")
         if not isinstance(export_request, Mapping):

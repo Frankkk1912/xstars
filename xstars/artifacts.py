@@ -588,7 +588,6 @@ def _config_from_dict(snapshot: Any) -> PrismConfig:
         "figure_style", "frame", "figure_size",
         "data_type",
         "data_sha256",
-        "data_check",
         "check_updates",
     })
     missing = sorted(expected_fields - snapshot.keys() - optional_fields)

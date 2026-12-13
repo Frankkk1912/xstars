@@ -55,6 +55,12 @@
                   imageMso="GroupChartAnalysis"
                   screentip="Fit standard curve and back-calculate sample concentrations"
                   onAction="RibbonCallbacks.RunStandardCurve"/>
+          <button id="btnDataCheck"
+                  label="Data Check"
+                  size="large"
+                  imageMso="ReviewCompareMenu"
+                  screentip="Check the selected data for groups or values that may have been entered twice (changes nothing)"
+                  onAction="RibbonCallbacks.RunDataCheck"/>
           <button id="btnExportChart"
                   label="Export Image"
                   size="large"

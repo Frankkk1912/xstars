@@ -112,8 +112,6 @@ class SelectionSummary:
     row_labels: list[str] = field(default_factory=list)
     # The values look like scores (see xstars.data_type)
     looks_ordinal: bool = False
-    # One line from the data check (xstars.integrity.hint); "" when clean
-    data_check: str = ""
 
 
 def selection_banner(groups: list[str], sizes: dict[str, int], label: str | None) -> str:
@@ -245,12 +243,10 @@ class SettingsDialog:
         request_selection: Callable[[], SelectionSummary | None] | None = None,
         row_labels: list[str] | None = None,
         looks_ordinal: bool = False,
-        data_check: str = "",
     ) -> None:
         self.group_names = group_names
         self.group_sizes = group_sizes
         self.looks_ordinal = looks_ordinal
-        self.data_check = data_check
         self.row_labels = list(dict.fromkeys(row_labels or []))
         self.selection_label = selection_label
         self.request_selection = request_selection
@@ -312,12 +308,6 @@ class SettingsDialog:
             wraplength=540,
         )
         self._summary_label.pack(anchor="w")
-        # Shown only when the data check found something (xstars.integrity)
-        self._check_label = ttk.Label(
-            summary_frame, text=self.data_check, foreground="#9a6700", wraplength=540
-        )
-        if self.data_check:
-            self._check_label.pack(anchor="w", pady=(4, 0))
         if self.request_selection is not None:
             self._selection_button = ttk.Button(
                 summary_frame, text="Select Data…", command=self._on_select_data,
@@ -928,22 +918,11 @@ class SettingsDialog:
                 self._selection_button.configure(state="normal")
                 self._set_data_enabled()
 
-    def _sync_data_check(self) -> None:
-        if not hasattr(self, "_check_label"):
-            return  # widgets not built yet
-        self._check_label.configure(text=self.data_check)
-        if self.data_check:
-            self._check_label.pack(anchor="w", pady=(4, 0))
-        else:
-            self._check_label.pack_forget()
-
     def _apply_data(self, summary: SelectionSummary) -> None:
         had_data = bool(self.group_names)
         self.group_names = summary.group_names
         self.group_sizes = summary.group_sizes
         self.looks_ordinal = summary.looks_ordinal
-        self.data_check = summary.data_check
-        self._sync_data_check()
         self.row_labels = list(dict.fromkeys(summary.row_labels))
         self.selection_label = summary.label
         self.selected_payload = summary.payload
