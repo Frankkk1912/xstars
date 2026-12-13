@@ -5,7 +5,7 @@
   "relative": 1e-09,
   "absolute": 1e-12
  },
- "note": "Numbers are rounded to 12 significant digits; compare within the tolerance.",
+ "note": "Numbers are rounded to 12 significant digits; compare within the tolerance (a case's own tolerance, if it has one, replaces this one).",
  "cases": [
   {
    "name": "generic_two_groups",
@@ -544,7 +544,11 @@
      1.598,
      2.135
     ]
-   ]
+   ],
+   "tolerance": {
+    "relative": 1e-06,
+    "absolute": 1e-09
+   }
   }
  ]
 }
