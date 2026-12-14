@@ -136,6 +136,24 @@ def fingerprint(table: Any) -> str:
     return data_fingerprint(table_rows(table))
 
 
+def data_check(table: Any) -> list[Any]:
+    """Groups or values in *table* that may have been entered twice.
+
+    *table* is what ``analyze`` takes; a first column of names is left out.
+    Returns the findings of ``xstars.integrity`` (each with ``kind``,
+    ``level``, ``groups``, ``text``, ``rows``); an empty list when nothing
+    stands out. Nothing is changed and no statistics are run.
+    """
+    from .application import analysis as engine
+    from .integrity import check_frame
+
+    rows = table_rows(table)
+    if not rows or not rows[0]:
+        raise ValueError("The table needs a header row and data rows.")
+    _labels, frame = engine.split_labels(rows)
+    return check_frame(frame)
+
+
 def make_settings(settings: PrismConfig | Mapping[str, Any] | None = None, **options: Any) -> PrismConfig:
     """Settings from a ``PrismConfig``, a dict of its field names, and keywords.
 

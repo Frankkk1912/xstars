@@ -39,6 +39,7 @@ class Command(str, Enum):
     EXPORT = "run_export"
     RESET_SETTINGS = "run_reset_settings"
     ABOUT = "run_about"
+    DATA_CHECK = "run_data_check"
 
     BASE_THEME_CLASSIC = "run_set_base_theme_classic"
     BASE_THEME_BW = "run_set_base_theme_bw"

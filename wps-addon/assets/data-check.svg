@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="XSTARS Data Check">
+  <rect width="64" height="64" rx="12" fill="#3a6fb0"/>
+  <g stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"><rect x="11" y="14" width="14" height="36" rx="3"/><rect x="39" y="14" width="14" height="36" rx="3"/><path d="M29 28h6M29 36h6"/></g>
+</svg>

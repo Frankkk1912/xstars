@@ -31,6 +31,7 @@ from ..config import (
     PrismConfig,
 )
 from ..data_handler import DataHandler
+from .. import integrity
 from ..data_type import frame_looks_ordinal
 from ..error_log import log_error
 from ..figure_settings import FIGURE_COMMANDS, apply_figure_setting
@@ -683,6 +684,23 @@ def execute_request(
         or command in {Command.RESET_SETTINGS, Command.ABOUT}
     ):
         return _execute_setting(command, config)
+    if command is Command.DATA_CHECK:
+        selection_data = request.get("selection")
+        if not isinstance(selection_data, Mapping):
+            raise ContractError(ErrorCode.INVALID_SELECTION, "selection must be an object")
+        _labels, frame = split_selection_labels(SelectionPayload.from_dict(selection_data))
+        DataHandler().validate(frame)
+        findings = integrity.check_frame(frame)
+        return _success(
+            command,
+            WritebackPlan(status_message=f"XSTARS: {integrity.summary(findings)}"),
+            message=integrity.report(findings),
+            findings=[
+                {"kind": f.kind, "level": f.level, "groups": list(f.groups),
+                 "text": f.text, "rows": list(f.rows)}
+                for f in findings
+            ],
+        )
     if command is Command.EXPORT:
         export_request = request.get("export")
         if not isinstance(export_request, Mapping):

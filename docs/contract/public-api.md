@@ -22,6 +22,7 @@ api.save_figure(result.figure, "viability.pdf")
 | Name | Promise |
 | --- | --- |
 | `analyze(table, preset="none", *, settings=None, plot=True, standards=None, **options) -> Result` | The Excel add-in's analysis for the same table and settings, without Excel. |
+| `data_check(table) -> list` | Groups or values that may have been entered twice ([data-check.md](data-check.md)); each finding has `kind`, `level`, `groups`, `text`, `rows`. Runs no statistics. |
 | `fingerprint(table) -> str` | Data fingerprint, rule `xstars-fp-1` ([data-fingerprint.md](data-fingerprint.md)). |
 | `save_figure(figure, path, dpi=300)` | Saves like the add-in: metadata ([figure-metadata.md](figure-metadata.md)) and editable text. |
 | `make_settings(settings=None, **options) -> PrismConfig` | Settings from built-in defaults (never the user's saved Excel settings). |

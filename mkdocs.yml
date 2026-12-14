@@ -1,0 +1,94 @@
+site_name: XSTARS
+site_description: Free Excel and WPS add-in for publication-quality figures with automatic statistics.
+site_url: https://xstars.figvela.com/
+repo_url: https://github.com/Frankkk1912/xstars
+repo_name: Frankkk1912/xstars
+edit_uri: ""
+docs_dir: website
+exclude_docs: build.py
+copyright: MIT licensed · A <a href="https://figvela.com">Figvela</a> tool by <a href="https://frankkk1912.github.io">Yuxing Dai (Frank)</a>
+
+theme:
+  name: material
+  language: en
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: indigo
+      accent: amber
+      toggle: {icon: material/weather-night, name: Dark mode}
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: indigo
+      accent: amber
+      toggle: {icon: material/weather-sunny, name: Light mode}
+  icon:
+    logo: material/star-four-points
+    repo: fontawesome/brands/github
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.top
+    - navigation.footer
+    - content.code.copy
+    - search.highlight
+
+plugins:
+  - search
+  - i18n:
+      docs_structure: suffix
+      fallback_to_default: true
+      reconfigure_material: true
+      languages:
+        - locale: en
+          name: English
+          default: true
+          build: true
+        - locale: zh
+          name: 简体中文
+          build: true
+          site_description: 免费的 Excel / WPS 插件：一键出图，自动统计检验。
+          nav_translations:
+            Home: 首页
+            Install: 安装
+            Getting started: 快速上手
+            Guide: 使用指南
+            Statistics: 统计检验
+            Experiment presets: 实验预设
+            Figures & export: 图表与导出
+            Validation: 验证
+            Release notes: 更新日志
+
+extra:
+  social:
+    - icon: fontawesome/brands/github
+      link: https://github.com/Frankkk1912/xstars
+    - icon: fontawesome/brands/python
+      link: https://pypi.org/project/xstars/
+    - icon: fontawesome/brands/youtube
+      link: https://youtu.be/RYQnUziHH7Q
+
+markdown_extensions:
+  - attr_list
+  - md_in_html
+  - admonition
+  - tables
+  - toc: {permalink: true}
+  - pymdownx.emoji:
+      emoji_index: !!python/name:material.extensions.emoji.twemoji
+      emoji_generator: !!python/name:material.extensions.emoji.to_svg
+  - pymdownx.superfences
+  - pymdownx.tabbed: {alternate_style: true}
+
+nav:
+  - Home: index.md
+  - Install: install.md
+  - Getting started: getting-started.md
+  - Guide:
+      - Statistics: statistics.md
+      - Experiment presets: presets.md
+      - Figures & export: figures.md
+  - Validation: validation.md
+  - Release notes: https://github.com/Frankkk1912/xstars/releases
+extra_css:
+  - stylesheets/extra.css

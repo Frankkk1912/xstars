@@ -17,7 +17,7 @@ from typing import Any, cast
 
 import pandas as pd
 
-from . import artifacts
+from . import artifacts, integrity
 from .annotations import layout_notice
 from .config import ExperimentPreset, PrismConfig
 from .error_log import log_error
@@ -1823,6 +1823,10 @@ def run_figure_setting(command: str) -> None:
     The macOS add-in calls this through RunPython with the control's id; the
     Windows add-in runs the same-named wrapper below through xstars.exe.
     """
+    if command == "run_data_check":
+        # The Data Check button shares the add-ins' run-by-id callback.
+        run_data_check()
+        return
     book = xw.Book.caller()
     try:
         from .figure_settings import apply_figure_setting
@@ -2157,6 +2161,64 @@ def _select_sample_data(book: Any, sheet) -> pd.DataFrame | None:
         return samples
     except Exception:
         return None
+
+
+def run_data_check() -> None:
+    """Data Check tool: look over the selected table for repeated groups or values."""
+    book = xw.Book.caller()
+    try:
+        _run_data_check_impl(book)
+    except _USER_ERRORS as exc:
+        _show_error(book, str(exc))
+    except Exception:
+        _show_error(book, traceback.format_exc(), is_unexpected=True)
+
+
+def _run_data_check_impl(book: Any) -> None:
+    """Report only: nothing is written to the sheet and no statistics are run."""
+    raw_frames: dict[int, pd.DataFrame] = {}
+    sel = _read_valid_selection(book)
+    if sel is None:
+        sel = _prompt_data_range(book, book.sheets.active, "XSTARS Data Check",
+                                 "Select data with headers (A1:C6):", raw_frames=raw_frames)
+    if sel is None:
+        return
+    handler = DataHandler()
+    _labels, df_wide = _read_selection_auto(handler, book, selection=sel,
+                                            raw=raw_frames.pop(id(sel), None))
+    handler.validate(df_wide)
+    findings = integrity.check_frame(df_wide)
+    book.app.status_bar = f"XSTARS: {integrity.summary(findings)}"
+    _show_message(book, integrity.report(findings),
+                  warning=any(f.level == integrity.WARNING for f in findings))
+
+
+def _show_message(book: Any, text: str, *, warning: bool = False) -> None:
+    """A plain message box (Tk, or Excel's own when Tk is unavailable)."""
+    root = None
+    try:
+        import tkinter as tk
+        from tkinter import messagebox
+
+        root = tk.Tk()
+        root.withdraw()
+        try:
+            root.attributes("-topmost", True)
+        except Exception as exc:
+            _ARTIFACT_LOGGER.debug("Tk topmost hint unavailable: %s", exc)
+        show = messagebox.showwarning if warning else messagebox.showinfo
+        show("XSTARS Data Check", text, parent=root)
+    except Exception:
+        try:
+            book.app.macro("MsgBox")(text, 48 if warning else 64, "XSTARS Data Check")
+        except Exception as exc:
+            _ARTIFACT_LOGGER.debug("Message box unavailable: %s", exc)
+    finally:
+        if root is not None:
+            try:
+                root.destroy()
+            except Exception as exc:
+                _ARTIFACT_LOGGER.debug("Tk root cleanup failed: %s", exc)
 
 
 def run_transform_only() -> None:
