@@ -49,6 +49,9 @@ def test_the_tab_hides_itself_in_wps(module):
 
 def test_figure_menu_items_are_the_figure_commands():
     ids = [node.get("id") for node in _controls() if node.get("onAction").endswith(".SetFigure")]
+    # Data Check runs by id through the same callback (no new VBA in the add-ins).
+    assert "run_data_check" in ids
+    ids.remove("run_data_check")
     assert ids == list(FIGURE_COMMANDS)
     for command in ids:
         assert Command(command).value == command  # and the WPS worker

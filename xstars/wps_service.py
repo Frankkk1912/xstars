@@ -44,6 +44,7 @@ _SELECTION_COMMANDS = {
     Command.ELISA,
     Command.TRANSFORM_ONLY,
     Command.STANDARD_CURVE,
+    Command.DATA_CHECK,
 }
 
 

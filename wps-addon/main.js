@@ -1,7 +1,7 @@
 (function exposeAddin(root) {
 
   // Keep equal to package.json "version" (checked by tests/main.test.cjs).
-  const ADDIN_VERSION = "1.6.0";
+  const ADDIN_VERSION = "1.7.0";
 
   const CONTROL_COMMANDS = Object.freeze({
     xstarsRun: "run",
@@ -12,6 +12,7 @@
     xstarsELISA: "run_elisa",
     xstarsTransform: "run_transform_only",
     xstarsStandardCurve: "run_standard_curve",
+    xstarsDataCheck: "run_data_check",
     xstarsExport: "run_export",
     xstarsResetSettings: "run_reset_settings",
     xstarsAbout: "run_about",
@@ -38,6 +39,7 @@
     "run_qpcr",
     "run_cck8",
     "run_transform_only",
+    "run_data_check",
   ]);
   const DIALOG_COMMANDS = Object.freeze(["run", "run_wb", "run_qpcr", "run_cck8"]);
   const PICTURE_ID = /^XSTARS_[0-9]{8}_[0-9a-z]{8,32}$/;
@@ -371,6 +373,16 @@
     return result;
   }
 
+  // Data Check writes nothing: it shows what the service found.
+  async function runDataCheck() {
+    const result = await runCommand("run_data_check");
+    const message = result && result.response && result.response.message;
+    if (message && typeof root.alert === "function") {
+      root.alert(message);
+    }
+    return result;
+  }
+
   function cancelActiveRequest() {
     return client ? client.cancelActiveRequest() : false;
   }
@@ -392,6 +404,8 @@
       void runStandardCurve();
     } else if (command === "run_about") {
       void runAbout();
+    } else if (command === "run_data_check") {
+      void runDataCheck();
     } else if (command) {
       void runCommand(command);
     }
@@ -407,6 +421,7 @@
     xstarsELISA: "elisa",
     xstarsTransform: "transform",
     xstarsStandardCurve: "standard-curve",
+    xstarsDataCheck: "data-check",
     xstarsExport: "export",
     xstarsFigureStyleMenu: "style",
     xstarsFigureSizeMenu: "size",
@@ -430,6 +445,7 @@
     runAbout,
     cancelActiveRequest,
     runCommand,
+    runDataCheck,
     runElisa,
     runExport,
     runStandardCurve,

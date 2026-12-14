@@ -1,0 +1,151 @@
+"""Where a figure came from, written into the files XSTARS saves.
+
+Each figure XSTARS draws carries a small record: the XSTARS version and
+analysis rules, the test that ran and whether the user chose it or Auto did,
+and the data fingerprint (``xstars.fingerprint``) when the table is known.
+``export_figure`` writes it into the file:
+
+- PNG: text chunks ``xstars-data-sha256`` and ``xstars-provenance``, plus
+  ``Description`` with both lines
+- SVG: ``<dc:description>``
+- PDF: ``/Subject`` (and ``/Keywords`` holds the fingerprint alone)
+- TIFF and JPEG: ImageDescription (tag 270)
+
+The text block always starts with ``xstars-data-sha256: <hex>`` when there is
+a fingerprint, so readers that only search for that line (XLUMEN 0.5) work.
+Format: ``docs/contract/figure-metadata.md``.
+"""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+
+from . import __version__
+from .fingerprint import METADATA_KEY, RULE
+
+PROVENANCE_KEY = "xstars-provenance"
+_ATTRIBUTE = "_xstars_provenance"
+
+
+def analysis_provenance(config: Any, stats_result: Any = None) -> dict[str, Any]:
+    """The record for a figure drawn from *config* and *stats_result*."""
+    info: dict[str, Any] = {
+        "generator": f"XSTARS {__version__}",
+        "xstars_version": __version__,
+        "analysis_version": str(getattr(config, "analysis_version", "")),
+    }
+    preset = getattr(config, "experiment_preset", None)
+    info["preset"] = getattr(preset, "value", "none")
+    fp = str(getattr(config, "data_sha256", "") or "")
+    if fp:
+        info["data_sha256"] = fp
+        info["fingerprint_rule"] = RULE
+    if stats_result is not None:
+        selection = str(getattr(stats_result, "selection", "") or "")
+        info["test"] = str(getattr(stats_result, "method", "") or "") or str(
+            getattr(stats_result, "omnibus_test", "") or ""
+        )
+        info["test_choice"] = selection.lower() if selection else "auto"
+        auto_method = str(getattr(stats_result, "auto_method", "") or "")
+        if auto_method:
+            info["auto_test"] = auto_method
+        reason = str(getattr(stats_result, "auto_reason", "") or "")
+        if reason:
+            info["auto_reason"] = reason
+        data_type = str(getattr(stats_result, "data_type", "") or "")
+        if data_type:
+            info["data_type"] = data_type
+        info["paired"] = bool(getattr(config, "paired", False))
+        control = getattr(stats_result, "control_group", None)
+        info["comparisons"] = "vs_control" if control else "all_pairs"
+        if control:
+            info["control_group"] = str(control)
+        info["alpha"] = float(getattr(config, "alpha", 0.05))
+    return info
+
+
+def curve_provenance(config: Any, fit_method: str) -> dict[str, Any]:
+    """The record for a standard-curve figure."""
+    info = analysis_provenance(config)
+    info["figure"] = "standard_curve"
+    info["fit"] = str(fit_method)
+    return info
+
+
+def attach(figure: Any, info: dict[str, Any]) -> Any:
+    """Store *info* on *figure* for ``export_figure``; returns the figure."""
+    if figure is not None:
+        setattr(figure, _ATTRIBUTE, dict(info))
+    return figure
+
+
+def provenance_of(figure: Any) -> dict[str, Any] | None:
+    info = getattr(figure, _ATTRIBUTE, None)
+    return dict(info) if isinstance(info, dict) else None
+
+
+def metadata_text(info: dict[str, Any]) -> str:
+    """The text block written into files: fingerprint line first, ASCII only."""
+    lines = []
+    fp = info.get("data_sha256")
+    if fp:
+        lines.append(f"{METADATA_KEY}: {fp}")
+    lines.append(f"{PROVENANCE_KEY}: {provenance_json(info)}")
+    return "\n".join(lines)
+
+
+def provenance_json(info: dict[str, Any]) -> str:
+    return json.dumps(info, ensure_ascii=True, sort_keys=True, separators=(",", ":"))
+
+
+def parse_metadata_text(text: str) -> dict[str, Any]:
+    """Read a block written by ``metadata_text`` (for tests and XLUMEN)."""
+    result: dict[str, Any] = {}
+    for line in text.splitlines():
+        key, _, value = line.partition(":")
+        key, value = key.strip(), value.strip()
+        if key == METADATA_KEY:
+            result["data_sha256"] = value.lower()
+        elif key == PROVENANCE_KEY:
+            try:
+                result["provenance"] = json.loads(value)
+            except ValueError:
+                pass
+    return result
+
+
+def savefig_options(figure: Any, path: str) -> dict[str, Any]:
+    """``savefig`` keyword arguments that write the figure's record into *path*."""
+    info = provenance_of(figure)
+    if info is None:
+        return {}
+    suffix = str(path).rsplit(".", 1)[-1].lower() if "." in str(path) else "png"
+    text = metadata_text(info)
+    fp = info.get("data_sha256", "")
+    creator = f"XSTARS {info.get('xstars_version', __version__)}"
+    if suffix == "png":
+        meta = {"Software": creator, "Description": text, PROVENANCE_KEY: provenance_json(info)}
+        if fp:
+            meta[METADATA_KEY] = fp
+        return {"metadata": meta}
+    if suffix == "svg":
+        return {"metadata": {"Description": text, "Creator": creator}}
+    if suffix == "pdf":
+        meta = {"Subject": text, "Creator": creator}
+        if fp:
+            meta["Keywords"] = f"{METADATA_KEY}={fp}"
+        return {"metadata": meta}
+    if suffix in ("tif", "tiff"):
+        return {"pil_kwargs": {"description": text}}
+    if suffix in ("jpg", "jpeg"):
+        try:
+            from PIL import Image
+
+            exif = Image.Exif()
+            exif[270] = text  # ImageDescription
+            exif[305] = creator  # Software
+            return {"pil_kwargs": {"exif": exif.tobytes()}}
+        except Exception:  # noqa: BLE001 - metadata is best effort for JPEG
+            return {}
+    return {}

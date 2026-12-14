@@ -257,6 +257,8 @@ test("Ribbon callbacks expose the approved controls and self-owned icon paths", 
   assert.equal(controls.xstarsTransform, "run_transform_only");
   assert.equal(controls.xstarsStandardCurve, "run_standard_curve");
   assert.equal(controls.xstarsExport, "run_export");
+  assert.equal(controls.xstarsDataCheck, "run_data_check");
+  assert.equal(context.window.GetImage({ Id: "xstarsDataCheck" }), "assets/data-check.svg");
   assert.equal(controls.xstarsStyleOpen, "run_set_style_open");
   assert.equal(controls.xstarsFrameOn, "run_set_frame_on");
   assert.equal(controls.xstarsSizeSlides, "run_set_size_slides");

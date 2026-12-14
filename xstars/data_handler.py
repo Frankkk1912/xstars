@@ -21,6 +21,7 @@ class DataHandler:
 
     def __init__(self, config: PrismConfig | None = None) -> None:
         self.config = config or PrismConfig()
+        self.data_sha256 = ""  # fingerprint of the last selection read
 
     # ------------------------------------------------------------------
     # Excel integration

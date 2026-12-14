@@ -1,0 +1,241 @@
+{
+ "contract_version": "1",
+ "rule": "xstars-fp-1",
+ "note": "Cells as JSON; {\"float\": \"nan\"} stands for a float NaN or infinity. A string table is tab-separated text.",
+ "cases": [
+  {
+   "name": "xlumen_copy_full_precision",
+   "note": "What XLUMEN 0.5 copied: repr(float), 17 significant digits.",
+   "table": [
+    [
+     "Control",
+     "Drug A"
+    ],
+    [
+     12345.678901234567,
+     0.30000000000000004
+    ],
+    [
+     9876.54321,
+     1e-07
+    ]
+   ],
+   "canonical_text": "Control\tDrug A\n12345.6789\t0.3\n9876.54321\t1e-07\n",
+   "sha256": "8ac9e384c89b400e92b025148a891d6a24046f13bbe7ed284a701ea02c67d08e"
+  },
+  {
+   "name": "excel_read_15_digits",
+   "note": "The same table as Excel keeps it (15 digits): same fingerprint.",
+   "table": [
+    [
+     "Control",
+     "Drug A"
+    ],
+    [
+     12345.6789012346,
+     0.3
+    ],
+    [
+     9876.54321,
+     1e-07
+    ]
+   ],
+   "canonical_text": "Control\tDrug A\n12345.6789\t0.3\n9876.54321\t1e-07\n",
+   "sha256": "8ac9e384c89b400e92b025148a891d6a24046f13bbe7ed284a701ea02c67d08e"
+  },
+  {
+   "name": "tsv_text",
+   "note": "The same table as pasted text: same fingerprint.",
+   "table": "Control\tDrug A\r\n12345.678901234567\t0.30000000000000004\r\n9876.54321\t1e-07\r\n\r\n",
+   "canonical_text": "Control\tDrug A\n12345.6789\t0.3\n9876.54321\t1e-07\n",
+   "sha256": "8ac9e384c89b400e92b025148a891d6a24046f13bbe7ed284a701ea02c67d08e"
+  },
+  {
+   "name": "labeled_numeric_headers_as_text",
+   "note": "Labeled WB table; dose headers typed as text, numbers as integers.",
+   "table": [
+    [
+     "Label",
+     "0",
+     "10",
+     "100"
+    ],
+    [
+     "p-AKT",
+     1,
+     2,
+     3
+    ],
+    [
+     "GAPDH",
+     1,
+     2,
+     3
+    ]
+   ],
+   "canonical_text": "Label\t0\t10\t100\np-AKT\t1\t2\t3\nGAPDH\t1\t2\t3\n",
+   "sha256": "2adca7cf2f8f284b43fc994923e75c2dc872b6e3ba6791ddc4fad5b05e49fb0d"
+  },
+  {
+   "name": "labeled_numeric_headers_as_numbers",
+   "note": "The same table read from Excel: headers and values are floats.",
+   "table": [
+    [
+     "Label",
+     0.0,
+     10.0,
+     100.0
+    ],
+    [
+     "p-AKT",
+     1.0,
+     2.0,
+     3.0
+    ],
+    [
+     "GAPDH",
+     1.0,
+     2.0,
+     3.0
+    ]
+   ],
+   "canonical_text": "Label\t0\t10\t100\np-AKT\t1\t2\t3\nGAPDH\t1\t2\t3\n",
+   "sha256": "2adca7cf2f8f284b43fc994923e75c2dc872b6e3ba6791ddc4fad5b05e49fb0d"
+  },
+  {
+   "name": "empty_cells_and_trailing_blanks",
+   "note": "Empty cells stay as empty fields; trailing empty rows and columns go.",
+   "table": [
+    [
+     "A",
+     "B",
+     null
+    ],
+    [
+     1,
+     null,
+     null
+    ],
+    [
+     null,
+     2,
+     ""
+    ],
+    [
+     null,
+     null,
+     null
+    ],
+    [
+     "",
+     "  ",
+     null
+    ]
+   ],
+   "canonical_text": "A\tB\n1\t\n\t2\n",
+   "sha256": "fb8b62ca211ab6b7c8d7160d55da727a9228648d3bfd23d519a6855af4121fb8"
+  },
+  {
+   "name": "text_cleanup",
+   "note": "Spaces around text, NFD accents, tabs and line breaks inside a cell.",
+   "table": [
+    [
+     "  Ctrl ",
+     "Café",
+     "a\tb\nc"
+    ],
+    [
+     1,
+     2,
+     3
+    ]
+   ],
+   "canonical_text": "Ctrl\tCafé\ta b c\n1\t2\t3\n",
+   "sha256": "237ff150b60f4cd82d9cf542426ca1927778f35ea31fcc20d41c6c4ee0edbf7a"
+  },
+  {
+   "name": "number_forms",
+   "note": "Negative zero, large and small numbers, leading zeros, signs.",
+   "table": [
+    [
+     "v"
+    ],
+    [
+     -0.0
+    ],
+    [
+     123456789012.0
+    ],
+    [
+     1.2345678912e-05
+    ],
+    [
+     "007"
+    ],
+    [
+     "+1.50"
+    ],
+    [
+     -2.5e-12
+    ],
+    [
+     1.00000000049
+    ]
+   ],
+   "canonical_text": "v\n0\n1.23456789e+11\n1.234567891e-05\n7\n1.5\n-2.5e-12\n1\n",
+   "sha256": "c46e818504bfd8e83565de3df958b5f0db210aeca233018df5d4a3a98b801bcc"
+  },
+  {
+   "name": "missing_values",
+   "note": "NaN, infinities and pandas' missing-value text are empty cells.",
+   "table": [
+    [
+     "A",
+     "B"
+    ],
+    [
+     {
+      "float": "nan"
+     },
+     1
+    ],
+    [
+     "nan",
+     {
+      "float": "inf"
+     }
+    ],
+    [
+     "<NA>",
+     2
+    ]
+   ],
+   "canonical_text": "A\tB\n\t1\n\t\n\t2\n",
+   "sha256": "789de3bf6a501497fe34b3c0325e11635913415b9526a5744d2d5b546d688878"
+  },
+  {
+   "name": "booleans_and_text_numbers",
+   "note": "Booleans as Excel shows them; text that is not a plain number stays text.",
+   "table": [
+    [
+     "flag",
+     "note"
+    ],
+    [
+     true,
+     "1,000"
+    ],
+    [
+     false,
+     "5%"
+    ],
+    [
+     true,
+     "1e3"
+    ]
+   ],
+   "canonical_text": "flag\tnote\nTRUE\t1,000\nFALSE\t5%\nTRUE\t1000\n",
+   "sha256": "47277f41aa3f3cf75c4e88ca5d51a5813c141a532f044b9fc09d40d1cc1195bc"
+  }
+ ]
+}

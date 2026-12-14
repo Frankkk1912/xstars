@@ -17,13 +17,14 @@ from typing import Any, cast
 
 import pandas as pd
 
-from . import artifacts
+from . import artifacts, integrity
 from .annotations import layout_notice
 from .config import ExperimentPreset, PrismConfig
 from .error_log import log_error
 from .last_run import clear_last_run, quick_run_config, quick_status
 from .data_handler import DataHandler
 from .data_type import frame_looks_ordinal
+from .fingerprint import data_fingerprint
 from .plot_engine import PlotEngine, canvas_export_options, export_figure
 from .stats_engine import StatsEngine
 from .ui_dialog import SettingsDialog, SelectionSummary, TransformOnlyDialog
@@ -544,6 +545,7 @@ def _run_elisa_impl(book: Any) -> None:
     raw = raw_frames.pop(id(sel), None)
     if raw is None:
         raw = cast(pd.DataFrame, sel.options(pd.DataFrame, header=1, index=False).value)
+    handler.data_sha256 = _frame_fingerprint(raw)
     raw.columns = [str(c).strip() for c in raw.columns]
     handler._selection_ref = sel
 
@@ -579,6 +581,7 @@ def _run_elisa_impl(book: Any) -> None:
     sample_df = _select_sample_data(book, sheet)
     if sample_df is None:
         return
+    config.data_sha256 = str(sample_df.attrs.get(_FINGERPRINT_ATTR, ""))
 
     # 4. Back-calculate: sample OD → concentration within the standards
     calculation = back_calculate_frame(fit, sample_df)
@@ -678,6 +681,26 @@ def _run_elisa_impl(book: Any) -> None:
         + (f" | {calculation.note()}" if calculation.note() else "")
         + (f" | {layout_notice(fig)}" if layout_notice(fig) else "")
     )
+
+
+_FINGERPRINT_ATTR = "xstars_data_sha256"
+
+
+def _frame_fingerprint(raw: pd.DataFrame) -> str:
+    """The data fingerprint of a range read with ``header=1``, or "" if none.
+
+    Uses the frame already read, so Excel is not asked twice. An empty header
+    cell may already be the text "None"; it counts as empty. The result
+    matches the fingerprint XLUMEN computed for the table it copied (see
+    ``xstars.fingerprint``).
+    """
+    try:
+        header = [None if str(name) == "None" else name for name in raw.columns]
+        rows = [list(row) for row in raw.itertuples(index=False, name=None)]
+        return data_fingerprint([header, *rows])
+    except Exception:  # noqa: BLE001 - a figure without a fingerprint is fine
+        _ARTIFACT_LOGGER.debug("No data fingerprint for the selection", exc_info=True)
+        return ""
 
 
 def _has_label_column(df: pd.DataFrame) -> bool:
@@ -799,7 +822,8 @@ def _analysis_settings(book: Any, preset_type: ExperimentPreset | None = None):
         groups = handler.group_names(frame)
         label = f"{sel.sheet.name}!{sel.address}"
         return SelectionSummary(groups, handler.group_sizes(frame), label,
-                                labels is not None, (labels, frame, sel.sheet, sel),
+                                labels is not None,
+                                (labels, frame, sel.sheet, sel, handler.data_sha256),
                                 row_labels=[] if labels is None else list(labels),
                                 looks_ordinal=frame_looks_ordinal(frame))
 
@@ -840,8 +864,9 @@ def _analysis_settings(book: Any, preset_type: ExperimentPreset | None = None):
     config = dialog.show()
     if config is None or dialog.selected_payload is None:
         return None
-    labels, frame, sheet, sel = dialog.selected_payload
+    labels, frame, sheet, sel, data_sha256 = dialog.selected_payload
     handler._selection_ref = sel
+    config.data_sha256 = data_sha256
     return config, handler, labels, frame, sheet, sel
 
 
@@ -1098,6 +1123,7 @@ def _read_selection_auto(handler: DataHandler, book: Any, *, selection=None,
     sel = selection if selection is not None else book.selection
     if raw is None:
         raw = cast(pd.DataFrame, sel.options(pd.DataFrame, header=1, index=False).value)
+    handler.data_sha256 = _frame_fingerprint(raw)
     raw.columns = [str(c).strip() for c in raw.columns]
     handler._selection_ref = sel
 
@@ -1153,6 +1179,7 @@ def _run_quick_impl(book: Any) -> None:
                                           raw=raw_frames.pop(id(sel), None))
     handler.validate(df_wide)
     config, repeated = quick_run_config(handler.group_names(df_wide), labels)
+    config.data_sha256 = handler.data_sha256
     handler.config = config
     if _run_labeled(book, sheet, handler, labels, df_wide, config, quick=repeated):
         return
@@ -1796,6 +1823,10 @@ def run_figure_setting(command: str) -> None:
     The macOS add-in calls this through RunPython with the control's id; the
     Windows add-in runs the same-named wrapper below through xstars.exe.
     """
+    if command == "run_data_check":
+        # The Data Check button shares the add-ins' run-by-id callback.
+        run_data_check()
+        return
     book = xw.Book.caller()
     try:
         from .figure_settings import apply_figure_setting
@@ -2091,9 +2122,12 @@ def _select_sample_data_macos(book: Any, sheet) -> pd.DataFrame | None:
     if picked is None:
         return None
     _rng, raw = picked
+    fingerprint = _frame_fingerprint(raw)
     for col in raw.columns:
         raw[col] = pd.to_numeric(raw[col], errors="coerce")
-    return raw.dropna(how="all").reset_index(drop=True)
+    samples = raw.dropna(how="all").reset_index(drop=True)
+    samples.attrs[_FINGERPRINT_ATTR] = fingerprint
+    return samples
 
 
 def _select_sample_data(book: Any, sheet) -> pd.DataFrame | None:
@@ -2118,12 +2152,73 @@ def _select_sample_data(book: Any, sheet) -> pd.DataFrame | None:
     try:
         rng = sheet.range(result.Address)
         raw = rng.options(pd.DataFrame, header=1, index=False).value
+        fingerprint = _frame_fingerprint(raw)
         raw.columns = [str(c).strip() for c in raw.columns]
         for col in raw.columns:
             raw[col] = pd.to_numeric(raw[col], errors="coerce")
-        return raw.dropna(how="all").reset_index(drop=True)
+        samples = raw.dropna(how="all").reset_index(drop=True)
+        samples.attrs[_FINGERPRINT_ATTR] = fingerprint
+        return samples
     except Exception:
         return None
+
+
+def run_data_check() -> None:
+    """Data Check tool: look over the selected table for repeated groups or values."""
+    book = xw.Book.caller()
+    try:
+        _run_data_check_impl(book)
+    except _USER_ERRORS as exc:
+        _show_error(book, str(exc))
+    except Exception:
+        _show_error(book, traceback.format_exc(), is_unexpected=True)
+
+
+def _run_data_check_impl(book: Any) -> None:
+    """Report only: nothing is written to the sheet and no statistics are run."""
+    raw_frames: dict[int, pd.DataFrame] = {}
+    sel = _read_valid_selection(book)
+    if sel is None:
+        sel = _prompt_data_range(book, book.sheets.active, "XSTARS Data Check",
+                                 "Select data with headers (A1:C6):", raw_frames=raw_frames)
+    if sel is None:
+        return
+    handler = DataHandler()
+    _labels, df_wide = _read_selection_auto(handler, book, selection=sel,
+                                            raw=raw_frames.pop(id(sel), None))
+    handler.validate(df_wide)
+    findings = integrity.check_frame(df_wide)
+    book.app.status_bar = f"XSTARS: {integrity.summary(findings)}"
+    _show_message(book, integrity.report(findings),
+                  warning=any(f.level == integrity.WARNING for f in findings))
+
+
+def _show_message(book: Any, text: str, *, warning: bool = False) -> None:
+    """A plain message box (Tk, or Excel's own when Tk is unavailable)."""
+    root = None
+    try:
+        import tkinter as tk
+        from tkinter import messagebox
+
+        root = tk.Tk()
+        root.withdraw()
+        try:
+            root.attributes("-topmost", True)
+        except Exception as exc:
+            _ARTIFACT_LOGGER.debug("Tk topmost hint unavailable: %s", exc)
+        show = messagebox.showwarning if warning else messagebox.showinfo
+        show("XSTARS Data Check", text, parent=root)
+    except Exception:
+        try:
+            book.app.macro("MsgBox")(text, 48 if warning else 64, "XSTARS Data Check")
+        except Exception as exc:
+            _ARTIFACT_LOGGER.debug("Message box unavailable: %s", exc)
+    finally:
+        if root is not None:
+            try:
+                root.destroy()
+            except Exception as exc:
+                _ARTIFACT_LOGGER.debug("Tk root cleanup failed: %s", exc)
 
 
 def run_transform_only() -> None:
