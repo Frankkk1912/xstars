@@ -131,7 +131,7 @@ def export_figure(fig: Figure, path: str, dpi: int = 300) -> None:
     The file gets the figure's provenance and data fingerprint (see
     ``xstars.provenance``), and vector formats keep their text editable.
     """
-    options = {**canvas_export_options(fig, dpi), **savefig_options(fig, path)}
+    options = {**_canvas_bounds(fig, dpi), **savefig_options(fig, path)}
     # Older figures name no font, so the global settings must hold still.
     with STYLE_LOCK:
         try:
@@ -145,7 +145,15 @@ def export_figure(fig: Figure, path: str, dpi: int = 300) -> None:
 
 
 def canvas_export_options(fig: Figure, dpi: int = 200) -> dict[str, Any]:
-    """Explicit full-canvas bounds, including for xlwings' figure adapter."""
+    """``savefig`` options for the PNG xlwings writes for a worksheet picture.
+
+    The full canvas, plus the figure's fingerprint and provenance in PNG text
+    chunks (from 1.7), which Excel keeps inside the workbook.
+    """
+    return {**_canvas_bounds(fig, dpi), **savefig_options(fig, "picture.png")}
+
+
+def _canvas_bounds(fig: Figure, dpi: int) -> dict[str, Any]:
     # A Bbox also defeats a caller's global savefig.bbox='tight'. None would
     # fall back to that rcParam, and xlwings defaults to tight cropping.
     return {"bbox_inches": fig.bbox_inches, "dpi": dpi}

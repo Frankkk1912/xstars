@@ -209,3 +209,17 @@ def test_excel_read_frame_matches_the_xlumen_copy():
     assert _frame_fingerprint(raw) == fingerprint(copied)
     raw.columns = ["None", "A", "B"]  # an empty header cell after str()
     assert _frame_fingerprint(raw) == fingerprint("\tA\tB\np-AKT\t12345.6789\t0.3\nGAPDH\t2\t1\n")
+
+
+def test_worksheet_pictures_carry_the_fingerprint(tmp_path):
+    """The PNG xlwings writes for sheet.pictures.add (Excel keeps its text chunks)."""
+    from xstars.plot_engine import canvas_export_options
+
+    result = api.analyze(WB_TABLE, "wb")
+    figure = result.analyses[0].figure
+    path = tmp_path / "picture.png"
+    figure.savefig(path, **canvas_export_options(figure))  # what xlwings does
+    with Image.open(path) as image:
+        text = image.text
+    assert text[METADATA_KEY] == result.fingerprint
+    assert parse_metadata_text(text["Description"])["provenance"]["preset"] == "wb"

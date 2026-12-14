@@ -24,6 +24,7 @@ pytest.importorskip("tkinter")
 
 from xstars import main
 from xstars.config import PrismConfig
+from xstars.fingerprint import data_fingerprint
 
 CORE_ENTRY_POINTS = {
     "run": "_run_impl",
@@ -145,12 +146,13 @@ def test_quick_run_writes_stats_below_selection_and_inserts_named_picture():
     figure, = sheet.pictures.add.call_args.args
     kwargs = sheet.pictures.add.call_args.kwargs
     assert figure is not None
-    assert kwargs == {
-        "name": "XSTARS_Plot_1",
-        "left": 120.0,
-        "top": 240.0,
-        "export_options": {"bbox_inches": figure.bbox_inches, "dpi": 200},
-    }
+    options = kwargs.pop("export_options")
+    assert kwargs == {"name": "XSTARS_Plot_1", "left": 120.0, "top": 240.0}
+    assert options["bbox_inches"] is figure.bbox_inches and options["dpi"] == 200
+    # The picture's PNG carries the selection's fingerprint (from 1.7).
+    assert options["metadata"]["xstars-data-sha256"] == data_fingerprint(
+        [["Control", "Treatment"], [1.0, 2.0], [1.1, 2.1], [0.9, 1.9]]
+    )
     assert (11, 3) in ranges  # the picture's anchor
     assert str(book.app.status_bar).startswith("XSTARS: ")
 
