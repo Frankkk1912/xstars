@@ -2,8 +2,10 @@
 
 From 1.7.0 every figure file XSTARS saves (dialog export, ribbon Export, WPS
 export, `xstars.api.save_figure`) carries the data fingerprint and a
-provenance record. Pictures inserted into the worksheet are not files and
-carry nothing.
+provenance record. So does the PNG of each picture XSTARS inserts into the
+worksheet (the PNG text chunks below): Excel keeps it inside the workbook
+(`xl/media/*.png`), and copying the picture out of Excel may or may not keep
+it, depending on the app.
 
 ## Text block
 
