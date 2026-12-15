@@ -57,6 +57,11 @@ COMPONENT_PACKAGE_NAME = "XSTARS-component.pkg"
 PAYLOAD_ARCHIVE_NAME = "XSTARS-payload.tar.gz"
 XLWINGS_CONF_NAME = "xlwings.conf"
 STAGING_MANIFEST_NAME = "manifest.json"
+# Must match xstars/_macos_import_guard.py (PTH_NAME, PTH_LINE); a test checks.
+IMPORT_GUARD_PTH_NAME = "xstars-macos-import-guard.pth"
+IMPORT_GUARD_PTH_LINE = (
+    "import xstars._macos_import_guard as _xstars_guard; _xstars_guard.install()\n"
+)
 STAGING_HASH_PATHS = (
     "bin/XSTARS.xlam",
     "bin/XSTARS_mac.xlsm",
@@ -398,6 +403,30 @@ def install_project(
     )
 
 
+def install_import_guard(python_dir: Path) -> list[Path]:
+    """Load xstars._macos_import_guard at runtime start via a .pth file.
+
+    Without it the first RunPython call lists Excel's startup folder (which
+    xlwings puts on sys.path) and macOS asks to let Excel access data from
+    other apps; Python waits until the alert is answered.
+    """
+    written = []
+    for site_packages in sorted(python_dir.glob("lib/python*/site-packages")):
+        if not (site_packages / "xstars").is_dir():
+            continue
+        target = site_packages / IMPORT_GUARD_PTH_NAME
+        try:
+            target.write_text(IMPORT_GUARD_PTH_LINE, encoding="utf-8")
+        except OSError as exc:
+            raise BuildError(f"cannot write {target}: {exc}") from exc
+        written.append(target)
+    if not written:
+        raise BuildError(
+            f"no site-packages with xstars under {python_dir} for the import guard"
+        )
+    return written
+
+
 def find_xlwings_applescript(python_dir: Path) -> Path:
     """Locate the versioned AppleScript shipped by the installed xlwings wheel."""
     candidates = {
@@ -634,6 +663,8 @@ def read_staged_xstars_version(staging_dir: Path) -> str:
             "prefix = os.path.realpath(sys.prefix); "
             "source = os.path.realpath(xstars.__file__); "
             "assert os.path.commonpath([prefix, source]) == prefix, source; "
+            "assert any(type(hook).__module__ == 'xstars._macos_import_guard' "
+            "for hook in sys.path_hooks), 'import guard is not active'; "
             "print(xstars.__version__)"
         ),
     ]
@@ -753,6 +784,7 @@ def assemble_staging(
         xlwings_requirement=pinned_xlwings_requirement(assets_dir),
         runner=runner,
     )
+    install_import_guard(python_dir)
     applescript = find_xlwings_applescript(python_dir)
     bridge_version = validate_xlwings_versions(
         applescript, assets_dir / "XSTARS_mac.xlsm"
