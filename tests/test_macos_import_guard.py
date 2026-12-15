@@ -36,29 +36,38 @@ def test_build_script_writes_the_same_pth_as_the_module():
     assert guard.PTH_LINE.count("\n") == 1
 
 
+def _p(*parts: str) -> str:
+    """A path in this OS's spelling (the guard runs on macOS; CI also runs Windows)."""
+    return os.path.join(os.sep, *parts)
+
+
+HOME = _p("Users", "frank")
+OFFICE = os.path.join(
+    HOME, "Library", "Group Containers", "UBF8T346G9.Office",
+    "User Content.localized", "Startup.localized", "Excel",
+)
+
+
 def test_protected_paths():
-    roots = guard.protected_roots("/Users/frank")
-    office = (
-        "/Users/frank/Library/Group Containers/UBF8T346G9.Office/User Content.localized/"
-        "Startup.localized/Excel"
-    )
-    assert guard.is_protected(office, roots)
-    assert guard.is_protected(office + "/XSTARS.zip", roots)
-    assert guard.is_protected("/Users/frank/Library/Containers/com.microsoft.Excel/Data", roots)
-    assert guard.is_protected("/Users/frank/library/group containers/x", roots)  # case
-    assert guard.is_protected("/Users/frank/Library/Group Containers", roots)
+    roots = guard.protected_roots(HOME)
+    lib = os.path.join(HOME, "Library")
+    assert guard.is_protected(OFFICE, roots)
+    assert guard.is_protected(os.path.join(OFFICE, "XSTARS.zip"), roots)
+    assert guard.is_protected(os.path.join(lib, "Containers", "com.microsoft.Excel", "Data"), roots)
+    assert guard.is_protected(os.path.join(HOME, "library", "group containers", "x"), roots)
+    assert guard.is_protected(os.path.join(lib, "Group Containers"), roots)
     for path in (
-        "/",
-        "/Book1.zip",
+        os.sep,
+        _p("Book1.zip"),
         "",
-        "/Users/frank/Documents/data",
-        "/Users/frank/Library/Group Containers Old/x",
-        "/Users/frank/Library/Application Support/XSTARS/python/lib/python3.12",
-        "/Users/other/Library/Group Containers/x",
+        os.path.join(HOME, "Documents", "data"),
+        os.path.join(lib, "Group Containers Old", "x"),
+        os.path.join(lib, "Application Support", "XSTARS", "python", "lib", "python3.12"),
+        _p("Users", "other", "Library", "Group Containers", "x"),
     ):
         assert not guard.is_protected(path, roots), path
     assert not guard.is_protected(None, roots)
-    assert not guard.is_protected(b"/Users/frank/Library/Containers/x", roots)
+    assert not guard.is_protected(os.fsencode(os.path.join(lib, "Containers", "x")), roots)
 
 
 def test_install_is_macos_only_and_idempotent(monkeypatch):
@@ -67,14 +76,14 @@ def test_install_is_macos_only_and_idempotent(monkeypatch):
     before = list(sys.path_hooks)
     assert guard.install(platform="win32") is False
     assert sys.path_hooks == before
-    assert guard.install(platform="darwin", home="/Users/frank") is True
-    assert guard.install(platform="darwin", home="/Users/frank") is True
+    assert guard.install(platform="darwin", home=HOME) is True
+    assert guard.install(platform="darwin", home=HOME) is True
     assert len(sys.path_hooks) == len(before) + 1
     hook = sys.path_hooks[0]
-    finder = hook("/Users/frank/Library/Group Containers/UBF8T346G9.Office/Excel")
+    finder = hook(OFFICE)
     assert finder.find_spec("xstars") is None
     try:
-        hook("/usr/lib/python3")
+        hook(_p("usr", "lib", "python3"))
     except ImportError:
         pass
     else:  # pragma: no cover
