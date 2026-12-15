@@ -389,6 +389,7 @@ def test_assemble_staging_installs_non_editably_and_gathers_assets(
     (applescript.parent / "xlwings_custom_addin.bas").write_text(
         "fake custom-addin bridge", encoding="utf-8"
     )
+    (site_packages / "xstars").mkdir()
 
     assets = tmp_path / "assets"
     assets.mkdir()
@@ -430,6 +431,8 @@ def test_assemble_staging_installs_non_editably_and_gathers_assets(
     assert (layout.bin / "XSTARS.xlam").read_bytes() == b"xlam"
     assert (layout.bin / "XSTARS_mac.xlsm").read_bytes() == b"xlsm"
     assert (layout.bin / "xlwings.applescript").read_text() == "fake AppleScript"
+    guard = site_packages / "xstars-macos-import-guard.pth"
+    assert guard.read_text(encoding="utf-8").startswith("import xstars._macos_import_guard")
     assert commands[0] == (str(python_executable), "-m", "pip", "--version")
     install = commands[1]
     # xlwings must be pinned to the bridge version before the repo root
