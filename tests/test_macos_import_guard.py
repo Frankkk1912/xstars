@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import os
 import subprocess
 import sys
@@ -13,14 +14,24 @@ from xstars import _macos_import_guard as guard
 INSTALLER = Path(__file__).resolve().parents[1] / "installer" / "mac"
 
 
+def _build_script_constant(name: str) -> str:
+    """Read a string constant from build_pkg.py without importing it.
+
+    The build script needs installer-only packages (defusedxml, oletools) that
+    the plain test jobs don't install.
+    """
+    tree = ast.parse((INSTALLER / "build_pkg.py").read_text(encoding="utf-8"))
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and any(
+            isinstance(target, ast.Name) and target.id == name for target in node.targets
+        ):
+            return ast.literal_eval(node.value)
+    raise AssertionError(f"{name} not found in build_pkg.py")
+
+
 def test_build_script_writes_the_same_pth_as_the_module():
-    sys.path.insert(0, str(INSTALLER))
-    try:
-        import build_pkg
-    finally:
-        sys.path.remove(str(INSTALLER))
-    assert build_pkg.IMPORT_GUARD_PTH_NAME == guard.PTH_NAME
-    assert build_pkg.IMPORT_GUARD_PTH_LINE == guard.PTH_LINE
+    assert _build_script_constant("IMPORT_GUARD_PTH_NAME") == guard.PTH_NAME
+    assert _build_script_constant("IMPORT_GUARD_PTH_LINE") == guard.PTH_LINE
     assert guard.PTH_LINE.startswith("import ")  # site.py only runs lines that do
     assert guard.PTH_LINE.count("\n") == 1
 
