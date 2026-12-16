@@ -65,3 +65,23 @@ def test_committed_workbook_matches_the_builder():
         for block in spec.blocks:
             assert block.title in values
             assert set(block.header) <= values
+
+
+DATA_CHECK_CASES = [
+    pytest.param(block, id=f"{sheet.name}: {block.title}")
+    for sheet in BUILDER.SHEETS
+    for block in sheet.blocks
+    if block.findings is not None
+]
+
+
+@pytest.mark.parametrize("block", DATA_CHECK_CASES)
+def test_data_check_example_finds_what_it_promises(block):
+    from xstars.integrity import check_frame
+
+    frame = pd.DataFrame(block.rows, columns=block.header)
+    assert [f.kind for f in check_frame(frame)] == block.findings
+
+
+def test_there_are_data_check_examples():
+    assert DATA_CHECK_CASES

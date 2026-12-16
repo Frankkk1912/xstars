@@ -85,9 +85,25 @@ def _register_artifact_best_effort(
     renderer_kind: artifacts.RendererKind = artifacts.RendererKind.PLOT_ENGINE,
     renderer_params: dict | None = None,
 ) -> bool:
-    """Register one inserted picture without ever blocking the generation flow."""
+    """Register one inserted picture without ever blocking the generation flow.
+
+    The payload is stored under the workbook path, sheet and picture name
+    (saved workbooks; what macOS export uses). On Windows it is also stored
+    under a random tag written into the picture itself, so Export finds it
+    whether or not the workbook was saved when the chart was drawn.
+    """
     global _LAST_ARTIFACT_DIAGNOSTIC
+    tagged = False
     try:
+        if sys.platform == "win32":
+            tagged = _tag_picture_with_payload(
+                picture,
+                dataframe,
+                config,
+                stats_result,
+                renderer_kind=renderer_kind,
+                renderer_params=renderer_params,
+            )
         sheet_name = getattr(sheet, "name", None)
         if not isinstance(sheet_name, str) or not sheet_name.strip():
             raise ValueError(
@@ -110,24 +126,92 @@ def _register_artifact_best_effort(
             renderer_params=renderer_params,
         )
         artifacts.save_artifact(payload)
-    except Exception as exc:
+    except _UnsavedWorkbookError as exc:
+        if tagged:  # Windows export uses the tag; nothing is missing
+            _LAST_ARTIFACT_DIAGNOSTIC = None
+            return True
         _LAST_ARTIFACT_DIAGNOSTIC = f"{type(exc).__name__}: {exc}"
         # An unsaved workbook is a normal state, not a failure. Log it below
         # WARNING: xlwings on macOS shows any stderr output as an Error box,
         # and Export already tells the user to save and regenerate.
-        level = (
-            logging.INFO
-            if isinstance(exc, _UnsavedWorkbookError)
-            else logging.WARNING
-        )
-        _ARTIFACT_LOGGER.log(
-            level,
+        _ARTIFACT_LOGGER.info(
             "Chart inserted, but rebuild artifact registration failed: %s",
             _LAST_ARTIFACT_DIAGNOSTIC,
         )
         return False
+    except Exception as exc:
+        _LAST_ARTIFACT_DIAGNOSTIC = f"{type(exc).__name__}: {exc}"
+        _ARTIFACT_LOGGER.warning(
+            "Chart inserted, but rebuild artifact registration failed: %s",
+            _LAST_ARTIFACT_DIAGNOSTIC,
+        )
+        return tagged
     _LAST_ARTIFACT_DIAGNOSTIC = None
     return True
+
+
+# Windows: each XSTARS picture carries a random tag in its Title (kept in the
+# .xlsx, not shown in Excel's Alt Text pane) that names its rebuild payload.
+# The tag is unique per inserted picture, so a payload can never be applied
+# to another chart, and it survives Save, Save As, a sheet rename and copying
+# the picture: a copy is the same chart.
+_REBUILD_TAG_PREFIX = "xstars-rebuild:"
+_REBUILD_TAG_SCOPE = "picture-tag"
+_REBUILD_TAG_RE = re.compile(r"^xstars-rebuild:([0-9a-f]{32})$")
+
+
+def _tag_identity(token: str) -> artifacts.ArtifactIdentity:
+    return artifacts.ArtifactIdentity(
+        workbook=_REBUILD_TAG_SCOPE, sheet=_REBUILD_TAG_SCOPE, picture=token
+    )
+
+
+def _tag_picture_with_payload(
+    picture,
+    dataframe: pd.DataFrame,
+    config: PrismConfig,
+    stats_result=None,
+    *,
+    renderer_kind: artifacts.RendererKind = artifacts.RendererKind.PLOT_ENGINE,
+    renderer_params: dict | None = None,
+) -> bool:
+    """Store a payload under a new tag and write the tag into *picture* (Windows)."""
+    import uuid
+
+    token = uuid.uuid4().hex
+    try:
+        # xlwings' picture.api is Excel's legacy Picture; Title is on its shape.
+        shape_range = picture.api.ShapeRange
+    except Exception as exc:
+        _ARTIFACT_LOGGER.warning("Could not tag the chart for export: %s", exc)
+        return False
+    try:
+        payload = artifacts.build_payload(
+            _tag_identity(token),
+            dataframe,
+            config,
+            stats_result,
+            renderer_kind=renderer_kind,
+            renderer_params=renderer_params,
+        )
+        artifacts.save_artifact(payload)
+        shape_range.Title = f"{_REBUILD_TAG_PREFIX}{token}"
+    except Exception as exc:
+        _ARTIFACT_LOGGER.warning("Could not tag the chart for export: %s", exc)
+        with suppress(Exception):
+            artifacts.invalidate_artifact(_tag_identity(token))
+        return False
+    return True
+
+
+def _picture_tag_identity(shape) -> artifacts.ArtifactIdentity | None:
+    """The tag identity written into a COM shape's Title, if any."""
+    try:
+        title = shape.Title
+    except Exception:
+        return None
+    match = _REBUILD_TAG_RE.match(title.strip()) if isinstance(title, str) else None
+    return _tag_identity(match.group(1)) if match else None
 
 
 def _write_transformed_data(
@@ -1528,16 +1612,26 @@ def _show_export_dialog() -> tuple[str, int] | None:
 
 
 def _export_artifact_picture(
-    book: Any, sheet, picture, save_path: str, dpi: int
+    book: Any,
+    sheet,
+    picture,
+    save_path: str,
+    dpi: int,
+    identity: artifacts.ArtifactIdentity | None = None,
 ) -> None:
-    """Atomically rebuild and export one artifact-backed macOS picture."""
+    """Atomically rebuild and export one artifact-backed picture.
+
+    The payload is found by *identity* when given (Windows), else by the
+    workbook path, sheet and picture name (macOS).
+    """
     import tempfile
     from pathlib import Path
 
     target = Path(save_path)
     temp_path: Path | None = None
     try:
-        identity = _artifact_identity_for_picture(book, sheet, picture)
+        if identity is None:
+            identity = _artifact_identity_for_picture(book, sheet, picture)
         payload = artifacts.load_artifact(identity)
         try:
             fig = artifacts.rebuild_figure(payload)
@@ -1602,6 +1696,7 @@ def _run_export_impl(book: Any) -> None:
 
     from pathlib import Path
 
+    as_shown = 0  # XSTARS charts exported without their data (Windows)
     for i, shape in enumerate(shapes):
         if len(shapes) == 1:
             save_path = path
@@ -1616,43 +1711,72 @@ def _run_export_impl(book: Any) -> None:
                 _show_error(book, exc.user_message)
                 return
         else:
-            target = _windows_artifact_picture(book, shape)
-            if target is not None:
-                sheet, picture = target
+            identity = _windows_artifact_identity(book, shape)
+            if identity is not None:
                 try:
-                    _export_artifact_picture(book, sheet, picture, save_path, dpi)
+                    _export_artifact_picture(
+                        book, None, None, save_path, dpi, identity=identity
+                    )
                     continue
                 except artifacts.ArtifactError as exc:
                     _ARTIFACT_LOGGER.warning(
                         "Artifact export failed, exporting the picture as shown: %s",
                         exc,
                     )
+            if _shape_name(shape).startswith("XSTARS_"):
+                as_shown += 1
             _export_shape_highres(shape, save_path, dpi)
 
-    _set_status_bar_safely(book, f"XSTARS: Exported to {path} ({dpi} DPI)")
+    status = f"XSTARS: Exported to {path} ({dpi} DPI)"
+    if as_shown:
+        status += (
+            ". Exported as shown, without the data fingerprint: "
+            "run the analysis again to redraw the chart."
+        )
+    _set_status_bar_safely(book, status)
 
 
-def _windows_artifact_picture(book: Any, shape) -> tuple[Any, Any] | None:
-    """The sheet and xlwings picture behind a selected XSTARS chart, if rebuildable.
+def _shape_name(shape) -> str:
+    try:
+        name = shape.Name
+    except Exception:
+        return ""
+    return name if isinstance(name, str) else ""
+
+
+def _windows_artifact_identity(book: Any, shape) -> artifacts.ArtifactIdentity | None:
+    """The payload identity behind a selected XSTARS chart, if it can be rebuilt.
 
     Rebuilding from the saved payload gives the same file as on macOS and WPS:
     full resolution, vector SVG/PDF, and the data fingerprint and provenance.
-    Other pictures (or charts without a payload, e.g. in an unsaved workbook)
-    return None and are exported as shown on screen.
+    Charts drawn by 1.7.0 carry a tag (see ``_tag_picture_with_payload``);
+    older ones are found by the saved workbook's path, sheet and name. Other
+    pictures, and charts without a payload, return None and are exported as
+    shown on screen.
     """
-    name = getattr(shape, "Name", None)
-    if not isinstance(name, str) or not name.startswith("XSTARS_"):
-        return None
+    identity = _picture_tag_identity(shape)
+    if identity is None:
+        name = _shape_name(shape)
+        if not name.startswith("XSTARS_"):
+            return None
+        try:
+            parent = getattr(shape, "Parent", None)
+            sheet_name = getattr(parent, "Name", None)
+            sheet = (
+                book.sheets[sheet_name]
+                if isinstance(sheet_name, str)
+                else book.sheets.active
+            )
+            identity = _artifact_identity_for_picture(book, sheet, sheet.pictures[name])
+        except Exception as exc:  # unsaved workbook, renamed sheet ...
+            _ARTIFACT_LOGGER.info("No rebuild payload for %s: %s", name, exc)
+            return None
     try:
-        parent = getattr(shape, "Parent", None)
-        sheet_name = getattr(parent, "Name", None)
-        sheet = book.sheets[sheet_name] if isinstance(sheet_name, str) else book.sheets.active
-        picture = sheet.pictures[name]
-        artifacts.load_artifact(_artifact_identity_for_picture(book, sheet, picture))
-    except Exception as exc:  # no payload, unsaved workbook, renamed sheet ...
-        _ARTIFACT_LOGGER.info("No rebuild payload for %s: %s", name, exc)
+        artifacts.load_artifact(identity)
+    except Exception as exc:
+        _ARTIFACT_LOGGER.info("No rebuild payload for %s: %s", _shape_name(shape), exc)
         return None
-    return sheet, picture
+    return identity
 
 
 def about_text() -> str:

@@ -174,7 +174,11 @@ def test_unsaved_workbook_registration_is_skipped_with_diagnostic(tmp_path):
     ):
         main._workbook_artifact_identifier(book)
 
-    with patch.object(artifacts, "DEFAULT_ARTIFACT_ROOT", tmp_path):
+    # macOS keeps no payload for unsaved workbooks (Windows tags the picture).
+    with (
+        patch.object(artifacts, "DEFAULT_ARTIFACT_ROOT", tmp_path),
+        patch("xstars.main.sys.platform", "darwin"),
+    ):
         assert not main._register_artifact_best_effort(
             book, sheet, picture, picture.name, frame, PrismConfig()
         )

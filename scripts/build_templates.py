@@ -39,6 +39,8 @@ class Block:
     # (label, method) StatsEngine should report for the table as it stands,
     # with the config fields given; see tests/test_templates.py
     expected: list[tuple[dict, str]] = field(default_factory=list)
+    # Data Check finding kinds the text promises (None = not a Data Check example)
+    findings: list[str] | None = None
 
 
 @dataclass
@@ -195,7 +197,7 @@ def _sheets() -> list[Sheet]:
             "numbers, 0–4).",
             "3. Set Data type to Continuous to compare with ANOVA.",
         ],
-        h, r, new=True,
+        h, r,
         expected=[({}, "Kruskal-Wallis + Dunn"),
                   ({"data_type": "continuous"}, "One-way ANOVA + Dunnett")],
     )
@@ -209,7 +211,7 @@ def _sheets() -> list[Sheet]:
             "Scores in steps of 0.5 count too.",
             "Run Analysis → OK: Mann-Whitney.",
         ],
-        h, r, new=True,
+        h, r,
         expected=[({}, "Mann-Whitney U")],
     )
     h, r = _columns({"Control": [12, 15, 9], "Treatment": [30, 27, 33]})
@@ -220,7 +222,7 @@ def _sheets() -> list[Sheet]:
             "so they stay continuous: Unpaired t-test.",
             "Data type → Ordinal (scores) forces the rank tests.",
         ],
-        h, r, new=True,
+        h, r,
         expected=[({}, "Unpaired t-test"),
                   ({"data_type": "ordinal"}, "Mann-Whitney U")],
     )
@@ -229,7 +231,7 @@ def _sheets() -> list[Sheet]:
         "Scores and grades get the rank tests. Values look like scores when "
         "all are whole numbers or halves, there are at most 10 different "
         "values, and at least half of them repeat another one.",
-        [scores, halves, counts], new=True,
+        [scores, halves, counts],
     ))
 
     h, r = _columns({
@@ -250,13 +252,56 @@ def _sheets() -> list[Sheet]:
             "5. Run Analysis → Theme shows the same four choices.",
             "6. Reset Settings goes back to all the defaults.",
         ],
-        h, r, new=True,
+        h, r,
         expected=[({}, "One-way ANOVA + Dunnett")],
     )
     sheets.append(Sheet(
         "Figure Look",
         "The Figure group on the ribbon changes how the next figures look.",
-        [look], new=True,
+        [look],
+    ))
+
+    clean = Block(
+        "Nothing to report",
+        [
+            "1. Select the table → Tools → Data Check.",
+            "2. \"No repeated groups or values found.\"",
+            "The check changes nothing in the sheet and no",
+            "statistics; an analysis does not run it.",
+        ],
+        *_columns({"Control": CONTROL, "Drug_A": TREATMENT_A, "Drug_B": TREATMENT_B}),
+        new=True,
+        findings=[],
+    )
+    reordered = Block(
+        "Pasted twice, in another order",
+        [
+            "Drug_B holds Drug_A's eight values, shuffled.",
+            "Data Check: \"Drug_A and Drug_B hold the same 8 values",
+            "in a different order.\" Compare with the lab record.",
+        ],
+        *_columns({"Control": CONTROL, "Drug_A": TREATMENT_A,
+                   "Drug_B": [14.2, 13.5, 14.6, 12.8, 15.0, 13.1, 14.4, 13.9]}),
+        new=True,
+        findings=["reordered"],
+    )
+    offset = Block(
+        "One group = another + a constant",
+        [
+            "Drug_B is Drug_A + 1.5 in every row.",
+            "Data Check: \"Drug_B = Drug_A + 1.5 in every row.\"",
+            "It finds × a constant too, also after rounding.",
+        ],
+        *_columns({"Control": CONTROL, "Drug_A": TREATMENT_A,
+                   "Drug_B": [round(v + 1.5, 1) for v in TREATMENT_A]}),
+        new=True,
+        findings=["offset"],
+    )
+    sheets.append(Sheet(
+        "Data Check",
+        "Tools → Data Check looks for numbers that may have been entered "
+        "twice. A finding is a prompt to check the record, not a verdict.",
+        [clean, reordered, offset], new=True,
     ))
 
     h, r = ["Control", "Treatment_A", "Treatment_B"], [
@@ -412,16 +457,20 @@ RIBBON = [
     ("Tools", "Standard Curve", False,
      "Fits a 4PL or linear curve and back-calculates samples.",
      "拟合 4PL 或线性标准曲线并反算样本浓度。"),
+    ("Tools", "Data Check", True,
+     "Lists groups or rows that may be the same numbers entered twice.",
+     "查找可能录了两次的组或行（数据查重）。"),
     ("Tools", "Export Image", False,
-     "Saves the selected figure as PNG, TIFF, SVG or PDF, up to 1200 dpi.",
-     "把选中的图导出为 PNG、TIFF、SVG 或 PDF，最高 1200 dpi。"),
-    ("Figure", "Style", True,
+     ("Saves the selected figure as PNG, TIFF, SVG or PDF, up to 1200 dpi, "
+      "with the data fingerprint."),
+     "把选中的图导出为 PNG、TIFF、SVG 或 PDF，最高 1200 dpi，带数据指纹。"),
+    ("Figure", "Style", False,
      "Tint (default), Open, Solid; Frame On / Off adds or removes a box.",
      "浅色填充（默认）、空心、实心；Frame On / Off 加或去掉外框。"),
-    ("Figure", "Size", True,
+    ("Figure", "Size", False,
      "Paper, Standard (default), Slides: text, lines and points scale together.",
      "论文、标准（默认）、幻灯片：文字、线条和点一起缩放。"),
-    ("Figure", "Palette", True,
+    ("Figure", "Palette", False,
      "XSTARS (default), Colorblind, Gray, NPG, Lancet, NEJM.",
      "XSTARS（默认）、色盲友好、灰度、NPG、Lancet、NEJM。"),
     ("Figure", "Reset Settings", False,
@@ -439,6 +488,8 @@ SHEET_GUIDE = {
                "损伤、病理评分：Auto 自动改用秩和检验。"),
     "Figure Look": ("Style, Size and Palette from the ribbon.",
                     "用功能区的 Style、Size、Palette 改变图的外观。"),
+    "Data Check": ("Numbers that may have been entered twice.",
+                   "数据查重：可能录了两次的数字。"),
     "WB": ("Band intensity to fold change, with a reference protein.",
            "条带灰度到倍数变化，含内参蛋白。"),
     "qPCR": ("ΔCt, raw Ct, and several genes with a reference gene.",
@@ -458,7 +509,7 @@ STATISTICS = [
      ("Lists the tests by name for the number of groups and Paired; Auto shows "
      "its pick, e.g. Auto (One-way ANOVA)."),
      "直接写出检验名称，Auto 后面括号里是它会用的检验。"),
-    ("Data type", True,
+    ("Data type", False,
      ("Auto-detect (default), Continuous, Ordinal (scores). On scores Auto runs "
      "the rank tests and shows: \"Ordinal data detected, using rank tests. "
      "Set Data type to Continuous for ANOVA.\""),
@@ -565,16 +616,15 @@ def _start_here(ws) -> None:
 
     section(f"New in {VERSION}", "新功能")
     for label, en, zh in [
-        ("Figure menus", "Style, Size and Palette on the ribbon change the look of the next figure.",
-         "功能区新增 Style、Size、Palette 菜单，改变下一张图的外观。"),
-        ("Statistics tab", ("Its own tab in the settings window; the Test list names the "
-                            "tests, and scores get the rank tests."),
-         "设置窗口里单独的统计选项卡；Test 列表直接写检验名称，评分数据自动用秩和检验。"),
-        ("Paired lines", "With Paired ticked, each subject's values are joined by a line.",
-         "勾选 Paired 后，同一个体的数值用线连起来。"),
-        ("Layout", "Under the data: the figure, then the processed values, then the statistics.",
-         "结果写在数据下方：先图，再处理后的数据，最后是统计。"),
-        ("WPS", "The XSTARS tab in WPS matches Excel's.", "WPS 的 XSTARS 选项卡与 Excel 一致。"),
+        ("Data Check", "Tools → Data Check lists numbers that may have been entered twice.",
+         "Tools → Data Check 查找可能录了两次的数字。"),
+        ("Data fingerprint", ("Saved figures, and figures in the sheet, carry the fingerprint "
+                              "of their data table and how they were made; XLUMEN uses it."),
+         "保存的图和表格里的图都带有数据表指纹和出处，XLUMEN 据此认出图的来源。"),
+        ("Editable text", "Text in PDF and SVG files stays text, ready to edit in Illustrator.",
+         "PDF 和 SVG 里的文字可直接在 Illustrator 等软件里编辑。"),
+        ("Update notice", "A gray line in the settings window when a newer XSTARS is out.",
+         "有新版本时，设置窗口底部显示一行灰字提示。"),
     ]:
         item(label, en, zh, new=True)
 
