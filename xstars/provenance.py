@@ -26,6 +26,23 @@ from .fingerprint import METADATA_KEY, RULE
 
 PROVENANCE_KEY = "xstars-provenance"
 _ATTRIBUTE = "_xstars_provenance"
+# Where the table was selected (config fields and provenance keys alike).
+SOURCE_KEYS = ("source_workbook", "source_sheet", "source_range")
+
+
+def source_location(workbook: Any = "", sheet: Any = "", cell_range: Any = "") -> dict[str, str]:
+    """The three source fields for a selection, as ``PrismConfig`` takes them.
+
+    *workbook* is cut down to its file name: a folder path can hold a user
+    name and must not travel with a figure. ``$`` signs are dropped from the
+    range (``$A$1:$C$7`` becomes ``A1:C7``).
+    """
+    name = str(workbook or "").strip().replace("\\", "/").rsplit("/", 1)[-1]
+    return {
+        "source_workbook": name,
+        "source_sheet": str(sheet or "").strip(),
+        "source_range": str(cell_range or "").strip().replace("$", ""),
+    }
 
 
 def analysis_provenance(config: Any, stats_result: Any = None) -> dict[str, Any]:
@@ -41,6 +58,8 @@ def analysis_provenance(config: Any, stats_result: Any = None) -> dict[str, Any]
     if fp:
         info["data_sha256"] = fp
         info["fingerprint_rule"] = RULE
+    where = source_location(*(getattr(config, key, "") for key in SOURCE_KEYS))
+    info.update({key: value for key, value in where.items() if value})
     if stats_result is not None:
         selection = str(getattr(stats_result, "selection", "") or "")
         info["test"] = str(getattr(stats_result, "method", "") or "") or str(

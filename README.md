@@ -252,6 +252,8 @@ pip install "xstars[excel]"
 
 From 1.7.0, programs call XSTARS through `xstars.api` (stable within 1.x: `api.analyze(table, "wb", plot=False)`). See [the contract docs](docs/contract/README.md) for the public API, the data fingerprint saved figures carry, and the tests XLUMEN runs too.
 
+A saved figure can be traced back to its data without Excel: `xstars verify figure.png workbook.xlsx` reports the sheet and range that hold the figure's table, and `--search FOLDER` finds the workbook ([details](docs/contract/verify.md)).
+
 ---
 
 ## 📋 Data Format

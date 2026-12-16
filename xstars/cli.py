@@ -45,9 +45,15 @@ def main() -> None:
         raise SystemExit(_run_serve_mode(sys.argv[2:]))
     if mode == "worker":
         raise SystemExit(_run_worker_mode(sys.argv[2:]))
+    if mode == "verify":
+        # Reads files only: no Excel, no xlwings.
+        raise SystemExit(import_module("xstars.verify").main(sys.argv[2:]))
 
     if len(sys.argv) < 3:
-        raise SystemExit("Usage: xstars.exe <command> <workbook_path>")
+        raise SystemExit(
+            "Usage: xstars verify <figure> [workbook] [--search FOLDER]\n"
+            "       xstars <command> <workbook_path>   (used by the Excel add-in)"
+        )
 
     command = sys.argv[1].strip().strip('"').strip("'")
     workbook_path = sys.argv[2].strip().strip('"').strip("'")

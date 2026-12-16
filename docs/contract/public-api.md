@@ -25,6 +25,10 @@ api.save_figure(result.figure, "viability.pdf")
 | `data_check(table) -> list` | Groups or values that may have been entered twice ([data-check.md](data-check.md)); each finding has `kind`, `level`, `groups`, `text`, `rows`. Runs no statistics. |
 | `fingerprint(table) -> str` | Data fingerprint, rule `xstars-fp-1` ([data-fingerprint.md](data-fingerprint.md)). |
 | `save_figure(figure, path, dpi=300)` | Saves like the add-in: metadata ([figure-metadata.md](figure-metadata.md)) and editable text. |
+| `read_figure(path) -> FigureInfo` | The fingerprint and provenance a saved figure carries: `fingerprint` (`""` if none), `rule`, `provenance`, `source_workbook`, `source_sheet`, `source_range`. |
+| `verify_figure(figure, workbook, *, sheet=None, cell_range=None, time_limit=10.0) -> VerifyResult` | Whether the workbook file holds the figure's table, and where ([verify.md](verify.md)): `status`, `ok`, `matches` (each `sheet`, `range`), `pictures`, `complete`, `notes`, `figure`, `describe()`, `to_dict()`. Excel is not needed. |
+| `find_source(figure, folder, *, recursive=True, time_limit=5.0) -> list[VerifyResult]` | The workbooks under a folder with status `match` (first) or `changed`. |
+| `VerifyError` | Raised when a figure or workbook file cannot be read (a `ValueError`). |
 | `make_settings(settings=None, **options) -> PrismConfig` | Settings from built-in defaults (never the user's saved Excel settings). |
 | `version() -> str` | Installed XSTARS version. |
 | `API_VERSION`, `ANALYSIS_VERSION`, `FINGERPRINT_RULE`, `PRESETS` | Constants. |
@@ -55,6 +59,7 @@ Option names promised in 1.x:
 - Figure: `chart_type`, `error_bar`, `title`, `x_label`, `y_label`,
   `figure_style`, `figure_size`, `frame`, `journal_palette`, `show_ns`,
   `bracket_feet`, `annotation_format`, `hidden_comparisons`
+- Source record: `source_workbook`, `source_sheet`, `source_range`
 
 Other `PrismConfig` fields are accepted but may change.
 

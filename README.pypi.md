@@ -49,6 +49,13 @@ how they were made, and PDF/SVG text stays editable. Details:
 [docs/contract/public-api.md](https://github.com/Frankkk1912/xstars/blob/main/docs/contract/public-api.md).
 Depend on `xstars>=1.7,<2`.
 
+A saved figure can be traced back to its data without Excel:
+
+```bash
+xstars verify figure.png workbook.xlsx    # which sheet and range hold its table
+xstars verify figure.png --search ~/lab   # which workbook it came from
+```
+
 ## Links
 
 - Source and full documentation: https://github.com/Frankkk1912/xstars
