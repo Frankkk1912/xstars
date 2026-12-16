@@ -494,6 +494,7 @@ test("high-resolution export prefers pictureId and arbitrary Shapes use CopyPict
     });
   }, host.application);
 
+  host.application.ActiveWorkbook = { Name: " renamed.xlsx " };
   await context.window.XstarsWpsAddin.runExport();
   let copied = 0;
   currentShape = {
@@ -507,6 +508,8 @@ test("high-resolution export prefers pictureId and arbitrary Shapes use CopyPict
 
   assert.equal(bodies[0].export.pictureId, "XSTARS_20260831_abcdef123456");
   assert.equal(bodies[0].export.clipboard, false);
+  // The workbook's current name goes along, for the exported figure's record.
+  assert.equal(bodies[0].export.workbook, "renamed.xlsx");
   assert.equal(bodies[1].export.clipboard, true);
   assert.equal(bodies[1].export.format, "tiff");
   assert.equal(copied, 1);

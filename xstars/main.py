@@ -26,6 +26,7 @@ from .data_handler import DataHandler
 from .data_type import frame_looks_ordinal
 from .fingerprint import data_fingerprint
 from .plot_engine import PlotEngine, canvas_export_options, export_figure
+from .provenance import SOURCE_KEYS, set_source_workbook, source_location
 from .stats_engine import StatsEngine
 from .ui_dialog import SettingsDialog, SelectionSummary, TransformOnlyDialog
 
@@ -71,6 +72,51 @@ def _workbook_artifact_identifier(book: Any) -> str:
     ):
         return f"path:{os.path.abspath(os.path.expanduser(fullname.strip()))}"
     raise _UnsavedWorkbookError(_UNSAVED_WORKBOOK_ARTIFACT_MESSAGE)
+
+
+def _saved_workbook_name(book: Any) -> str:
+    """The workbook's file name, or "" while it has never been saved.
+
+    An unsaved workbook is called "Book1" by Excel, which names no file, so
+    it is left out of a figure's source record.
+    """
+    fullname = getattr(book, "fullname", None)
+    if not isinstance(fullname, str):
+        return ""
+    folder, _, name = fullname.strip().replace("\\", "/").rpartition("/")
+    return name if folder else ""
+
+
+def _selection_source(sel: Any) -> dict[str, str]:
+    """Workbook file name, sheet and A1 range of *sel*; blanks where unknown."""
+    try:
+        sheet = sel.sheet
+        return source_location(
+            _saved_workbook_name(getattr(sheet, "book", None)), sheet.name, sel.address
+        )
+    except Exception:  # noqa: BLE001 - a figure without a source record is fine
+        _ARTIFACT_LOGGER.debug("No source location for the selection", exc_info=True)
+        return source_location()
+
+
+def _set_source(config: PrismConfig, source: Any) -> None:
+    """Record where the analyzed table was selected (see ``_selection_source``)."""
+    if not isinstance(source, dict):
+        source = _selection_source(source)
+    for key in SOURCE_KEYS:
+        setattr(config, key, str(source.get(key, "") or ""))
+
+
+def _refresh_source_workbook(fig: Any, book: Any) -> None:
+    """Give an exported figure the workbook's current file name.
+
+    The figure's record was made when the chart was drawn; the workbook may
+    have been saved or renamed since.
+    """
+    try:
+        set_source_workbook(fig, _saved_workbook_name(book))
+    except Exception:  # noqa: BLE001 - export must not fail over the record
+        _ARTIFACT_LOGGER.debug("Source workbook name not refreshed", exc_info=True)
 
 
 def _register_artifact_best_effort(
@@ -683,6 +729,7 @@ def _run_elisa_impl(book: Any) -> None:
     if sample_df is None:
         return
     config.data_sha256 = str(sample_df.attrs.get(_FINGERPRINT_ATTR, ""))
+    _set_source(config, sample_df.attrs.get(_SOURCE_ATTR) or source_location())
 
     # 4. Back-calculate: sample OD → concentration within the standards
     calculation = back_calculate_frame(fit, sample_df)
@@ -725,8 +772,12 @@ def _run_elisa_impl(book: Any) -> None:
     # Optional standard curve chart below the analysis chart
     if dlg_result.show_fit_curve:
         renderer_params = artifacts.standard_curve_renderer_params(conc, od, fit)
+        # The curve is drawn from the standards table, so it carries that
+        # table's fingerprint and location, not the samples'.
+        std_config = replace(config, data_sha256=handler.data_sha256)
+        _set_source(std_config, sel)
         fig_std = artifacts.build_standard_curve_figure(
-            conc, od, renderer_params["fit"], config
+            conc, od, renderer_params["fit"], std_config
         )
         std_name = _next_plot_name(sheet, "XSTARS_ELISA_StdCurve", book=book)
         std_pic = sheet.pictures.add(
@@ -742,7 +793,7 @@ def _run_elisa_impl(book: Any) -> None:
             std_pic,
             std_name,
             df_std,
-            config,
+            std_config,
             renderer_kind=artifacts.RendererKind.STANDARD_CURVE,
             renderer_params=renderer_params,
         )
@@ -785,6 +836,7 @@ def _run_elisa_impl(book: Any) -> None:
 
 
 _FINGERPRINT_ATTR = "xstars_data_sha256"
+_SOURCE_ATTR = "xstars_data_source"
 
 
 def _frame_fingerprint(raw: pd.DataFrame) -> str:
@@ -968,6 +1020,7 @@ def _analysis_settings(book: Any, preset_type: ExperimentPreset | None = None):
     labels, frame, sheet, sel, data_sha256 = dialog.selected_payload
     handler._selection_ref = sel
     config.data_sha256 = data_sha256
+    _set_source(config, sel)
     return config, handler, labels, frame, sheet, sel
 
 
@@ -1281,6 +1334,7 @@ def _run_quick_impl(book: Any) -> None:
     handler.validate(df_wide)
     config, repeated = quick_run_config(handler.group_names(df_wide), labels)
     config.data_sha256 = handler.data_sha256
+    _set_source(config, sel)
     handler.config = config
     if _run_labeled(book, sheet, handler, labels, df_wide, config, quick=repeated):
         return
@@ -1652,6 +1706,7 @@ def _export_artifact_picture(
             delete=False,
         ) as temp_file:
             temp_path = Path(temp_file.name)
+        _refresh_source_workbook(fig, book)
         export_figure(fig, str(temp_path), dpi)
         os.replace(temp_path, target)
         temp_path = None
@@ -2088,6 +2143,7 @@ def _run_standard_curve_impl(book: Any) -> None:
 
     # Read wide-format selection (columns = concentration labels, rows = OD)
     raw = sel.options(pd.DataFrame, header=1, index=False).value
+    handler.data_sha256 = _frame_fingerprint(raw)
     raw.columns = [str(c).strip() for c in raw.columns]
     handler._selection_ref = sel
 
@@ -2127,6 +2183,8 @@ def _run_standard_curve_impl(book: Any) -> None:
 
     # 1. The standard curve chart
     cfg = PrismConfig.load()
+    cfg.data_sha256 = handler.data_sha256
+    _set_source(cfg, sel)
     renderer_params = artifacts.standard_curve_renderer_params(conc, od, fit)
     fig = artifacts.build_standard_curve_figure(conc, od, renderer_params["fit"], cfg)
     pic_name = _next_plot_name(sheet, "XSTARS_StdCurve", book=book)
@@ -2312,6 +2370,7 @@ def _select_sample_data_macos(book: Any, sheet) -> pd.DataFrame | None:
         raw[col] = pd.to_numeric(raw[col], errors="coerce")
     samples = raw.dropna(how="all").reset_index(drop=True)
     samples.attrs[_FINGERPRINT_ATTR] = fingerprint
+    samples.attrs[_SOURCE_ATTR] = _selection_source(_rng)
     return samples
 
 
@@ -2343,6 +2402,7 @@ def _select_sample_data(book: Any, sheet) -> pd.DataFrame | None:
             raw[col] = pd.to_numeric(raw[col], errors="coerce")
         samples = raw.dropna(how="all").reset_index(drop=True)
         samples.attrs[_FINGERPRINT_ATTR] = fingerprint
+        samples.attrs[_SOURCE_ATTR] = _selection_source(rng)
         return samples
     except Exception:
         return None

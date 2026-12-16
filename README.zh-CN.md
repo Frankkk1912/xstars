@@ -253,6 +253,8 @@ pip install "xstars[excel]"
 
 从 1.7.0 起，其他程序通过 `xstars.api` 调用 XSTARS（1.x 内保持稳定：`api.analyze(table, "wb", plot=False)`）。公开接口、保存的图里带的数据指纹、XLUMEN 也会跑的契约测试，见[契约文档](docs/contract/README.md)。
 
+保存的图可以追溯回数据，不需要打开 Excel：`xstars verify 图.png 工作簿.xlsx` 会给出这张图的数据所在的工作表和区域，`--search 文件夹` 可以找出是哪个工作簿（[说明](docs/contract/verify.md)）。
+
 ---
 
 ## 📋 数据格式

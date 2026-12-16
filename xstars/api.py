@@ -8,6 +8,7 @@ Other programs, XLUMEN first, call XSTARS through this module only::
     result.stats_table          # pairwise tests, as written to Excel
     result.fingerprint          # the table's data fingerprint
     api.save_figure(api.analyze(table).figure, "fig.pdf")
+    api.verify_figure("fig.pdf", "data.xlsx")   # where the figure's data is
 
 What stays the same within 1.x is listed in ``docs/contract/public-api.md``.
 Anything not named there (other modules, private names) may change in any
@@ -29,6 +30,7 @@ from .config import ANALYSIS_VERSION, ExperimentPreset, PrismConfig
 from .fingerprint import RULE as FINGERPRINT_RULE
 from .fingerprint import data_fingerprint, table_rows
 from .stats_engine import StatsResult
+from .verify import FigureInfo, VerifyError, VerifyResult, find_source, read_figure, verify_figure
 
 API_VERSION = "1.0"
 PRESETS = tuple(preset.value for preset in ExperimentPreset)
@@ -39,11 +41,17 @@ __all__ = [
     "FINGERPRINT_RULE",
     "PRESETS",
     "Analysis",
+    "FigureInfo",
     "Result",
+    "VerifyError",
+    "VerifyResult",
     "analyze",
+    "find_source",
     "fingerprint",
     "make_settings",
+    "read_figure",
     "save_figure",
+    "verify_figure",
     "version",
 ]
 

@@ -38,7 +38,7 @@ from ..plot_engine import (
 )
 from ..presets import BasePreset, get_preset
 from ..fingerprint import data_fingerprint
-from ..provenance import attach, curve_provenance
+from ..provenance import attach, curve_provenance, source_location, workbook_file_name
 from ..presets.cck8 import CCK8FitInfo, CCK8Options, CCK8Preset
 from ..presets.elisa import ELISAOptions, ELISAPreset
 from ..presets.qpcr import QPCROptions, QPCRPreset
@@ -78,6 +78,21 @@ def with_fingerprint(config: PrismConfig, rows: Any) -> PrismConfig:
         return replace(config, data_sha256=data_fingerprint(rows))
     except (TypeError, ValueError):
         return config
+
+
+def with_source(config: PrismConfig, payload: SelectionPayload) -> PrismConfig:
+    """*config* with *payload*'s fingerprint, workbook file name, sheet and range.
+
+    A source the caller already set is kept. The payload's workbook name
+    counts only when it is a file name (``data.xlsx``): a workbook that was
+    never saved is called "Book1" or "工作簿1", which names no file.
+    """
+    config = with_fingerprint(config, payload.values)
+    if config.source_sheet or config.source_range:
+        return config
+    workbook = config.source_workbook or workbook_file_name(payload.workbook)
+    where = source_location(workbook, payload.sheet, payload.address)
+    return replace(config, **where)
 
 
 @dataclass
@@ -831,7 +846,7 @@ def analyze_selection(
     include_processed_data: bool = False,
 ) -> AnalysisResult | LabeledAnalysisResult:
     """Analyze a serialized selection and return a host-neutral result."""
-    config = with_fingerprint(config, payload.values)
+    config = with_source(config, payload)
     labels, frame = split_selection_labels(payload)
     row, column = parse_cell(output_start_cell)
     if uses_labeled_rows(labels, config):
@@ -923,7 +938,7 @@ def standard_curve_selection(
     frame = DataHandler.from_selection_payload(payload)
     if frame.shape[1] < 2:
         raise ValueError("Select at least two concentration columns.")
-    config = with_fingerprint(config, payload.values)
+    config = with_source(config, payload)
     fit, figure = plot_standard_curve(frame, config, fit_result=fit_result)
     image_row, column = parse_cell(output_start_cell)
     image_rows = picture_rows(figure)
@@ -1044,8 +1059,8 @@ def elisa_selections(
     config = replace(
         config, experiment_preset=ExperimentPreset.ELISA, elisa_fit_result=fit
     )
-    standard_config = with_fingerprint(config, standard_payload.values)
-    config = with_fingerprint(config, sample_payload.values)
+    standard_config = with_source(config, standard_payload)
+    config = with_source(config, sample_payload)
     sample_frame = DataHandler.from_selection_payload(sample_payload)
     preset = cast(ELISAPreset, get_preset(ExperimentPreset.ELISA))
     preset.last_result = None

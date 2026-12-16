@@ -59,7 +59,12 @@ dev = [
     "pytest-cov",
     "oletools>=0.60",
     "defusedxml>=0.7",
+    "openpyxl>=3.1",
 ]
+
+[project.scripts]
+# `xstars verify figure.png workbook.xlsx`; the other modes serve the add-in.
+xstars = "xstars.cli:run"
 
 [project.urls]
 Homepage = "https://github.com/Frankkk1912/xstars"

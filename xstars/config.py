@@ -390,6 +390,12 @@ class PrismConfig:
     # Fingerprint of the analyzed table (xstars.fingerprint), written into
     # saved figure files. Belongs to one data set: never saved as a default.
     data_sha256: str = ""
+    # Where that table was selected: workbook file name (never a path), sheet
+    # and A1 range. Written into saved figures with the fingerprint so a
+    # figure says where to look; "" when unknown. Never saved as a default.
+    source_workbook: str = ""
+    source_sheet: str = ""
+    source_range: str = ""
     export_format: str = "png"  # png, tiff, jpg, svg, pdf
     export_dpi: int = 300  # 150, 300, 600, 1200
 
@@ -452,6 +458,9 @@ class PrismConfig:
         for key in (
             "export_path",
             "data_sha256",
+            "source_workbook",
+            "source_sheet",
+            "source_range",
             "look_version",
             "paired",
             "stats_method",
@@ -522,6 +531,9 @@ class PrismConfig:
             if f in (
                 "export_path",
                 "data_sha256",
+            "source_workbook",
+            "source_sheet",
+            "source_range",
                 "look_version",
                 "paired",
                 "stats_method",

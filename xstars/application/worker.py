@@ -759,6 +759,7 @@ def execute_request(
                 image_format_raw,
                 dpi_raw,
                 output_path=chosen_path,
+                workbook=export_request.get("workbook"),
             )
         if fallback_reason:
             exported["fallback"] = fallback_reason

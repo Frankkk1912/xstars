@@ -9,6 +9,7 @@ breaking the link silently.
 | --- | --- | --- |
 | Data fingerprint (rule `xstars-fp-1`) | [data-fingerprint.md](data-fingerprint.md) | `xstars/contract/fingerprint_cases.json` |
 | Fingerprint and provenance in figure files | [figure-metadata.md](figure-metadata.md) | `tests/test_contract.py` |
+| Figure back to its workbook (`xstars verify`) | [verify.md](verify.md) | `tests/test_verify.py` |
 | Public API `xstars.api` (stable in 1.x) | [public-api.md](public-api.md) | `xstars/contract/analysis_cases.json` |
 | Data check (rule `xstars-check-1`) | [data-check.md](data-check.md) | `tests/data/integrity_cases.json` |
 | Style file (internal draft, no promise) | [style-file-draft.md](style-file-draft.md) | `tests/test_style_file.py` |

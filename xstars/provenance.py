@@ -19,6 +19,7 @@ Format: ``docs/contract/figure-metadata.md``.
 from __future__ import annotations
 
 import json
+import re
 from typing import Any
 
 from . import __version__
@@ -26,6 +27,49 @@ from .fingerprint import METADATA_KEY, RULE
 
 PROVENANCE_KEY = "xstars-provenance"
 _ATTRIBUTE = "_xstars_provenance"
+# Where the table was selected (config fields and provenance keys alike).
+SOURCE_KEYS = ("source_workbook", "source_sheet", "source_range")
+
+
+def source_location(workbook: Any = "", sheet: Any = "", cell_range: Any = "") -> dict[str, str]:
+    """The three source fields for a selection, as ``PrismConfig`` takes them.
+
+    *workbook* is cut down to its file name: a folder path can hold a user
+    name and must not travel with a figure. ``$`` signs are dropped from the
+    range (``$A$1:$C$7`` becomes ``A1:C7``).
+    """
+    name = str(workbook or "").strip().replace("\\", "/").rsplit("/", 1)[-1]
+    return {
+        "source_workbook": name,
+        "source_sheet": str(sheet or "").strip(),
+        "source_range": str(cell_range or "").strip().replace("$", ""),
+    }
+
+
+_FILE_NAME_RE = re.compile(r".+\.[A-Za-z0-9]{2,5}")
+
+
+def workbook_file_name(name: Any) -> str:
+    """*name* when it is a file name such as ``data.xlsx``, else ``""``.
+
+    For hosts that only give a workbook's display name (WPS): a workbook that
+    was never saved is called "Book1" or "工作簿1", which names no file.
+    """
+    text = source_location(name)["source_workbook"]
+    return text if _FILE_NAME_RE.fullmatch(text) else ""
+
+
+def set_source_workbook(figure: Any, name: Any) -> None:
+    """Give *figure*'s record the workbook file name it is exported from.
+
+    The record was made when the chart was drawn; the workbook may have been
+    saved or renamed since. An empty *name* changes nothing.
+    """
+    info = provenance_of(figure)
+    name = source_location(name)["source_workbook"]
+    if info is not None and name:
+        info["source_workbook"] = name
+        attach(figure, info)
 
 
 def analysis_provenance(config: Any, stats_result: Any = None) -> dict[str, Any]:
@@ -41,6 +85,8 @@ def analysis_provenance(config: Any, stats_result: Any = None) -> dict[str, Any]
     if fp:
         info["data_sha256"] = fp
         info["fingerprint_rule"] = RULE
+    where = source_location(*(getattr(config, key, "") for key in SOURCE_KEYS))
+    info.update({key: value for key, value in where.items() if value})
     if stats_result is not None:
         selection = str(getattr(stats_result, "selection", "") or "")
         info["test"] = str(getattr(stats_result, "method", "") or "") or str(

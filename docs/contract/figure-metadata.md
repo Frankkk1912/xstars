@@ -37,6 +37,7 @@ XLUMEN 0.5 already does.
 | `analysis_version` | the analysis rules the numbers follow |
 | `preset` | `none`, `wb`, `qpcr`, `cck8`, `elisa` |
 | `data_sha256`, `fingerprint_rule` | the fingerprint and `xstars-fp-1` (when known) |
+| `source_workbook`, `source_sheet`, `source_range` | where the table was selected: workbook file name, sheet, A1 range (each only when known) |
 | `test` | what ran, e.g. `One-way ANOVA + Dunnett` |
 | `test_choice` | `auto` (XSTARS chose) or `user` (chosen in Statistics) |
 | `auto_test`, `auto_reason` | what Auto runs on these data, and why when it is not the default |
@@ -45,6 +46,23 @@ XLUMEN 0.5 already does.
 | `figure`, `fit` | standard-curve figures only: `standard_curve` and the fit model |
 
 Fields may be added in 1.x; none is removed or renamed.
+
+## Where the data was
+
+`source_sheet` and `source_range` are the selection the figure was drawn
+from (`Sheet1`, `A1:C7`), so a reader knows where to look;
+[verify.md](verify.md) checks that range first. A standard-curve figure names
+the standards table, the sample figure the sample table.
+
+`source_workbook` is the file name only, never a folder: a path can hold a
+user name and travels with the figure. It is left out while the workbook has
+never been saved, and Export Image writes the name the workbook has at that
+moment, in Excel and in WPS. From `xstars.api`, pass `source_workbook=`,
+`source_sheet=`, `source_range=` to `analyze` if the
+table has such a place.
+
+These fields are hints. The fingerprint alone decides whether a table is the
+figure's data.
 
 ## Editable text
 

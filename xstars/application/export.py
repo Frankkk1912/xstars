@@ -267,8 +267,13 @@ def render_payload_export(
     artifacts_root: Path = DEFAULT_ARTIFACTS_ROOT,
     exports_root: Path = DEFAULT_EXPORTS_ROOT,
     output_path: Path | None = None,
+    workbook: Any = None,
 ) -> dict[str, Any]:
     """Load a trusted payload and re-render it at the requested DPI.
+
+    *workbook* is the name the workbook has now, as the host shows it; when
+    it is a file name the exported figure's source record carries it, as an
+    Excel export does.
 
     When *output_path* is supplied (must be an absolute path from a local
     file-chooser dialog) it is used instead of the automatic naming scheme.
@@ -311,7 +316,9 @@ def render_payload_export(
     else:
         output = _output_path(picture_id, image_format, dpi, exports_root)
     from ..plot_engine import export_figure
+    from ..provenance import set_source_workbook, workbook_file_name
 
+    set_source_workbook(figure, workbook_file_name(workbook))
     try:
         export_figure(figure, str(output), dpi)
     except (OSError, ValueError) as exc:
