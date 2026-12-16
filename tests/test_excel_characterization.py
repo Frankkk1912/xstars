@@ -611,3 +611,131 @@ def test_tables_move_below_a_picture_taller_than_its_rows():
         main._execute_analysis_writeback(MagicMock(), sheet, result)
     # The picture ends at 271.5 pt; with the 15 pt gap the table starts at row 23.
     assert written == {(23, 2): [["Group A"]]}
+
+
+@pytest.mark.skipif(
+    sys.platform == "darwin", reason="Windows COM shape export path"
+)
+def test_windows_export_rebuilds_xstars_charts_from_their_payload(tmp_path: Path):
+    """An XSTARS chart with a payload is re-rendered (metadata, vector); others are copied."""
+    book = MagicMock()
+    chart, other = MagicMock(), MagicMock()
+    chart.Name = "XSTARS_Plot_1"
+    other.Name = "Picture 3"
+    sheet, picture = MagicMock(), MagicMock()
+    save_path = str(tmp_path / "chart.png")
+    with (
+        patch.object(main, "_get_selected_shapes", return_value=[chart, other]),
+        patch.object(main, "_show_export_dialog", return_value=(save_path, 300)),
+        patch.object(
+            main,
+            "_windows_artifact_picture",
+            side_effect=lambda _book, shape: (sheet, picture) if shape is chart else None,
+        ),
+        patch.object(main, "_export_artifact_picture") as rebuild,
+        patch.object(main, "_export_shape_highres") as bitmap,
+    ):
+        main._run_export_impl(book)
+
+    rebuild.assert_called_once_with(book, sheet, picture, str(tmp_path / "chart_1.png"), 300)
+    bitmap.assert_called_once_with(other, str(tmp_path / "chart_2.png"), 300)
+
+
+@pytest.mark.skipif(
+    sys.platform == "darwin", reason="Windows COM shape export path"
+)
+def test_windows_export_falls_back_to_the_picture_when_rebuild_fails(tmp_path: Path):
+    book = MagicMock()
+    chart = MagicMock()
+    save_path = str(tmp_path / "chart.png")
+    with (
+        patch.object(main, "_get_selected_shapes", return_value=[chart]),
+        patch.object(main, "_show_export_dialog", return_value=(save_path, 300)),
+        patch.object(main, "_windows_artifact_picture", return_value=(MagicMock(), MagicMock())),
+        patch.object(
+            main,
+            "_export_artifact_picture",
+            side_effect=main.artifacts.CorruptArtifactError("broken"),
+        ),
+        patch.object(main, "_export_shape_highres") as bitmap,
+    ):
+        main._run_export_impl(book)
+
+    bitmap.assert_called_once_with(chart, save_path, 300)
+
+
+def test_windows_artifact_picture_needs_an_xstars_name_and_a_payload(tmp_path: Path):
+    book = MagicMock()
+    shape = MagicMock()
+    shape.Name = "Picture 3"
+    assert main._windows_artifact_picture(book, shape) is None
+
+    shape.Name = "XSTARS_Plot_1"
+    shape.Parent.Name = "Sheet1"
+    sheet = book.sheets.__getitem__.return_value
+    sheet.name = "Sheet1"
+    picture = sheet.pictures.__getitem__.return_value
+    picture.name = "XSTARS_Plot_1"
+    book.fullname = str(tmp_path / "book.xlsx")
+    with patch.object(main.artifacts, "load_artifact") as load:
+        assert main._windows_artifact_picture(book, shape) == (sheet, picture)
+    book.sheets.__getitem__.assert_called_with("Sheet1")
+    load.assert_called_once()
+
+    with patch.object(
+        main.artifacts, "load_artifact", side_effect=main.artifacts.MissingArtifactError("x")
+    ):
+        assert main._windows_artifact_picture(book, shape) is None
+    book.fullname = "Book1"  # unsaved: no payload identity
+    assert main._windows_artifact_picture(book, shape) is None
+
+
+def test_export_without_selection_returns_shapes_not_legacy_pictures():
+    book = MagicMock()
+    book.app.api.Selection.ShapeRange.Count = 0
+    del book.app.api.Selection.ShapeRange
+    sheet = book.selection.sheet
+    plot, other = MagicMock(), MagicMock()
+    plot.name, other.name = "XSTARS_Plot_1", "Picture 2"
+    sheet.pictures = [plot, other]
+    if sys.platform == "darwin":
+        pytest.skip("macOS discovers artifact pictures instead")
+    shapes = main._get_selected_shapes(book)
+    assert shapes == [sheet.api.Shapes.return_value]
+    sheet.api.Shapes.assert_called_once_with("XSTARS_Plot_1")
+
+
+def test_error_report_survives_a_status_bar_that_refuses_long_text():
+    """Excel rejects status-bar text over 255 characters; the report must still show."""
+    book = MagicMock()
+    type(book.app).status_bar = property(
+        lambda _self: "",
+        lambda _self, value: (_ for _ in ()).throw(RuntimeError("StatusBar"))
+        if len(value) > 255 or "\n" in value
+        else None,
+    )
+    with patch("tkinter.messagebox.showerror") as shown, patch("tkinter.Tk"):
+        main._show_error(book, "Traceback (most recent call last):\n" + "x" * 400,
+                         is_unexpected=True)
+    shown.assert_called_once()
+
+
+def test_status_bar_text_is_one_short_line():
+    book = MagicMock()
+    main._set_status_bar_safely(book, "first line\n" + "y" * 500)
+    assert book.app.status_bar == "first line"
+    main._set_status_bar_safely(book, "z" * 400)
+    assert len(book.app.status_bar) == 250 and book.app.status_bar.endswith("...")
+
+
+def test_unexpected_export_error_shows_a_plain_message():
+    book = MagicMock()
+    with (
+        patch("xlwings.Book.caller", return_value=book),
+        patch.object(main, "_run_export_impl", side_effect=RuntimeError("com error -2147352570")),
+        patch.object(main, "_show_error") as shown,
+    ):
+        main.run_export()
+    message = shown.call_args.args[1]
+    assert message.startswith("The image could not be exported.")
+    assert "Traceback" not in message and "-2147352570" not in message

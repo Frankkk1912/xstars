@@ -745,7 +745,11 @@ def test_windows_picture_fallback_keeps_xstars_plot_filter():
     with patch("xstars.main.sys.platform", "win32"):
         result = main._get_selected_shapes(book)
 
-    assert result == [plot.api]
+    # The fallback hands back worksheet Shapes (what the export code drives),
+    # not picture.api, Excel's legacy Picture object without LockAspectRatio.
+    sheet_shapes = book.selection.sheet.api.Shapes
+    assert result == [sheet_shapes.return_value]
+    sheet_shapes.assert_called_once_with("XSTARS_Plot_1")
     shape_range.Item.assert_called_once_with(1)
 
 

@@ -841,3 +841,62 @@ test("every ribbon control runs a command and has its own icon", () => {
   }
   assert.equal(icons.size, imaged.length);
 });
+
+function dataCheckAddin(findings, withDialog) {
+  const host = makeHost();
+  const dialogs = [];
+  if (withDialog) {
+    host.application.ShowDialog = (...args) => dialogs.push(args);
+  }
+  const loaded = loadAddin((url, init) => {
+    if (url.endsWith("/health")) {
+      return jsonResponse({ ok: true, service: "xstars-wps-service", port: 3892 });
+    }
+    const request = JSON.parse(init.body);
+    return jsonResponse({
+      version: "1.0",
+      ok: true,
+      command: request.command,
+      message: findings.length ? "两组逐行相同" : "没有发现重复的组或数值",
+      findings,
+      writebackPlan: { version: "1.0", tables: [], images: [], statusMessage: "checked" },
+    });
+  }, host.application);
+  loaded.context.window.location = { href: "http://127.0.0.1:3890/addin/index.html" };
+  return { ...loaded, dialogs };
+}
+
+test("Data Check results open the message page, not alert() with its warning icon", async () => {
+  const clean = dataCheckAddin([], true);
+  await clean.context.window.XstarsWpsAddin.runDataCheck();
+  assert.equal(clean.alerts.length, 0);
+  assert.equal(clean.dialogs.length, 1);
+  const url = new URL(clean.dialogs[0][0]);
+  assert.equal(url.pathname, "/addin/assets/message.html");
+  assert.equal(url.searchParams.get("kind"), "info");
+  assert.equal(url.searchParams.get("text"), "没有发现重复的组或数值");
+  assert.equal(clean.dialogs[0][4], true);
+
+  const found = dataCheckAddin([{ kind: "identical", level: "warning", groups: ["A", "B"] }], true);
+  await found.context.window.XstarsWpsAddin.runDataCheck();
+  assert.equal(new URL(found.dialogs[0][0]).searchParams.get("kind"), "warning");
+
+  const noted = dataCheckAddin([{ kind: "repeated", level: "note", groups: ["A"] }], true);
+  await noted.context.window.XstarsWpsAddin.runDataCheck();
+  assert.equal(new URL(noted.dialogs[0][0]).searchParams.get("kind"), "info");
+});
+
+test("without ShowDialog the message falls back to alert()", async () => {
+  const plain = dataCheckAddin([], false);
+  await plain.context.window.XstarsWpsAddin.runDataCheck();
+  assert.equal(plain.dialogs.length, 0);
+  assert.deepEqual(plain.alerts, ["XSTARS Data Check\n没有发现重复的组或数值"]);
+});
+
+test("the message page exists and shows a tick for info and a triangle for warnings", () => {
+  const page = fs.readFileSync(path.join(__dirname, "..", "assets", "message.html"), "utf8");
+  assert.match(page, /id="icon-info"/);
+  assert.match(page, /id="icon-warning"[^>]*hidden/);
+  assert.match(page, /params\.get\("kind"\) === "warning"/);
+  assert.match(page, /textContent = params\.get\("text"\)/);  // text, never HTML
+});
