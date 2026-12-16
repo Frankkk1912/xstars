@@ -180,6 +180,12 @@ def _tag_picture_with_payload(
 
     token = uuid.uuid4().hex
     try:
+        # xlwings' picture.api is Excel's legacy Picture; Title is on its shape.
+        shape_range = picture.api.ShapeRange
+    except Exception as exc:
+        _ARTIFACT_LOGGER.warning("Could not tag the chart for export: %s", exc)
+        return False
+    try:
         payload = artifacts.build_payload(
             _tag_identity(token),
             dataframe,
@@ -189,8 +195,7 @@ def _tag_picture_with_payload(
             renderer_params=renderer_params,
         )
         artifacts.save_artifact(payload)
-        # xlwings' picture.api is Excel's legacy Picture; Title is on its shape.
-        picture.api.ShapeRange.Title = f"{_REBUILD_TAG_PREFIX}{token}"
+        shape_range.Title = f"{_REBUILD_TAG_PREFIX}{token}"
     except Exception as exc:
         _ARTIFACT_LOGGER.warning("Could not tag the chart for export: %s", exc)
         with suppress(Exception):

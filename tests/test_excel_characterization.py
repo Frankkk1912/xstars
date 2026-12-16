@@ -819,3 +819,15 @@ def test_unexpected_export_error_shows_a_plain_message():
     message = shown.call_args.args[1]
     assert message.startswith("The image could not be exported.")
     assert "Traceback" not in message and "-2147352570" not in message
+
+
+def test_picture_without_a_com_shape_is_not_tagged(tmp_path: Path):
+    from types import SimpleNamespace
+
+    frame = pd.DataFrame({"Control": [1.0, 1.2, 0.9], "Drug": [2.0, 2.3, 1.8]})
+    root = tmp_path / "artifacts"
+    with patch.object(main.artifacts, "DEFAULT_ARTIFACT_ROOT", root):
+        assert not main._tag_picture_with_payload(
+            SimpleNamespace(name="XSTARS_Plot_1"), frame, PrismConfig()
+        )
+    assert not root.exists()  # nothing written at all
