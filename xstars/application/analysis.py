@@ -7,6 +7,7 @@ for reading a selection, presenting dialogs, and executing a WritebackPlan.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 from math import ceil
@@ -80,16 +81,23 @@ def with_fingerprint(config: PrismConfig, rows: Any) -> PrismConfig:
         return config
 
 
-def with_source(config: PrismConfig, payload: SelectionPayload) -> PrismConfig:
-    """*config* with *payload*'s fingerprint, sheet and range.
+_FILE_NAME_RE = re.compile(r".+\.[A-Za-z0-9]{2,5}")
 
-    The workbook file name is kept when the caller already set it; a
-    selection payload does not carry one.
+
+def with_source(config: PrismConfig, payload: SelectionPayload) -> PrismConfig:
+    """*config* with *payload*'s fingerprint, workbook file name, sheet and range.
+
+    A source the caller already set is kept. The payload's workbook name
+    counts only when it is a file name (``data.xlsx``): a workbook that was
+    never saved is called "Book1" or "工作簿1", which names no file.
     """
     config = with_fingerprint(config, payload.values)
     if config.source_sheet or config.source_range:
         return config
-    where = source_location(config.source_workbook, payload.sheet, payload.address)
+    workbook = config.source_workbook
+    if not workbook and _FILE_NAME_RE.fullmatch(payload.workbook):
+        workbook = payload.workbook
+    where = source_location(workbook, payload.sheet, payload.address)
     return replace(config, **where)
 
 

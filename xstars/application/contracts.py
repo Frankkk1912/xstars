@@ -231,10 +231,15 @@ class SelectionPayload:
     address: str
     sheet: str
     version: str = SCHEMA_VERSION
+    # The workbook's name as the host shows it ("data.xlsx", or "Book1" while
+    # unsaved). Optional: only used for the figure's source record.
+    workbook: str = ""
 
     def __post_init__(self) -> None:
         _require_version(self.version)
         self.values = _validate_matrix(self.values)
+        name = self.workbook.strip() if isinstance(self.workbook, str) else ""
+        self.workbook = name if len(name) <= 255 else ""
         if not isinstance(self.sheet, str) or not self.sheet.strip() or len(self.sheet) > 31:
             raise ContractError(ErrorCode.INVALID_SELECTION, "sheet name is invalid")
         start_row, start_col, end_row, end_col = _parse_address(self.address)
@@ -244,12 +249,15 @@ class SelectionPayload:
             raise ContractError(ErrorCode.INVALID_SELECTION, "address column count does not match values")
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        data = {
             "version": self.version,
             "values": self.values,
             "address": self.address,
             "sheet": self.sheet,
         }
+        if self.workbook:
+            data["workbook"] = self.workbook
+        return data
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> SelectionPayload:
@@ -261,6 +269,7 @@ class SelectionPayload:
                 address=data["address"],
                 sheet=data["sheet"],
                 version=data.get("version", ""),
+                workbook=data.get("workbook", ""),
             )
         except KeyError as exc:
             raise ContractError(ErrorCode.INVALID_REQUEST, f"Missing field: {exc.args[0]}") from exc

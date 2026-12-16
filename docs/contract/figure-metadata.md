@@ -57,7 +57,8 @@ the standards table, the sample figure the sample table.
 `source_workbook` is the file name only, never a folder: a path can hold a
 user name and travels with the figure. It is left out while the workbook has
 never been saved, and Export Image writes the name the workbook has at that
-moment. WPS records sheet and range but no file name. From `xstars.api`, pass
+moment. In WPS the name is the one the workbook had when the chart was drawn.
+From `xstars.api`, pass
 `source_workbook=`, `source_sheet=`, `source_range=` to `analyze` if the
 table has such a place.
 

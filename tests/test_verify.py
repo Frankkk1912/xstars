@@ -289,11 +289,21 @@ def test_wps_selection_records_sheet_and_range():
     from xstars.application.contracts import SelectionPayload
 
     values = [list(TABLE.columns)] + TABLE.values.tolist()
-    payload = SelectionPayload(values=values, address="$B$3:$D$6", sheet="Sheet1")
+    selection = {"version": "1.0", "values": values, "address": "$B$3:$D$6",
+                 "sheet": "Sheet1", "workbook": "data.xlsx"}
+    # The service passes the selection on to its worker as a dict again.
+    payload = SelectionPayload.from_dict(SelectionPayload.from_dict(selection).to_dict())
     config = with_source(api.make_settings(), payload)
     assert config.data_sha256 == api.fingerprint(TABLE)
     assert (config.source_workbook, config.source_sheet, config.source_range) == (
-        "", "Sheet1", "B3:D6")
+        "data.xlsx", "Sheet1", "B3:D6")
+    # A workbook that was never saved has a name but no file.
+    for unsaved in ("工作簿1", "Book1", ""):
+        payload = SelectionPayload.from_dict({**selection, "workbook": unsaved})
+        assert with_source(api.make_settings(), payload).source_workbook == ""
+    del selection["workbook"]  # add-ins before 1.7 did not send it
+    payload = SelectionPayload.from_dict(selection)
+    assert "workbook" not in payload.to_dict()
     # A source the caller already set (the Excel add-in) is kept.
     kept = with_source(api.make_settings(source_sheet="WB", source_range="A1:C7"), payload)
     assert (kept.source_sheet, kept.source_range) == ("WB", "A1:C7")
