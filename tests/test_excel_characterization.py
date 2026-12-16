@@ -622,23 +622,27 @@ def test_windows_export_rebuilds_xstars_charts_from_their_payload(tmp_path: Path
     chart, other = MagicMock(), MagicMock()
     chart.Name = "XSTARS_Plot_1"
     other.Name = "Picture 3"
-    sheet, picture = MagicMock(), MagicMock()
+    identity = main._tag_identity("a" * 32)
     save_path = str(tmp_path / "chart.png")
     with (
         patch.object(main, "_get_selected_shapes", return_value=[chart, other]),
         patch.object(main, "_show_export_dialog", return_value=(save_path, 300)),
         patch.object(
             main,
-            "_windows_artifact_picture",
-            side_effect=lambda _book, shape: (sheet, picture) if shape is chart else None,
+            "_windows_artifact_identity",
+            side_effect=lambda _book, shape: identity if shape is chart else None,
         ),
         patch.object(main, "_export_artifact_picture") as rebuild,
         patch.object(main, "_export_shape_highres") as bitmap,
+        patch.object(main, "_set_status_bar_safely") as status,
     ):
         main._run_export_impl(book)
 
-    rebuild.assert_called_once_with(book, sheet, picture, str(tmp_path / "chart_1.png"), 300)
+    rebuild.assert_called_once_with(
+        book, None, None, str(tmp_path / "chart_1.png"), 300, identity=identity
+    )
     bitmap.assert_called_once_with(other, str(tmp_path / "chart_2.png"), 300)
+    assert "fingerprint" not in status.call_args.args[1]
 
 
 @pytest.mark.skipif(
@@ -647,28 +651,37 @@ def test_windows_export_rebuilds_xstars_charts_from_their_payload(tmp_path: Path
 def test_windows_export_falls_back_to_the_picture_when_rebuild_fails(tmp_path: Path):
     book = MagicMock()
     chart = MagicMock()
+    chart.Name = "XSTARS_Plot_1"
     save_path = str(tmp_path / "chart.png")
     with (
         patch.object(main, "_get_selected_shapes", return_value=[chart]),
         patch.object(main, "_show_export_dialog", return_value=(save_path, 300)),
-        patch.object(main, "_windows_artifact_picture", return_value=(MagicMock(), MagicMock())),
+        patch.object(
+            main, "_windows_artifact_identity", return_value=main._tag_identity("b" * 32)
+        ),
         patch.object(
             main,
             "_export_artifact_picture",
             side_effect=main.artifacts.CorruptArtifactError("broken"),
         ),
         patch.object(main, "_export_shape_highres") as bitmap,
+        patch.object(main, "_set_status_bar_safely") as status,
     ):
         main._run_export_impl(book)
 
     bitmap.assert_called_once_with(chart, save_path, 300)
+    # The user learns that this XSTARS chart lost its fingerprint.
+    assert "without the data fingerprint" in status.call_args.args[1]
 
 
-def test_windows_artifact_picture_needs_an_xstars_name_and_a_payload(tmp_path: Path):
+def test_windows_artifact_identity_by_saved_path_needs_an_xstars_name_and_a_payload(
+    tmp_path: Path,
+):
     book = MagicMock()
     shape = MagicMock()
+    shape.Title = ""
     shape.Name = "Picture 3"
-    assert main._windows_artifact_picture(book, shape) is None
+    assert main._windows_artifact_identity(book, shape) is None
 
     shape.Name = "XSTARS_Plot_1"
     shape.Parent.Name = "Sheet1"
@@ -678,16 +691,83 @@ def test_windows_artifact_picture_needs_an_xstars_name_and_a_payload(tmp_path: P
     picture.name = "XSTARS_Plot_1"
     book.fullname = str(tmp_path / "book.xlsx")
     with patch.object(main.artifacts, "load_artifact") as load:
-        assert main._windows_artifact_picture(book, shape) == (sheet, picture)
+        identity = main._windows_artifact_identity(book, shape)
+    assert identity == main._artifact_identity_for_picture(book, sheet, picture)
     book.sheets.__getitem__.assert_called_with("Sheet1")
-    load.assert_called_once()
+    load.assert_called_once_with(identity)
 
     with patch.object(
         main.artifacts, "load_artifact", side_effect=main.artifacts.MissingArtifactError("x")
     ):
-        assert main._windows_artifact_picture(book, shape) is None
-    book.fullname = "Book1"  # unsaved: no payload identity
-    assert main._windows_artifact_picture(book, shape) is None
+        assert main._windows_artifact_identity(book, shape) is None
+    book.fullname = "Book1"  # unsaved and untagged: no payload identity
+    assert main._windows_artifact_identity(book, shape) is None
+
+
+def test_windows_artifact_identity_prefers_the_picture_tag():
+    book = MagicMock()
+    book.fullname = "Book1"  # unsaved: only the tag can find the payload
+    shape = MagicMock()
+    shape.Name = "Picture 7"  # renamed or copied: the tag still holds
+    shape.Title = f"xstars-rebuild:{'c' * 32}"
+    with patch.object(main.artifacts, "load_artifact") as load:
+        assert main._windows_artifact_identity(book, shape) == main._tag_identity("c" * 32)
+    load.assert_called_once_with(main._tag_identity("c" * 32))
+
+    for title in ("xstars-rebuild:../../x", "my own title", None):
+        shape.Title = title
+        assert main._picture_tag_identity(shape) is None
+
+
+def test_unsaved_windows_chart_is_tagged_and_exports_with_its_fingerprint(
+    tmp_path: Path,
+):
+    """Drawn in a workbook never saved, the chart still exports with its data."""
+    from PIL import Image
+
+    frame = pd.DataFrame({"Control": [1.0, 1.2, 0.9], "Drug": [2.0, 2.3, 1.8]})
+    config = PrismConfig()
+    config.data_sha256 = "d2550857fe689a7b0ac32755b14fa90f9b5034a5211533938f6aecafffe6c106"
+    book = MagicMock()
+    book.fullname = "Book1"
+    sheet = MagicMock()
+    sheet.name = "Sheet1"
+    picture = MagicMock()
+    picture.name = "XSTARS_Plot_1"
+
+    with (
+        patch.object(main.artifacts, "DEFAULT_ARTIFACT_ROOT", tmp_path / "artifacts"),
+        patch("xstars.main.sys.platform", "win32"),
+    ):
+        assert main._register_artifact_best_effort(
+            book, sheet, picture, picture.name, frame, config
+        )
+        assert main.get_last_artifact_diagnostic() is None
+        title = picture.api.ShapeRange.Title
+        assert isinstance(title, str) and title.startswith("xstars-rebuild:")
+
+        shape = MagicMock()  # what Excel's selection returns for that picture
+        shape.Name = picture.name
+        shape.Title = title
+        identity = main._windows_artifact_identity(book, shape)
+        assert identity is not None
+        target = tmp_path / "chart.png"
+        main._export_artifact_picture(book, None, None, str(target), 150, identity=identity)
+
+    assert Image.open(target).text["xstars-data-sha256"] == config.data_sha256
+
+
+def test_tagging_failure_leaves_no_orphan_payload(tmp_path: Path):
+    frame = pd.DataFrame({"Control": [1.0, 1.2, 0.9], "Drug": [2.0, 2.3, 1.8]})
+    picture = MagicMock()
+    type(picture.api.ShapeRange).Title = property(
+        lambda self: "", lambda self, value: (_ for _ in ()).throw(OSError("COM"))
+    )
+    root = tmp_path / "artifacts"
+    with patch.object(main.artifacts, "DEFAULT_ARTIFACT_ROOT", root):
+        assert not main._tag_picture_with_payload(picture, frame, PrismConfig())
+    # Only the manifest may remain; no payload file for the untagged chart.
+    assert [p.name for p in root.glob("*.json")] in ([], ["manifest.json"])
 
 
 def test_export_without_selection_returns_shapes_not_legacy_pictures():
