@@ -395,7 +395,7 @@ def _show_error(book: Any, message: str, *, is_unexpected: bool = False,
             f"Details: {message[:300]}"
         )
     log_error("Excel", message)
-    book.app.status_bar = f"XSTARS Error: {message}"
+    _set_status_bar_safely(book, f"XSTARS Error: {message}")
     root = None
     try:
         import tkinter as tk
@@ -426,6 +426,23 @@ def _show_error(book: Any, message: str, *, is_unexpected: bool = False,
                 root.destroy()
             except Exception as exc:
                 _ARTIFACT_LOGGER.debug("Tk error window cleanup failed: %s", exc)
+
+
+def _set_status_bar_safely(book: Any, text: str) -> None:
+    """Show one short line in the status bar; never let it break an error report.
+
+    Excel refuses status-bar text longer than 255 characters (a traceback, for
+    example) with a COM error, which used to escape the error handler and end
+    in the frozen app's "Unhandled exception in script" box.
+    """
+    lines = [line.strip() for line in str(text).splitlines() if line.strip()]
+    line = lines[0] if lines else "XSTARS"
+    if len(line) > 250:
+        line = line[:247] + "..."
+    try:
+        book.app.status_bar = line
+    except Exception as exc:
+        _ARTIFACT_LOGGER.debug("Status bar unavailable: %s", exc)
 
 
 _USER_ERRORS = (ValueError, TypeError, KeyError)
@@ -1202,6 +1219,13 @@ def _run_quick_impl(book: Any) -> None:
     _register_writeback_artifacts(book, sheet, result, inserted_pictures, config)
 
 
+_EXPORT_FAILED_MESSAGE = (
+    "The image could not be exported.\n\n"
+    "Click an XSTARS chart on the sheet, then run Export Image again. "
+    "If it still fails, run the analysis again to redraw the chart."
+)
+
+
 def run_export() -> None:
     """Export every valid artifact-backed XSTARS picture on the active sheet."""
     book = xw.Book.caller()
@@ -1209,8 +1233,10 @@ def run_export() -> None:
         _run_export_impl(book)
     except _USER_ERRORS as exc:
         _show_error(book, str(exc))
-    except Exception:
-        _show_error(book, traceback.format_exc(), is_unexpected=True)
+    except Exception as exc:
+        # Not a data problem: say what to do, keep the details in the log.
+        log_error("Excel", traceback.format_exc())
+        _show_error(book, f"{_EXPORT_FAILED_MESSAGE}\n\n({type(exc).__name__})")
 
 
 def _artifact_identity_for_picture(
@@ -1284,7 +1310,9 @@ def _get_selected_shapes(book: Any) -> list:
     sheet = book.selection.sheet
     pics = [p for p in sheet.pictures if p.name.startswith("XSTARS_Plot")]
     if pics:
-        return [p.api for p in pics]
+        # Shapes, like the selection branch: picture.api is Excel's legacy
+        # Picture object, which has no LockAspectRatio/CopyPicture(1, 2).
+        return [sheet.api.Shapes(p.name) for p in pics]
     return []
 
 
@@ -1356,14 +1384,12 @@ def _show_export_dialog() -> tuple[str, int] | None:
 
     result = {}
 
-    root = (
-        ttkb.Window(title="Export Image", themename="cosmo", size=(460, 240))
-        if ttkb
-        else tk.Tk()
-    )
+    # No fixed size: at Windows display scaling above 100 % the widgets grow
+    # but a fixed pixel size does not, which cut off the buttons. The window
+    # is sized to its content below, before it is shown.
+    root = ttkb.Window(title="Export Image", themename="cosmo") if ttkb else tk.Tk()
     if not ttkb:
         root.title("Export Image")
-        root.geometry("460x240")
     root.resizable(False, False)
     try:
         root.attributes("-topmost", True)
@@ -1482,12 +1508,13 @@ def _show_export_dialog() -> tuple[str, int] | None:
             side="right"
         )
 
-    # Center on screen
+    # Size to the content (whatever the display scaling) and center on screen.
     root.update_idletasks()
-    w, h = root.winfo_width(), root.winfo_height()
-    x = (root.winfo_screenwidth() - w) // 2
-    y = (root.winfo_screenheight() - h) // 2
-    root.geometry(f"+{x}+{y}")
+    w = max(root.winfo_reqwidth(), frame.winfo_reqwidth())
+    h = max(root.winfo_reqheight(), frame.winfo_reqheight())
+    x = max(0, (root.winfo_screenwidth() - w) // 2)
+    y = max(0, (root.winfo_screenheight() - h) // 2)
+    root.geometry(f"{w}x{h}+{x}+{y}")
 
     # Silence fd 2 for the modal loop: the same Tcl/Tk keyboard noise that
     # motivated the A1-dialog silencing (DC2 N-1) fires while the user types
@@ -1589,9 +1616,43 @@ def _run_export_impl(book: Any) -> None:
                 _show_error(book, exc.user_message)
                 return
         else:
+            target = _windows_artifact_picture(book, shape)
+            if target is not None:
+                sheet, picture = target
+                try:
+                    _export_artifact_picture(book, sheet, picture, save_path, dpi)
+                    continue
+                except artifacts.ArtifactError as exc:
+                    _ARTIFACT_LOGGER.warning(
+                        "Artifact export failed, exporting the picture as shown: %s",
+                        exc,
+                    )
             _export_shape_highres(shape, save_path, dpi)
 
-    book.app.status_bar = f"XSTARS: Exported to {path} ({dpi} DPI)"
+    _set_status_bar_safely(book, f"XSTARS: Exported to {path} ({dpi} DPI)")
+
+
+def _windows_artifact_picture(book: Any, shape) -> tuple[Any, Any] | None:
+    """The sheet and xlwings picture behind a selected XSTARS chart, if rebuildable.
+
+    Rebuilding from the saved payload gives the same file as on macOS and WPS:
+    full resolution, vector SVG/PDF, and the data fingerprint and provenance.
+    Other pictures (or charts without a payload, e.g. in an unsaved workbook)
+    return None and are exported as shown on screen.
+    """
+    name = getattr(shape, "Name", None)
+    if not isinstance(name, str) or not name.startswith("XSTARS_"):
+        return None
+    try:
+        parent = getattr(shape, "Parent", None)
+        sheet_name = getattr(parent, "Name", None)
+        sheet = book.sheets[sheet_name] if isinstance(sheet_name, str) else book.sheets.active
+        picture = sheet.pictures[name]
+        artifacts.load_artifact(_artifact_identity_for_picture(book, sheet, picture))
+    except Exception as exc:  # no payload, unsaved workbook, renamed sheet ...
+        _ARTIFACT_LOGGER.info("No rebuild payload for %s: %s", name, exc)
+        return None
+    return sheet, picture
 
 
 def about_text() -> str:

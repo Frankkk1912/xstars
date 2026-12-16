@@ -320,8 +320,8 @@
         selection: null,
         extra: { export: exportRequest },
       });
-      if (result.response && result.response.export && typeof root.alert === "function") {
-        root.alert(`XSTARS 导出完成\n${result.response.export.path}`);
+      if (result.response && result.response.export) {
+        showMessage(application, "XSTARS 导出完成", result.response.export.path, "info");
       }
       return result;
     } catch (error) {
@@ -363,6 +363,41 @@
     return true;
   }
 
+  // Results (export done, Data Check) open this page instead of alert(), whose
+  // fixed warning icon reads as a failure. kind "warning" is for real findings.
+  function messageDialogUrl(title, text, kind) {
+    const base = root.location && root.location.href;
+    if (!base) {
+      return null;
+    }
+    const url = new URL("assets/message.html", base);
+    url.searchParams.set("title", title || "XSTARS");
+    url.searchParams.set("text", text || "");
+    url.searchParams.set("kind", kind === "warning" ? "warning" : "info");
+    return url.href;
+  }
+
+  function showMessage(application, title, text, kind) {
+    const url = messageDialogUrl(title, text, kind);
+    const host = root.wps && typeof root.wps.ShowDialog === "function"
+      ? root.wps
+      : application && typeof application.ShowDialog === "function" ? application : null;
+    if (url && host) {
+      try {
+        const lines = String(text || "").split("\n").length;
+        const height = Math.min(520, 190 + 22 * Math.max(1, lines));
+        host.ShowDialog(url, title || "XSTARS", 480, height, true);
+        return true;
+      } catch (_error) {
+        // fall through to alert()
+      }
+    }
+    if (typeof root.alert === "function") {
+      root.alert(text ? `${title}\n${text}` : title);
+    }
+    return false;
+  }
+
   async function runAbout() {
     const result = await runCommand("run_about", { selection: null });
     const plan = result && result.response && result.response.writebackPlan;
@@ -376,9 +411,14 @@
   // Data Check writes nothing: it shows what the service found.
   async function runDataCheck() {
     const result = await runCommand("run_data_check");
-    const message = result && result.response && result.response.message;
-    if (message && typeof root.alert === "function") {
-      root.alert(message);
+    const response = result && result.response;
+    const message = response && response.message;
+    if (message) {
+      const findings = Array.isArray(response.findings) ? response.findings : [];
+      const kind = findings.some((finding) => finding && finding.level === "warning")
+        ? "warning"
+        : "info";
+      showMessage(root.Application, "XSTARS Data Check", message, kind);
     }
     return result;
   }
