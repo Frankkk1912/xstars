@@ -677,6 +677,7 @@ def test_worker_routes_preset_setting_and_export_commands_without_host_io(tmp_pa
             "pictureId": "XSTARS_20260831_abcdef123456",
             "format": "png",
             "dpi": 300,
+            "workbook": "data.xlsx",
         },
         "cancelPath": str((tmp_path / "cancel").resolve()),
     }
@@ -693,7 +694,8 @@ def test_worker_routes_preset_setting_and_export_commands_without_host_io(tmp_pa
         )
     assert export_result["export"] == exported
     fake_export.render_payload_export.assert_called_once_with(
-        "XSTARS_20260831_abcdef123456", "png", 300, output_path=chosen_export_path
+        "XSTARS_20260831_abcdef123456", "png", 300, output_path=chosen_export_path,
+        workbook="data.xlsx",
     )
 
 

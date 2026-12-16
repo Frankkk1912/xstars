@@ -306,6 +306,16 @@
       const dpi = Number(dpiText);
       const shapeName = typeof shape.Name === "string" ? shape.Name : "";
       const exportRequest = { format: format.toLowerCase(), dpi };
+      // The workbook's name now, so the exported figure says which file it is from.
+      let workbookName = "";
+      try {
+        workbookName = application.ActiveWorkbook ? application.ActiveWorkbook.Name : "";
+      } catch {
+        workbookName = "";
+      }
+      if (typeof workbookName === "string" && workbookName.trim()) {
+        exportRequest.workbook = workbookName.trim().slice(0, 255);
+      }
       if (PICTURE_ID.test(shapeName)) {
         exportRequest.pictureId = shapeName;
         exportRequest.clipboard = false;

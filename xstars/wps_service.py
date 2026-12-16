@@ -779,6 +779,7 @@ class WPSRequestHandler(BaseHTTPRequestHandler):
                 "format",
                 "dpi",
                 "clipboard",
+                "workbook",  # the workbook's current name, for the figure's record
             }:
                 self._send_error(
                     400, ErrorCode.INVALID_REQUEST, "export request is invalid"

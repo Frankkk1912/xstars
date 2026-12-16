@@ -307,3 +307,30 @@ def test_wps_selection_records_sheet_and_range():
     # A source the caller already set (the Excel add-in) is kept.
     kept = with_source(api.make_settings(source_sheet="WB", source_range="A1:C7"), payload)
     assert (kept.source_sheet, kept.source_range) == ("WB", "A1:C7")
+
+
+def test_wps_export_writes_the_current_workbook_name(tmp_path):
+    from xstars.application.analysis import analyze_selection
+    from xstars.application.contracts import SelectionPayload
+    from xstars.application.export import persist_render_payload, render_payload_export
+
+    values = [list(TABLE.columns)] + TABLE.values.tolist()
+    payload = SelectionPayload(values=values, address="A1:C4", sheet="Sheet1",
+                               workbook="工作簿1")  # drawn before the first save
+    result = analyze_selection(payload, api.make_settings(), output_start_cell="A7")
+    assert result.render_config.source_workbook == ""
+    picture_id = "XSTARS_20261216_abcdef123456"
+    roots = {"artifacts_root": tmp_path / "artifacts", "exports_root": tmp_path / "exports"}
+    persist_render_payload(picture_id, result.transformed_data, result.render_config, result.figure,
+                           artifacts_root=roots["artifacts_root"])
+
+    def exported(**extra):
+        path = render_payload_export(picture_id, "png", 96, **roots, **extra)["path"]
+        return api.read_figure(path)
+
+    info = exported(workbook="saved later.xlsx")
+    assert (info.source_workbook, info.source_sheet, info.source_range) == (
+        "saved later.xlsx", "Sheet1", "A1:C4")
+    assert info.fingerprint == api.fingerprint(TABLE)
+    assert exported(workbook="工作簿1").source_workbook == ""  # still unsaved
+    assert exported().source_workbook == ""  # an add-in that sends no name

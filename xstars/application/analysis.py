@@ -7,7 +7,6 @@ for reading a selection, presenting dialogs, and executing a WritebackPlan.
 
 from __future__ import annotations
 
-import re
 from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 from math import ceil
@@ -39,7 +38,7 @@ from ..plot_engine import (
 )
 from ..presets import BasePreset, get_preset
 from ..fingerprint import data_fingerprint
-from ..provenance import attach, curve_provenance, source_location
+from ..provenance import attach, curve_provenance, source_location, workbook_file_name
 from ..presets.cck8 import CCK8FitInfo, CCK8Options, CCK8Preset
 from ..presets.elisa import ELISAOptions, ELISAPreset
 from ..presets.qpcr import QPCROptions, QPCRPreset
@@ -81,9 +80,6 @@ def with_fingerprint(config: PrismConfig, rows: Any) -> PrismConfig:
         return config
 
 
-_FILE_NAME_RE = re.compile(r".+\.[A-Za-z0-9]{2,5}")
-
-
 def with_source(config: PrismConfig, payload: SelectionPayload) -> PrismConfig:
     """*config* with *payload*'s fingerprint, workbook file name, sheet and range.
 
@@ -94,9 +90,7 @@ def with_source(config: PrismConfig, payload: SelectionPayload) -> PrismConfig:
     config = with_fingerprint(config, payload.values)
     if config.source_sheet or config.source_range:
         return config
-    workbook = config.source_workbook
-    if not workbook and _FILE_NAME_RE.fullmatch(payload.workbook):
-        workbook = payload.workbook
+    workbook = config.source_workbook or workbook_file_name(payload.workbook)
     where = source_location(workbook, payload.sheet, payload.address)
     return replace(config, **where)
 

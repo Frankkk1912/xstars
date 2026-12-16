@@ -26,7 +26,7 @@ from .data_handler import DataHandler
 from .data_type import frame_looks_ordinal
 from .fingerprint import data_fingerprint
 from .plot_engine import PlotEngine, canvas_export_options, export_figure
-from .provenance import SOURCE_KEYS, attach, provenance_of, source_location
+from .provenance import SOURCE_KEYS, set_source_workbook, source_location
 from .stats_engine import StatsEngine
 from .ui_dialog import SettingsDialog, SelectionSummary, TransformOnlyDialog
 
@@ -114,11 +114,7 @@ def _refresh_source_workbook(fig: Any, book: Any) -> None:
     have been saved or renamed since.
     """
     try:
-        name = _saved_workbook_name(book)
-        info = provenance_of(fig)
-        if name and info is not None:
-            info["source_workbook"] = name
-            attach(fig, info)
+        set_source_workbook(fig, _saved_workbook_name(book))
     except Exception:  # noqa: BLE001 - export must not fail over the record
         _ARTIFACT_LOGGER.debug("Source workbook name not refreshed", exc_info=True)
 

@@ -19,6 +19,7 @@ Format: ``docs/contract/figure-metadata.md``.
 from __future__ import annotations
 
 import json
+import re
 from typing import Any
 
 from . import __version__
@@ -43,6 +44,32 @@ def source_location(workbook: Any = "", sheet: Any = "", cell_range: Any = "") -
         "source_sheet": str(sheet or "").strip(),
         "source_range": str(cell_range or "").strip().replace("$", ""),
     }
+
+
+_FILE_NAME_RE = re.compile(r".+\.[A-Za-z0-9]{2,5}")
+
+
+def workbook_file_name(name: Any) -> str:
+    """*name* when it is a file name such as ``data.xlsx``, else ``""``.
+
+    For hosts that only give a workbook's display name (WPS): a workbook that
+    was never saved is called "Book1" or "工作簿1", which names no file.
+    """
+    text = source_location(name)["source_workbook"]
+    return text if _FILE_NAME_RE.fullmatch(text) else ""
+
+
+def set_source_workbook(figure: Any, name: Any) -> None:
+    """Give *figure*'s record the workbook file name it is exported from.
+
+    The record was made when the chart was drawn; the workbook may have been
+    saved or renamed since. An empty *name* changes nothing.
+    """
+    info = provenance_of(figure)
+    name = source_location(name)["source_workbook"]
+    if info is not None and name:
+        info["source_workbook"] = name
+        attach(figure, info)
 
 
 def analysis_provenance(config: Any, stats_result: Any = None) -> dict[str, Any]:
