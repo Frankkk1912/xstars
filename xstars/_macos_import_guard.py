@@ -14,6 +14,11 @@ own site-packages. The macOS installer loads this module at interpreter start
 "nothing here" for ``sys.path`` entries inside ``~/Library/Group Containers``
 and ``~/Library/Containers``, without listing them. Every other entry goes to
 the normal importers.
+
+Imports are not the only reader of ``sys.path``: ``importlib.metadata`` lists
+every entry to find installed distributions, outside the import system (numpy
+calls ``importlib.metadata.distribution("numpy")`` while it is imported). So
+the guard also makes its directory listing return nothing for those folders.
 """
 
 from __future__ import annotations
@@ -72,14 +77,50 @@ class _ProtectedPathHook:
         return "xstars._macos_import_guard path hook"
 
 
+def _guard_metadata(module, roots: tuple[str, ...]) -> bool:
+    """Make *module*'s FastPath list nothing inside *roots* (idempotent)."""
+    fast_path = getattr(module, "FastPath", None)
+    children = getattr(fast_path, "children", None)
+    if children is None:
+        return False
+    if getattr(children, "_xstars_guarded", False):
+        return True
+
+    def guarded_children(self):
+        if is_protected(self.root or ".", roots):
+            return []
+        return children(self)
+
+    guarded_children._xstars_guarded = True
+    guarded_children.__wrapped__ = children
+    fast_path.children = guarded_children
+    return True
+
+
 def install(platform: str | None = None, home: str | None = None) -> bool:
-    """Register the hook once (macOS only). Returns True when it is active."""
+    """Register the guards once (macOS only). Returns True when they are active."""
     if (platform or sys.platform) != "darwin":
         return False
-    if any(isinstance(hook, _ProtectedPathHook) for hook in sys.path_hooks):
-        return True
-    sys.path_hooks.insert(0, _ProtectedPathHook(protected_roots(home)))
-    for entry in list(sys.path_importer_cache):
-        if isinstance(entry, str) and is_protected(entry, sys.path_hooks[0].roots):
-            del sys.path_importer_cache[entry]
+    hook = next(
+        (h for h in sys.path_hooks if isinstance(h, _ProtectedPathHook)), None
+    )
+    if hook is None:
+        hook = _ProtectedPathHook(protected_roots(home))
+        sys.path_hooks.insert(0, hook)
+        for entry in list(sys.path_importer_cache):
+            if isinstance(entry, str) and is_protected(entry, hook.roots):
+                del sys.path_importer_cache[entry]
+    import importlib.metadata
+
+    _guard_metadata(importlib.metadata, hook.roots)
+    # The backport, where a package pulls it in, scans sys.path the same way.
+    try:
+        import importlib.util
+
+        if importlib.util.find_spec("importlib_metadata") is not None:
+            import importlib_metadata
+
+            _guard_metadata(importlib_metadata, hook.roots)
+    except Exception:  # a broken backport must not stop the interpreter
+        pass
     return True
