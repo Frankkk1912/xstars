@@ -151,3 +151,70 @@ def test_pth_line_runs_at_startup(tmp_path):
     result = subprocess.run([sys.executable, "-B", "-c", script], capture_output=True, text=True)
     assert result.returncode == 0, result.stderr
     assert result.stdout.strip() == "True"
+
+
+def test_metadata_lookups_never_list_the_office_folder(tmp_path):
+    """numpy calls importlib.metadata.distribution() on import; that scans every
+    sys.path entry with os.listdir, outside the import system's path hooks."""
+    home = tmp_path / "home"
+    office = home / "Library" / "Group Containers" / "UBF8T346G9.Office" / "Startup" / "Excel"
+    office.mkdir(parents=True)
+    (office / "fake-1.0.dist-info").mkdir()
+    (office / "fake-1.0.dist-info" / "METADATA").write_text("Name: fake\nVersion: 1.0\n")
+    script = textwrap.dedent(
+        f"""
+        import os, sys
+        listed = []
+        real_listdir = os.listdir
+        def spy(path='.'):
+            listed.append(os.fspath(path))
+            return real_listdir(path)
+        os.listdir = spy
+        import xstars._macos_import_guard as g
+        assert g.install(platform="darwin", home={str(home)!r})
+        assert g.install(platform="darwin", home={str(home)!r})  # idempotent
+        sys.path[0:0] = [{str(office)!r}, "/", "/Book1"]
+        import importlib.metadata as md
+        md.distribution("pytest")  # still found in site-packages
+        try:
+            md.distribution("fake")
+        except md.PackageNotFoundError:
+            pass
+        else:
+            raise SystemExit("distribution found in the Office folder")
+        list(md.distributions())
+        assert not any(p.startswith({str(home)!r}) for p in listed), listed
+        print("ok")
+        """
+    )
+    env = {**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parents[1])}
+    result = subprocess.run(
+        [sys.executable, "-B", "-c", script], capture_output=True, text=True, env=env
+    )
+    assert result.returncode == 0, result.stderr + result.stdout
+    assert result.stdout.strip() == "ok"
+
+
+def test_metadata_guard_is_off_without_install(tmp_path):
+    """Control: without the guard the same lookup does list the folder."""
+    home = tmp_path / "home"
+    office = home / "Library" / "Group Containers" / "Office"
+    office.mkdir(parents=True)
+    script = textwrap.dedent(
+        f"""
+        import os, sys
+        listed = []
+        real_listdir = os.listdir
+        def spy(path='.'):
+            listed.append(os.fspath(path))
+            return real_listdir(path)
+        os.listdir = spy
+        sys.path.insert(0, {str(office)!r})
+        import importlib.metadata as md
+        list(md.distributions())
+        print(any(p.startswith({str(home)!r}) for p in listed))
+        """
+    )
+    result = subprocess.run([sys.executable, "-B", "-c", script], capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == "True"
