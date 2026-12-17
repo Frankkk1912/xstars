@@ -269,18 +269,18 @@ class SettingsDialog:
     def show(self) -> PrismConfig | None:
         """Display the dialog and block until closed. Returns config or None."""
         if HAS_TTKB:
-            self._root = ttkb.Window(
-                title="XSTARS Settings",
-                themename="cosmo",
-                resizable=(False, True),
-                minsize=(640, 780),
-            )
+            self._root = ttkb.Window(title="XSTARS Settings", themename="cosmo")
+            preferred = (640, 780)
         else:
             self._root = tk.Tk()
             self._root.title("XSTARS Settings")
-            self._root.resizable(False, True)
-            self._root.minsize(560, 700)
+            preferred = (560, 700)
         self._build_ui()
+        self._notebook.update_idletasks()
+        # Narrower than the tab row would cut tabs off (wider at high scaling).
+        fit_window_to_screen(
+            self._root, *preferred, min_width=self._notebook.winfo_reqwidth() + 40
+        )
         self._root.protocol("WM_DELETE_WINDOW", self._on_cancel)
         self._root.grab_set()
         self._root.mainloop()
@@ -1496,6 +1496,36 @@ class SettingsDialog:
         self._closed = True
         self.result = None
         self._root.destroy()
+
+
+# Room left on screen for the menu bar, Dock or taskbar and the title bar.
+_SCREEN_MARGIN = (40, 100)
+# Below this the tabs no longer fit; the window may not get smaller.
+_SMALLEST_WINDOW = (480, 420)
+
+
+def fit_window_to_screen(
+    root, width: int, height: int, min_width: int = 0
+) -> tuple[int, int]:
+    """Size a dialog to its content, at least *width* x *height*, within the screen.
+
+    Sizes are in screen pixels, which grow with the display scaling, so the
+    window is never larger than the screen. The user can resize it either way,
+    down to a size where the tabs still fit (*min_width*); the tabs scroll.
+    Returns the size that was set.
+    """
+    root.update_idletasks()
+    screen_w = int(root.winfo_screenwidth()) - _SCREEN_MARGIN[0]
+    screen_h = int(root.winfo_screenheight()) - _SCREEN_MARGIN[1]
+    w = min(max(int(root.winfo_reqwidth()), width), screen_w)
+    h = min(max(int(root.winfo_reqheight()), height), screen_h)
+    smallest_w = max(_SMALLEST_WINDOW[0], int(min_width))
+    root.minsize(min(smallest_w, w), min(_SMALLEST_WINDOW[1], h))
+    root.resizable(True, True)
+    x = max(0, (screen_w + _SCREEN_MARGIN[0] - w) // 2)
+    y = max(0, (screen_h + _SCREEN_MARGIN[1] - h) // 3)
+    root.geometry(f"{w}x{h}+{x}+{y}")
+    return w, h
 
 
 class TransformOnlyDialog:
