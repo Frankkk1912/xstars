@@ -63,7 +63,7 @@ jobs:
           python -m pytest tests/test_artifacts.py
           tests/test_macos_support.py -v
       - name: Run full regression suite
-        run: python -m pytest
+        run: python -m pytest -rs
       - name: Compile Python sources and tests
         run: python -m compileall -q xstars tests
 
