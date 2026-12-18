@@ -902,4 +902,9 @@ test("the message page exists and shows a tick for info and a triangle for warni
   assert.match(page, /id="icon-warning"[^>]*hidden/);
   assert.match(page, /params\.get\("kind"\) === "warning"/);
   assert.match(page, /textContent = params\.get\("text"\)/);  // text, never HTML
+  // The icons are SVG elements, which ignore `.hidden = ...`: the warning
+  // triangle never appeared. The attribute must be toggled.
+  assert.match(page, /getElementById\("icon-warning"\)\.toggleAttribute\("hidden"/);
+  assert.match(page, /getElementById\("icon-info"\)\.toggleAttribute\("hidden"/);
+  assert.doesNotMatch(page, /\)\.hidden\s*=/);
 });
