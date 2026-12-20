@@ -53,6 +53,10 @@ excel = [
     "xlwings>=0.33.0",
     "ttkbootstrap>=1.10",
 ]
+# MCP server for AI agents: `xstars mcp` (the mcp SDK needs Python 3.11+).
+mcp = [
+    "mcp>=2.3,<3; python_version >= '3.11'",
+]
 dev = [
     "xstars[excel]",
     "pytest>=7.0",

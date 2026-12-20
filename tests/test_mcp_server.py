@@ -1,0 +1,205 @@
+"""The MCP server gives an agent the same numbers as the public API."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+from pathlib import Path
+
+import matplotlib
+import pytest
+
+matplotlib.use("Agg")
+
+pytest.importorskip("mcp", reason="the MCP server needs the optional mcp package")
+
+from mcp import Client  # noqa: E402
+
+from xstars import api  # noqa: E402
+from xstars import mcp_server  # noqa: E402
+
+CASES = {
+    case["name"]: case
+    for case in json.loads(
+        (Path(api.__file__).parent / "contract" / "analysis_cases.json").read_text("utf-8")
+    )["cases"]
+}
+
+
+def call(name: str, arguments: dict | None = None):
+    async def run():
+        async with Client(mcp_server.server) as client:
+            return await client.call_tool(name, arguments or {})
+
+    return asyncio.run(run())
+
+
+def ok(name: str, arguments: dict | None = None) -> dict:
+    result = call(name, arguments)
+    assert not result.is_error, result.content[0].text
+    return result.structured_content
+
+
+def test_lists_the_tools():
+    async def run():
+        async with Client(mcp_server.server) as client:
+            return await client.list_tools()
+
+    names = {tool.name for tool in asyncio.run(run()).tools}
+    assert names == {"list_presets", "analyze", "redraw", "data_check", "read_figure",
+                     "verify_figure", "find_source"}
+
+
+def test_list_presets_names_every_setting():
+    data = ok("list_presets")
+    assert set(data["presets"]) == set(api.PRESETS)
+    assert data["xstars_version"] == api.version()
+    look = data["settings"]["look"]
+    assert "journal_palette" in look and "nature" in look["journal_palette"]
+    for group in data["settings"].values():
+        for name in group:
+            api.make_settings(**{name: _example_value(name, group[name])})
+
+
+def _example_value(name, help_value):
+    if isinstance(help_value, list):
+        return help_value[0]
+    defaults = api.make_settings()
+    return getattr(defaults, name)
+
+
+@pytest.mark.parametrize("name", sorted(CASES))
+def test_analyze_matches_the_contract_cases(name):
+    case = CASES[name]
+    arguments = {"preset": case["preset"], "table": case["table"],
+                 "settings": case["options"], "figure": False}
+    if "standards" in case:
+        arguments["standards"] = case["standards"]
+    data = ok("analyze", arguments)
+    assert data["fingerprint"] == case["fingerprint"]
+    assert data["labeled"] == case["labeled"]
+    tolerance = case.get("tolerance", {}).get("relative", 1e-9)
+    assert len(data["analyses"]) == len(case["analyses"])
+    for got, expected in zip(data["analyses"], case["analyses"]):
+        assert got["name"] == expected["name"]
+        assert got["test"] == expected["method"]
+        assert got["chosen_by"] == expected["selection"]
+        for pair, want in zip(got["comparisons"], expected["pairs"], strict=True):
+            assert (pair["group_a"], pair["group_b"]) == (want["a"], want["b"])
+            assert pair["p_value"] == pytest.approx(want["p"], rel=tolerance)
+            assert pair["significance"] == want["stars"]
+        assert got["methods_text"].startswith(("Data are", "Band", "p-AKT", "IL6", "Absorbance",
+                                               "Concentrations"))
+        assert f"XSTARS {api.version()}" in got["methods_text"]
+
+
+def test_analyze_text_table_and_methods_paragraph():
+    text = "Control\tLow\tHigh\n10.1\t12.4\t15.8\n9.6\t13.0\t16.4\n10.4\t12.1\t17.1\n9.9\t12.8\t15.2\n"
+    data = ok("analyze", {"table": text, "figure": False})
+    analysis = data["analyses"][0]
+    assert analysis["test"] == "One-way ANOVA + Dunnett"
+    assert "Dunnett's multiple comparisons test comparing each group with Control" in (
+        analysis["methods_text"])
+    assert "n = 4 per group" in analysis["methods_text"]
+    assert [group["n"] for group in analysis["groups"]] == [4, 4, 4]
+    assert data["fingerprint"] == CASES["generic_three_groups"]["fingerprint"]
+
+
+def test_hand_picked_test_is_flagged():
+    case = CASES["generic_three_groups"]
+    data = ok("analyze", {"table": case["table"], "figure": False,
+                          "settings": {"stats_method": "nonparametric"}})
+    analysis = data["analyses"][0]
+    assert analysis["chosen_by"] == "User"
+    assert analysis["auto_would_run"] == "One-way ANOVA + Dunnett"
+    assert any("set by hand" in warning for warning in data["warnings"])
+
+
+def test_too_few_values_is_a_clear_error():
+    result = call("analyze", {"table": [["A", "B"], [1, 2], [1.2, 2.5]], "figure": False})
+    assert result.is_error
+    assert "minimum 3" in result.content[0].text
+
+
+def test_unknown_setting_is_a_clear_error():
+    result = call("analyze", {"table": CASES["generic_two_groups"]["table"],
+                              "settings": {"no_such_thing": 1}, "figure": False})
+    assert result.is_error
+    assert "no_such_thing" in result.content[0].text
+
+
+def test_figure_is_shown_saved_and_traceable(tmp_path):
+    openpyxl = pytest.importorskip("openpyxl")
+    book = openpyxl.Workbook()
+    sheet = book.active
+    sheet.title = "Assay"
+    sheet["A1"] = "notes"
+    for row in CASES["generic_three_groups"]["table"]:
+        sheet.append([None, *row])  # table in B2:D6
+    path = tmp_path / "experiment.xlsx"
+    book.save(path)
+
+    figure = tmp_path / "result.png"
+    result = call("analyze", {"file": str(path), "sheet": "Assay", "cell_range": "B2:D6",
+                              "figure_path": str(figure)})
+    assert not result.is_error, result.content[0].text
+    assert [block.type for block in result.content] == ["text", "image"]
+    data = result.structured_content
+    assert data["source"] == {"source_workbook": "experiment.xlsx", "source_sheet": "Assay",
+                              "source_range": "B2:D6"}
+    assert data["fingerprint"] == CASES["generic_three_groups"]["fingerprint"]
+    assert figure.is_file()
+
+    info = ok("read_figure", {"path": str(figure)})
+    assert info["fingerprint"] == data["fingerprint"]
+    assert info["source_range"] == "B2:D6"
+    checked = ok("verify_figure", {"figure": str(figure), "workbook": str(path)})
+    assert checked["status"] == "match"
+    found = ok("find_source", {"figure": str(figure), "folder": str(tmp_path)})
+    assert found["count"] == 1
+
+    again = call("analyze", {"file": str(path), "sheet": "Assay", "cell_range": "B2:D6",
+                             "figure_path": str(figure)})
+    assert again.is_error and "exists" in again.content[0].text
+
+
+def test_redraw_changes_only_the_look(tmp_path):
+    case = CASES["wb_labeled"]
+    data = ok("analyze", {"preset": "wb", "table": case["table"], "figure": False})
+    before = data["analyses"][0]["comparisons"]
+    result = call("redraw", {"analysis_id": data["analysis_id"],
+                             "look": {"chart_type": "box", "journal_palette": "nature",
+                                      "title": "AKT"},
+                             "figure_path": str(tmp_path / "wb.svg")})
+    assert not result.is_error, result.content[0].text
+    redrawn = result.structured_content
+    assert redrawn["look"]["chart_type"] == "box"
+    assert (tmp_path / "wb_p-AKT.svg").is_file()
+    assert any(block.type == "image" for block in result.content)
+    stored = mcp_server._STORE[data["analysis_id"]]["result"].analyses[0]
+    assert [p.p_value for p in stored.stats.pairs] == [p["p_value"] for p in before]
+
+    refused = call("redraw", {"analysis_id": data["analysis_id"],
+                              "look": {"stats_method": "welch"}})
+    assert refused.is_error and "analyze" in refused.content[0].text
+
+
+def test_data_check_and_csv(tmp_path):
+    path = tmp_path / "copy.csv"
+    path.write_text("Control,Treated\n1.10,1.10\n1.32,1.32\n0.97,0.97\n1.21,1.21\n", "utf-8")
+    data = ok("data_check", {"file": str(path)})
+    assert data["count"] >= 1
+    assert data["findings"][0]["level"] == "warning"
+    analyzed = ok("analyze", {"file": str(path), "figure": False})
+    assert any(warning.startswith("Data check:") for warning in analyzed["warnings"])
+    assert analyzed["source"]["source_workbook"] == "copy.csv"
+
+
+def test_elisa_needs_standards():
+    result = call("analyze", {"preset": "elisa", "table": CASES["elisa_four_pl"]["table"]})
+    assert result.is_error and "standards" in result.content[0].text
+
+
+def test_stdout_stays_clean(capsys):
+    ok("analyze", {"table": CASES["generic_two_groups"]["table"], "figure": False})
+    assert capsys.readouterr().out == ""
