@@ -1,6 +1,6 @@
 {
  "contract_version": "1",
- "analysis_version": "1.6",
+ "analysis_version": "1.8",
  "tolerance": {
   "relative": 1e-09,
   "absolute": 1e-12
@@ -549,6 +549,465 @@
     "relative": 1e-06,
     "absolute": 1e-09
    }
+  },
+  {
+   "name": "generic_letters",
+   "preset": "none",
+   "table": [
+    [
+     "Control",
+     "Low",
+     "Mid",
+     "High"
+    ],
+    [
+     10.1,
+     10.9,
+     12.4,
+     15.8
+    ],
+    [
+     9.6,
+     10.2,
+     13.0,
+     16.4
+    ],
+    [
+     10.4,
+     11.3,
+     12.1,
+     17.1
+    ],
+    [
+     9.9,
+     10.6,
+     12.8,
+     15.2
+    ]
+   ],
+   "options": {
+    "annotation_format": "letters"
+   },
+   "fingerprint": "2414bb0bac5b313cf4a730c456bb651f2d255e71d5149cf999193f95e3e1c55c",
+   "labeled": false,
+   "analyses": [
+    {
+     "name": "",
+     "data": {
+      "columns": [
+       "Control",
+       "Low",
+       "Mid",
+       "High"
+      ],
+      "rows": [
+       [
+        10.1,
+        10.9,
+        12.4,
+        15.8
+       ],
+       [
+        9.6,
+        10.2,
+        13.0,
+        16.4
+       ],
+       [
+        10.4,
+        11.3,
+        12.1,
+        17.1
+       ],
+       [
+        9.9,
+        10.6,
+        12.8,
+        15.2
+       ]
+      ]
+     },
+     "method": "One-way ANOVA + Tukey",
+     "selection": "Auto",
+     "omnibus_p": 7.71965510237e-09,
+     "pairs": [
+      {
+       "a": "Control",
+       "b": "Low",
+       "test": "Tukey",
+       "statistic": 2.7914526312,
+       "p": 0.250509863102,
+       "stars": "ns"
+      },
+      {
+       "a": "Control",
+       "b": "Mid",
+       "test": "Tukey",
+       "statistic": 9.5839873671,
+       "p": 0.000100515700647,
+       "stars": "***"
+      },
+      {
+       "a": "Control",
+       "b": "High",
+       "test": "Tukey",
+       "statistic": 22.7968631548,
+       "p": 9.04847263783e-09,
+       "stars": "****"
+      },
+      {
+       "a": "Low",
+       "b": "Mid",
+       "test": "Tukey",
+       "statistic": 6.79253473591,
+       "p": 0.00210397571144,
+       "stars": "**"
+      },
+      {
+       "a": "Low",
+       "b": "High",
+       "test": "Tukey",
+       "statistic": 20.0054105236,
+       "p": 4.02257087639e-08,
+       "stars": "****"
+      },
+      {
+       "a": "Mid",
+       "b": "High",
+       "test": "Tukey",
+       "statistic": 13.2128757877,
+       "p": 3.88296736853e-06,
+       "stars": "****"
+      }
+     ],
+     "letters": {
+      "Control": "c",
+      "Low": "c",
+      "Mid": "b",
+      "High": "a"
+     }
+    }
+   ]
+  },
+  {
+   "name": "grouped_two_way",
+   "preset": "none",
+   "table": [
+    [
+     "Time",
+     "Control",
+     "Drug A",
+     "Drug B"
+    ],
+    [
+     "Day 1",
+     1.02,
+     1.35,
+     1.8
+    ],
+    [
+     "Day 1",
+     0.95,
+     1.42,
+     1.71
+    ],
+    [
+     "Day 1",
+     1.08,
+     1.28,
+     1.92
+    ],
+    [
+     "Day 3",
+     1.1,
+     1.95,
+     2.6
+    ],
+    [
+     "Day 3",
+     1.04,
+     2.08,
+     2.75
+    ],
+    [
+     "Day 3",
+     1.15,
+     1.88,
+     2.52
+    ],
+    [
+     "Day 7",
+     1.2,
+     2.4,
+     2.1
+    ],
+    [
+     "Day 7",
+     1.12,
+     2.55,
+     2.22
+    ],
+    [
+     "Day 7",
+     1.25,
+     2.31,
+     2.05
+    ]
+   ],
+   "options": {
+    "grouped_chart": true,
+    "annotation_format": "letters",
+    "cluster_letters": true
+   },
+   "fingerprint": "8a9b7a2ea47517b49021750e3bdf89c5b1aa2551bc5df5468d94f46a39a1777a",
+   "labeled": false,
+   "analyses": [
+    {
+     "name": "",
+     "data": {
+      "columns": [
+       "Time",
+       "Control",
+       "Drug A",
+       "Drug B"
+      ],
+      "rows": [
+       [
+        "Day 1",
+        1.02,
+        1.35,
+        1.8
+       ],
+       [
+        "Day 1",
+        0.95,
+        1.42,
+        1.71
+       ],
+       [
+        "Day 1",
+        1.08,
+        1.28,
+        1.92
+       ],
+       [
+        "Day 3",
+        1.1,
+        1.95,
+        2.6
+       ],
+       [
+        "Day 3",
+        1.04,
+        2.08,
+        2.75
+       ],
+       [
+        "Day 3",
+        1.15,
+        1.88,
+        2.52
+       ],
+       [
+        "Day 7",
+        1.2,
+        2.4,
+        2.1
+       ],
+       [
+        "Day 7",
+        1.12,
+        2.55,
+        2.22
+       ],
+       [
+        "Day 7",
+        1.25,
+        2.31,
+        2.05
+       ]
+      ]
+     },
+     "method": "Two-way ANOVA + Tukey",
+     "selection": "Auto",
+     "omnibus_p": 1.86115923478e-08,
+     "pairs": [],
+     "grouped": {
+      "mode": "two_way",
+      "cluster_factor": "Time",
+      "series_factor": "Group",
+      "effects": [
+       {
+        "source": "Time",
+        "ss": 1.57175555556,
+        "df": 2.0,
+        "f": 95.7954853273,
+        "p": 2.54155449002e-10,
+        "partial_eta2": 0.914118437718
+       },
+       {
+        "source": "Group",
+        "ss": 5.72948888889,
+        "df": 2.0,
+        "f": 349.201354402,
+        "p": 3.99059424807e-15,
+        "partial_eta2": 0.974874466862
+       },
+       {
+        "source": "Interaction",
+        "ss": 1.21488888889,
+        "df": 4.0,
+        "f": 37.0225733634,
+        "p": 1.86115923478e-08,
+        "partial_eta2": 0.891625214059
+       }
+      ],
+      "residual": {
+       "source": "Residual",
+       "ss": 0.147666666667,
+       "df": 18.0,
+       "f": null,
+       "p": null,
+       "partial_eta2": null
+      },
+      "within": [
+       {
+        "name": "Day 1",
+        "pairs": [
+         {
+          "a": "Control",
+          "b": "Drug A",
+          "test": "Tukey",
+          "statistic": 6.37432774307,
+          "p": 0.000758744788965,
+          "stars": "***"
+         },
+         {
+          "a": "Control",
+          "b": "Drug B",
+          "test": "Tukey",
+          "statistic": 15.1709000285,
+          "p": 8.73410366253e-09,
+          "stars": "****"
+         },
+         {
+          "a": "Drug A",
+          "b": "Drug B",
+          "test": "Tukey",
+          "statistic": 8.79657228544,
+          "p": 2.05930587553e-05,
+          "stars": "****"
+         }
+        ],
+        "letters": {
+         "Control": "c",
+         "Drug A": "b",
+         "Drug B": "a"
+        }
+       },
+       {
+        "name": "Day 3",
+        "pairs": [
+         {
+          "a": "Control",
+          "b": "Drug A",
+          "test": "Tukey",
+          "statistic": 16.7007386868,
+          "p": 1.90440030412e-09,
+          "stars": "****"
+         },
+         {
+          "a": "Control",
+          "b": "Drug B",
+          "test": "Tukey",
+          "statistic": 29.1944210633,
+          "p": 1.623146062e-13,
+          "stars": "****"
+         },
+         {
+          "a": "Drug A",
+          "b": "Drug B",
+          "test": "Tukey",
+          "statistic": 12.4936823764,
+          "p": 1.68255425259e-07,
+          "stars": "****"
+         }
+        ],
+        "letters": {
+         "Control": "c",
+         "Drug A": "b",
+         "Drug B": "a"
+        }
+       },
+       {
+        "name": "Day 7",
+        "pairs": [
+         {
+          "a": "Control",
+          "b": "Drug A",
+          "test": "Tukey",
+          "statistic": 23.5212693719,
+          "p": 6.62125909656e-12,
+          "stars": "****"
+         },
+         {
+          "a": "Control",
+          "b": "Drug B",
+          "test": "Tukey",
+          "statistic": 17.8481176806,
+          "p": 6.51559362019e-10,
+          "stars": "****"
+         },
+         {
+          "a": "Drug A",
+          "b": "Drug B",
+          "test": "Tukey",
+          "statistic": 5.67315169133,
+          "p": 0.00224537103684,
+          "stars": "**"
+         }
+        ],
+        "letters": {
+         "Control": "c",
+         "Drug A": "a",
+         "Drug B": "b"
+        }
+       }
+      ],
+      "between": [
+       {
+        "a": "Day 1",
+        "b": "Day 3",
+        "test": "Tukey",
+        "statistic": 16.7081980662,
+        "p": 1.89081661439e-09,
+        "stars": "****"
+       },
+       {
+        "a": "Day 1",
+        "b": "Day 7",
+        "test": "Tukey",
+        "statistic": 17.1866266452,
+        "p": 1.2008638528e-09,
+        "stars": "****"
+       },
+       {
+        "a": "Day 3",
+        "b": "Day 7",
+        "test": "Tukey",
+        "statistic": 0.478428578987,
+        "p": 0.939073938047,
+        "stars": "ns"
+       }
+      ],
+      "between_letters": {
+       "Day 1": "B",
+       "Day 3": "A",
+       "Day 7": "A"
+      }
+     }
+    }
+   ]
   }
  ]
 }

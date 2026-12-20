@@ -168,7 +168,9 @@ POSTHOC_LABELS: dict[PostHoc, str] = {
 
 # The analysis rules a figure was made with. Figures keep their rules when
 # they are rebuilt or exported again; new analyses use the current ones.
-ANALYSIS_VERSION = "1.6"
+# 1.8 adds letter marks, the grouped chart and two-way ANOVA. Every number a
+# 1.6 analysis gives is unchanged.
+ANALYSIS_VERSION = "1.8"
 # Figures that do not record a version were made before 1.5.1.
 LEGACY_ANALYSIS_VERSION = "1.5.0"
 # Rules before 1.6, when Auto ran the same tests on scores as on measurements.

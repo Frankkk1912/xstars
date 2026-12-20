@@ -107,18 +107,59 @@ def check_analyses(analyze: Any = None) -> list[str]:
                         _close(g, w, tolerance) for g, w in zip(row, want_row)
                     ):
                         problems.append(f"{label}: data row {i} {row} != {want_row}")
-            pairs = got.stats.pairs
-            if len(pairs) != len(want["pairs"]):
-                problems.append(f"{label}: {len(pairs)} comparisons != {len(want['pairs'])}")
-                continue
-            for pair, want_pair in zip(pairs, want["pairs"]):
-                where = f"{label}: {want_pair['a']} vs {want_pair['b']}"
-                if (pair.group_a, pair.group_b, pair.test_name, pair.stars) != (
-                    want_pair["a"], want_pair["b"], want_pair["test"], want_pair["stars"]
-                ):
-                    problems.append(f"{where}: {pair}")
-                if not _close(pair.p_value, want_pair["p"], tolerance):
-                    problems.append(f"{where}: p {pair.p_value} != {want_pair['p']}")
-                if not _close(pair.statistic, want_pair["statistic"], tolerance):
-                    problems.append(f"{where}: statistic {pair.statistic} != {want_pair['statistic']}")
+            if "letters" in want and dict(got.stats.letters) != want["letters"]:
+                problems.append(f"{label}: letters {dict(got.stats.letters)} != {want['letters']}")
+            if "grouped" in want:
+                problems.extend(_check_grouped(label, got.stats.grouped, want["grouped"], tolerance))
+            problems.extend(_check_pairs(label, got.stats.pairs, want["pairs"], tolerance))
+    return problems
+
+
+def _check_pairs(label: str, pairs: Any, want: list[dict[str, Any]], tolerance: dict[str, float]) -> list[str]:
+    if len(pairs) != len(want):
+        return [f"{label}: {len(pairs)} comparisons != {len(want)}"]
+    problems = []
+    for pair, want_pair in zip(pairs, want):
+        where = f"{label}: {want_pair['a']} vs {want_pair['b']}"
+        if (pair.group_a, pair.group_b, pair.test_name, pair.stars) != (
+            want_pair["a"], want_pair["b"], want_pair["test"], want_pair["stars"]
+        ):
+            problems.append(f"{where}: {pair}")
+        if not _close(pair.p_value, want_pair["p"], tolerance):
+            problems.append(f"{where}: p {pair.p_value} != {want_pair['p']}")
+        if not _close(pair.statistic, want_pair["statistic"], tolerance):
+            problems.append(f"{where}: statistic {pair.statistic} != {want_pair['statistic']}")
+    return problems
+
+
+def _check_grouped(label: str, got: Any, want: dict[str, Any], tolerance: dict[str, float]) -> list[str]:
+    """A grouped chart's analysis (from analysis rules 1.8)."""
+    if got is None:
+        return [f"{label}: no grouped analysis"]
+    problems = []
+    for key in ("mode", "cluster_factor", "series_factor"):
+        if getattr(got, key) != want[key]:
+            problems.append(f"{label}: {key} {getattr(got, key)!r} != {want[key]!r}")
+    effects = list(got.effects) + ([] if got.residual is None else [got.residual])
+    want_effects = list(want["effects"]) + ([] if want["residual"] is None else [want["residual"]])
+    if [effect.source for effect in effects] != [effect["source"] for effect in want_effects]:
+        problems.append(f"{label}: effects {[effect.source for effect in effects]}")
+    else:
+        for effect, want_effect in zip(effects, want_effects):
+            for key in ("ss", "df", "f", "p", "partial_eta2"):
+                if not _close(getattr(effect, key), want_effect[key], tolerance):
+                    problems.append(
+                        f"{label}: {effect.source} {key} {getattr(effect, key)} != {want_effect[key]}"
+                    )
+    if [item.name for item in got.within] != [item["name"] for item in want["within"]]:
+        problems.append(f"{label}: clusters {[item.name for item in got.within]}")
+    else:
+        for item, want_item in zip(got.within, want["within"]):
+            where = f"{label}/{want_item['name']}"
+            if dict(item.letters) != want_item["letters"]:
+                problems.append(f"{where}: letters {dict(item.letters)} != {want_item['letters']}")
+            problems.extend(_check_pairs(where, item.pairs, want_item["pairs"], tolerance))
+    if dict(got.between_letters) != want["between_letters"]:
+        problems.append(f"{label}: letters between clusters {dict(got.between_letters)}")
+    problems.extend(_check_pairs(f"{label}/between", got.between, want["between"], tolerance))
     return problems

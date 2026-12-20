@@ -82,10 +82,13 @@
 | R 4.5（rstatix、multcomp、car、mvtnorm、exactRankTests） | 401 项 p 值和统计量 | 全部一致 |
 | GraphPad Prism 11.2 | 431 项 p 值、统计量和 epsilon | 全部一致 |
 | GraphPad Prism 11.2，曲线拟合 | 63 项 IC50 和 4PL 参数、置信限及样本插值 | 全部一致 |
+| R 4.3（car、emmeans、multcompView），双因素 ANOVA | 771 项平方和、F、p 值和字母 | 全部一致 |
+| R 4.3（multcompView），字母标记 | 312 种显著性组合 | 全部一致 |
 
 - **对照范围：** Welch t 检验、Student t 检验和配对 t 检验；Mann-Whitney 和 Wilcoxon；Welch ANOVA 加 Games-Howell 或 Dunnett T3；单因素 ANOVA 加 Tukey、Dunnett、Holm-Šídák 或 Bonferroni；Kruskal-Wallis 加 Dunn；重复测量 ANOVA（Geisser-Greenhouse）加配对 t 检验；Friedman 加 Dunn。
 - **精确 p 值：** 与 Prism 一样，小样本的 Mann-Whitney、Wilcoxon、Kruskal-Wallis 和 Friedman 计算精确 p 值（有结也算），样本量上限与 Prism 相同，结果中注明 p 值是精确的还是近似的。
 - **实验预设：** CCK-8 的 IC50 曲线和 ELISA 的 4PL 标准曲线（含 0 标准品）与 Prism 的差别在 2e-8 以内，IC50 的 95% CI（profile likelihood，Prism 的默认区间）在 1e-12 以内。XSTARS 同时给出曲线穿过 50 % 的浓度（Prism 的 absolute IC50）和曲线中点（Prism 常用的 relative IC50）（[validation/curves](validation/curves/README.md)）。倍数变化和 ΔΔCt 有测试覆盖。
+- **双因素 ANOVA（1.8 起）：** Type III 平方和、每簇内用合并误差做的比较（Tukey、Dunnett、Holm-Šídák、Bonferroni）、按估计边际均值做的簇间比较，以及两套字母，在平衡和不平衡设计上都与 R 一致（[validation/twoway](validation/twoway/README.md)、[validation/letters](validation/letters/README.md)）。与 GraphPad Prism 的对照尚未进行。
 - **自行复核：** 数据、脚本、R 和 Prism 的输出以及容差见 [validation/stats](validation/stats/README.md) 和 [validation/curves](validation/curves/README.md)；测试套件会重新运行全部对照。
 
 ---
@@ -122,6 +125,24 @@
 结果表下方写明所用检验、是自动还是用户选择、总体检验以及正态和方差齐性检验。检验选择随图保存，但不作为默认设置；快速出图会连同上一次分析的其他设置一起重复。
 
 显著性标注（`*`、`**`、`***`、`****` 或精确 p 值）自动绘制。✨
+
+**字母标记（a、b、ab）**，1.8 起：在 **Annotation Format** 里选 *Letters*，每组上方标一个字母，代替连线。带有相同字母的组之间差异不显著；`a` 给均值最大的组。字母由与连线相同的校正后 p 值得出（两两比较，P < alpha），不另做检验，结果表里多一行 Letters。字母标记需要两两比较，所以 Compare 固定为两两比较。
+
+### 🧮 分组图与双因素方差分析
+
+![字母标记、带字母的分组图，以及同一张图用连线标注](assets/v180_grouped.png)
+
+1.8 起，两个因素的表可以画成一张分组图。第一列放第一个因素（标签相同的行是重复），其余各列是第二个因素，然后勾选 **Run Analysis → Figure → Grouped Chart → One chart, first column = clusters**。每个标签是一簇柱子（或箱线、小提琴），每一列保持自己的颜色。
+
+| Statistics | 做什么 | 默认用于 |
+| --- | --- | --- |
+| **Two-way ANOVA** | 行因素、列因素和交互作用（Type III 平方和，与 Prism 和 SPSS 相同），给出 F、P 和偏 eta 方。每簇内的各列用模型的合并误差比较，每簇是一个比较族：两两比较用 Tukey，与对照比较用 Dunnett，也可选 Holm-Šídák 或 Bonferroni。 | 普通数据 |
+| **Each cluster separately** | 每簇内各自做平常的单因素分析，适用于各簇是独立实验的情况。 | WB 和 qPCR（每个蛋白或基因一簇） |
+
+- **Letters between clusters (A, B)**，默认关闭：每簇上方加一条横线和一个大写字母，按估计边际均值比较各簇（Tukey）。交互作用显著时结果里会注明，因为这时簇间差异取决于看哪一列。
+- **Swap rows and columns**：把各列画成簇、标签画成系列，比较也随之调换。
+- 双因素 ANOVA 要求每个格子至少 2 个数（各格数量可以不同），只用于非配对的连续数据。残差正态性和方差齐性只报告，不改变检验。不提供重复测量、三因素和 Duncan / LSD。
+- 结果表里有方差分析表、每簇内的比较，以及（勾选时）簇间比较。
 
 **画布尺寸：** 在 Run Analysis → Figure 中选择：
 
@@ -276,6 +297,15 @@ pip install "xstars[excel]"
 | GAPDH  | 1.0     | 1.0         | 1.1         |
 | GAPDH  | 1.1     | 0.9         | 1.0         |
 
+同样的排法也用于两个因素的分组图（在设置里勾选 **Grouped Chart**）：第一列是一个因素，其余各列是另一个因素，标签相同的行是重复：
+
+| Time  | Control | Low | High |
+|-------|---------|-----|------|
+| Day 1 | 1.0     | 1.4 | 1.9  |
+| Day 1 | 1.1     | 1.3 | 1.8  |
+| Day 3 | 1.1     | 2.0 | 2.7  |
+| Day 3 | 1.0     | 2.1 | 2.5  |
+
 选中范围（含表头）→ 点击 Run，搞定。✅
 
 ---
@@ -287,8 +317,8 @@ pip install "xstars[excel]"
 | 选项卡 | 内容 |
 | -------- | ------ |
 | **🧪 预设** | 实验类型（WB / qPCR / CCK-8 / ELISA）及专属选项 |
-| **📐 统计** | 数据类型、检验、事后检验、比较方式、配对、标注格式 |
-| **⚡ Figure** | 图表类型、数据点、误差线、标题、纵轴标签 |
+| **📐 统计** | 数据类型、检验、事后检验、比较方式、配对、标注格式（星号、p 值或字母） |
+| **⚡ Figure** | 图表类型、数据点、误差线、标题、纵轴标签、分组图 |
 | **🎨 主题** | Style · Frame · Bracket feet · Size · Palette（也可在功能区的 Figure 菜单里选） |
 | **📤 导出** | 输出格式、DPI、文件路径 |
 

@@ -200,6 +200,38 @@ ANALYSIS_TABLES: list[tuple[str, str, list, dict, list | None]] = [
             [0.049, 0.124, 0.196, 0.362, 0.628, 1.071, 1.598, 2.135],
         ],
     ),
+    # From analysis rules 1.8.
+    (
+        "generic_letters",
+        "none",
+        [
+            ["Control", "Low", "Mid", "High"],
+            [10.1, 10.9, 12.4, 15.8],
+            [9.6, 10.2, 13.0, 16.4],
+            [10.4, 11.3, 12.1, 17.1],
+            [9.9, 10.6, 12.8, 15.2],
+        ],
+        {"annotation_format": "letters"},
+        None,
+    ),
+    (
+        "grouped_two_way",
+        "none",
+        [
+            ["Time", "Control", "Drug A", "Drug B"],
+            ["Day 1", 1.02, 1.35, 1.80],
+            ["Day 1", 0.95, 1.42, 1.71],
+            ["Day 1", 1.08, 1.28, 1.92],
+            ["Day 3", 1.10, 1.95, 2.60],
+            ["Day 3", 1.04, 2.08, 2.75],
+            ["Day 3", 1.15, 1.88, 2.52],
+            ["Day 7", 1.20, 2.40, 2.10],
+            ["Day 7", 1.12, 2.55, 2.22],
+            ["Day 7", 1.25, 2.31, 2.05],
+        ],
+        {"grouped_chart": True, "annotation_format": "letters", "cluster_letters": True},
+        None,
+    ),
 ]
 
 
@@ -227,6 +259,48 @@ def _frame(frame) -> dict:
     }
 
 
+def _pairs(pairs) -> list[dict]:
+    return [
+        {
+            "a": pair.group_a,
+            "b": pair.group_b,
+            "test": pair.test_name,
+            "statistic": _number(pair.statistic),
+            "p": _number(pair.p_value),
+            "stars": pair.stars,
+        }
+        for pair in pairs
+    ]
+
+
+def _effect(effect) -> dict:
+    return {
+        "source": effect.source,
+        "ss": _number(effect.ss),
+        "df": _number(effect.df),
+        "f": _number(effect.f),
+        "p": _number(effect.p),
+        "partial_eta2": _number(effect.partial_eta2),
+    }
+
+
+def _grouped(grouped) -> dict:
+    """A grouped chart's analysis: the ANOVA table and each cluster's comparisons."""
+    return {
+        "mode": grouped.mode,
+        "cluster_factor": grouped.cluster_factor,
+        "series_factor": grouped.series_factor,
+        "effects": [_effect(effect) for effect in grouped.effects],
+        "residual": None if grouped.residual is None else _effect(grouped.residual),
+        "within": [
+            {"name": item.name, "pairs": _pairs(item.pairs), "letters": dict(item.letters)}
+            for item in grouped.within
+        ],
+        "between": _pairs(grouped.between),
+        "between_letters": dict(grouped.between_letters),
+    }
+
+
 def analysis_cases() -> dict:
     cases = []
     for name, preset, table, options, standards in ANALYSIS_TABLES:
@@ -234,24 +308,20 @@ def analysis_cases() -> dict:
         analyses = []
         for analysis in result.analyses:
             stats = analysis.stats
-            analyses.append({
+            entry = {
                 "name": analysis.name,
                 "data": _frame(analysis.data),
                 "method": stats.method,
                 "selection": stats.selection,
                 "omnibus_p": _number(stats.omnibus_p),
-                "pairs": [
-                    {
-                        "a": pair.group_a,
-                        "b": pair.group_b,
-                        "test": pair.test_name,
-                        "statistic": _number(pair.statistic),
-                        "p": _number(pair.p_value),
-                        "stars": pair.stars,
-                    }
-                    for pair in stats.pairs
-                ],
-            })
+                "pairs": _pairs(stats.pairs),
+            }
+            # Only on analyses that have them (from analysis rules 1.8).
+            if stats.letters:
+                entry["letters"] = dict(stats.letters)
+            if stats.grouped is not None:
+                entry["grouped"] = _grouped(stats.grouped)
+            analyses.append(entry)
         case = {
             "name": name,
             "preset": preset,
