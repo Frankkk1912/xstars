@@ -1,0 +1,95 @@
+{
+ "sheet": "b1 Bonferroni",
+ "data_table": "b1",
+ "prism_analysis": "2way ANOVA of b1",
+ "prism_version": "11.2.0.337",
+ "settings": {
+  "experimental_design": "ORDINARY_ANOVA",
+  "interaction": true,
+  "what_to_compare": "COMPARE_CELLS_BY_COLUMNS_WITHIN_ROWS_SINGLE_FAMILY",
+  "comparisons": "ALL_VS_ALL",
+  "correction": "STATISTICAL",
+  "test": "BONFERRONI_DUNN"
+ },
+ "anova": {
+  "row": {
+   "ss": 9.691077540553565,
+   "df": 1.0,
+   "ms": 9.691077540553565,
+   "f": 16.48704103168048,
+   "df_denominator": 16.0,
+   "p": 0.0009089899486915493
+  },
+  "column": {
+   "ss": 59.832740899502724,
+   "df": 1.0,
+   "ms": 59.832740899502724,
+   "f": 101.79103924409011,
+   "df_denominator": 16.0,
+   "p": 2.427391294324622e-08
+  },
+  "interaction": {
+   "ss": 9.401249990240874,
+   "df": 1.0,
+   "ms": 9.401249990240874,
+   "f": 15.993969059640122,
+   "df_denominator": 16.0,
+   "p": 0.001033661993485567
+  },
+  "residual": {
+   "ss": 9.404794975090352,
+   "df": 16.0,
+   "ms": 0.587799685943147
+  },
+  "total": {
+   "ss": 88.32986340538751,
+   "df": 19.0
+  }
+ },
+ "balanced": true,
+ "method": "Bonferroni-Dunn",
+ "families": 1,
+ "comparisons_per_family": 2,
+ "comparisons": [
+  {
+   "a": {
+    "col": "Vehicle",
+    "row": "WT"
+   },
+   "b": {
+    "col": "Drug",
+    "row": "WT"
+   },
+   "difference": -2.088047809204472,
+   "se": 0.48489161095780864,
+   "statistic": 4.306215578941325,
+   "df": 16.0,
+   "p_individual": 0.0005435746164428483,
+   "p_adjusted": 0.0010871492328856965,
+   "mean_a": 9.893874122739941,
+   "n_a": 5,
+   "mean_b": 11.981921931944413,
+   "n_b": 5
+  },
+  {
+   "a": {
+    "col": "Vehicle",
+    "row": "KO"
+   },
+   "b": {
+    "col": "Drug",
+    "row": "KO"
+   },
+   "difference": -4.830491973119701,
+   "se": 0.48489161095780864,
+   "statistic": 9.962003598243342,
+   "df": 16.0,
+   "p_individual": 2.8962012369775038e-08,
+   "p_adjusted": 5.7924024739550075e-08,
+   "mean_a": 9.914850125866025,
+   "n_a": 5,
+   "mean_b": 14.745342098985725,
+   "n_b": 5
+  }
+ ]
+}

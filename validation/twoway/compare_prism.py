@@ -32,6 +32,10 @@ SETTINGS = {
     "Bonferroni": {"comparisons": ComparisonMode.ALL_PAIRS, "posthoc": PostHoc.BONFERRONI},
     "Holm-Sidak": {"comparisons": ComparisonMode.ALL_PAIRS, "posthoc": PostHoc.HOLM_SIDAK},
     "rows Tukey": {"comparisons": ComparisonMode.ALL_PAIRS, "cluster_letters": True},
+    # Two columns: one comparison in each row and all rows as one family.
+    # Šídák is what XSTARS runs unless Bonferroni or Holm-Šídák is chosen.
+    "Sidak": {"comparisons": ComparisonMode.ALL_PAIRS},
+    "uncorrected": {"comparisons": ComparisonMode.ALL_PAIRS},
 }
 
 
@@ -84,7 +88,7 @@ for path in sorted(Path(raw_path).glob("*.json")):
                          data_type=DataType.CONTINUOUS, **settings)
     grouped = analyze_grouped(frame, config).grouped
 
-    if suffix == "Tukey":  # the ANOVA table is the same in every analysis of a table
+    if suffix in ("Tukey", "Sidak"):  # the ANOVA table is the same in every analysis of a table
         effects = dict(zip(("row", "column", "interaction"), grouped.effects, strict=True))
         for key, effect in effects.items():
             reference = prism["anova"][key]
@@ -107,11 +111,14 @@ for path in sorted(Path(raw_path).glob("*.json")):
             where = f"{a['row']}: {a['col']} vs {b['col']}"
         check(sheet, "t", where, student_t(found),
               abs(comparison["difference"]) / comparison["se"])
-        # Two columns: one comparison per row, so XSTARS (one family per row)
-        # has nothing to adjust and matches Prism's uncorrected P.
-        adjusted = comparison["p_adjusted"]
-        check(sheet, "P", where, found.p_value,
-              comparison["p_individual"] if adjusted is None else adjusted, p_absolute)
+        if suffix == "uncorrected":
+            # Prism gives no adjusted P here. XSTARS always corrects: its Šídák
+            # P is Prism's individual P raised over the family of all rows.
+            family = len(prism["comparisons"])
+            check(sheet, "P", where, found.p_value,
+                  1 - (1 - comparison["p_individual"]) ** family)
+        else:
+            check(sheet, "P", where, found.p_value, comparison["p_adjusted"], p_absolute)
 
 with open(out_path, "w", encoding="utf-8", newline="") as handle:
     writer = csv.writer(handle)

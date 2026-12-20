@@ -1,5 +1,5 @@
 {
- "sheet": "b1 Tukey",
+ "sheet": "b1 Sidak",
  "data_table": "b1",
  "prism_analysis": "2way ANOVA of b1",
  "prism_version": "11.2.0.337",
@@ -8,8 +8,8 @@
   "interaction": true,
   "what_to_compare": "COMPARE_CELLS_BY_COLUMNS_WITHIN_ROWS_SINGLE_FAMILY",
   "comparisons": "ALL_VS_ALL",
-  "correction": "NO_CORRECTION",
-  "test": null
+  "correction": "STATISTICAL",
+  "test": "BONFERRONI_SIDAK"
  },
  "anova": {
   "row": {
@@ -47,7 +47,7 @@
   }
  },
  "balanced": true,
- "method": "No correction",
+ "method": "Bonferroni-\u0160\u00edd\u00e1k",
  "families": 1,
  "comparisons_per_family": 2,
  "comparisons": [
@@ -65,7 +65,7 @@
    "statistic": 4.306215578941325,
    "df": 16.0,
    "p_individual": 0.0005435746164428483,
-   "p_adjusted": null,
+   "p_adjusted": 0.0010868537595219996,
    "mean_a": 9.893874122739941,
    "n_a": 5,
    "mean_b": 11.981921931944413,
@@ -85,7 +85,7 @@
    "statistic": 9.962003598243342,
    "df": 16.0,
    "p_individual": 2.8962012369775038e-08,
-   "p_adjusted": null,
+   "p_adjusted": 5.792402379967143e-08,
    "mean_a": 9.914850125866025,
    "n_a": 5,
    "mean_b": 14.745342098985725,

@@ -32,11 +32,14 @@ ONE_WAY = {"KRUSKAL_WALLIS_TEST": ("KW", "kruskalWallisTestModel"),
 # Two-way ANOVA: (what is compared, which pairs, correction, test) -> sheet suffix
 WITHIN_ROWS = "COMPARE_CELLS_BY_COLUMNS_WITHIN_ROWS_SEPARATE_FAMILIES"
 # With two columns each row has one comparison and Prism offers a single
-# family only; uncorrected, that is one family per row.
+# family only: all rows together, Šídák unless another test is chosen.
 WITHIN_ROWS_TWO_COLUMNS = "COMPARE_CELLS_BY_COLUMNS_WITHIN_ROWS_SINGLE_FAMILY"
 TWO_WAY = {
     (WITHIN_ROWS, "ALL_VS_ALL", "STATISTICAL", "TUKEY"): "Tukey",
-    (WITHIN_ROWS_TWO_COLUMNS, "ALL_VS_ALL", "NO_CORRECTION", None): "Tukey",
+    (WITHIN_ROWS_TWO_COLUMNS, "ALL_VS_ALL", "STATISTICAL", "BONFERRONI_SIDAK"): "Sidak",
+    (WITHIN_ROWS_TWO_COLUMNS, "ALL_VS_ALL", "STATISTICAL", "BONFERRONI_DUNN"): "Bonferroni",
+    (WITHIN_ROWS_TWO_COLUMNS, "ALL_VS_ALL", "STATISTICAL", "HOLM_SIDAK"): "Holm-Sidak",
+    (WITHIN_ROWS_TWO_COLUMNS, "ALL_VS_ALL", "NO_CORRECTION", None): "uncorrected",
     (WITHIN_ROWS, "CONTROL_VS_ALL", "STATISTICAL", "DUNNET"): "Dunnett",
     (WITHIN_ROWS, "ALL_VS_ALL", "STATISTICAL", "BONFERRONI_DUNN"): "Bonferroni",
     (WITHIN_ROWS, "ALL_VS_ALL", "STATISTICAL", "HOLM_SIDAK"): "Holm-Sidak",

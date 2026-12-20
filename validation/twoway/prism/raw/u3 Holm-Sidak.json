@@ -1,5 +1,5 @@
 {
- "sheet": "u3 Tukey",
+ "sheet": "u3 Holm-Sidak",
  "data_table": "u3",
  "prism_analysis": "2way ANOVA of u3",
  "prism_version": "11.2.0.337",
@@ -8,8 +8,8 @@
   "interaction": true,
   "what_to_compare": "COMPARE_CELLS_BY_COLUMNS_WITHIN_ROWS_SINGLE_FAMILY",
   "comparisons": "ALL_VS_ALL",
-  "correction": "NO_CORRECTION",
-  "test": null
+  "correction": "STATISTICAL",
+  "test": "HOLM_SIDAK"
  },
  "anova": {
   "row": {
@@ -47,7 +47,7 @@
   }
  },
  "balanced": false,
- "method": "No correction",
+ "method": "Holm-\u0160\u00edd\u00e1k",
  "families": 1,
  "comparisons_per_family": 4,
  "comparisons": [
@@ -65,7 +65,7 @@
    "statistic": 1.6532147856346968,
    "df": 27.0,
    "p_individual": 0.10986962853306848,
-   "p_adjusted": null,
+   "p_adjusted": 0.20766792179214255,
    "mean_a": 0.99153893652666,
    "n_a": 2,
    "mean_b": 1.4537512352447206,
@@ -85,7 +85,7 @@
    "statistic": 4.38166729744881,
    "df": 27.0,
    "p_individual": 0.00016021217336523752,
-   "p_adjusted": null,
+   "p_adjusted": 0.0004805595203866142,
    "mean_a": 1.1068983003394655,
    "n_a": 5,
    "mean_b": 2.2227172733387612,
@@ -105,7 +105,7 @@
    "statistic": 0.3878099551241795,
    "df": 27.0,
    "p_individual": 0.7011973158962078,
-   "p_adjusted": null,
+   "p_adjusted": 0.7011973158962078,
    "mean_a": 0.8326691732284686,
    "n_a": 4,
    "mean_b": 0.9282914180524608,
@@ -125,7 +125,7 @@
    "statistic": 12.494634542461595,
    "df": 27.0,
    "p_individual": 9.793351660006394e-13,
-   "p_adjusted": null,
+   "p_adjusted": 3.917340663996803e-12,
    "mean_a": 1.2071940367966834,
    "n_a": 8,
    "mean_b": 4.651633418774331,

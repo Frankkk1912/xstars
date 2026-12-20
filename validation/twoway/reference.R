@@ -37,36 +37,55 @@ for (ds in unique(d$dataset)) {
 
   # Columns within each row: pooled error, one family per row
   emm <- emmeans(fit, ~ column | row)
-  tuk <- as.data.frame(pairs(emm, adjust = "tukey"))
-  raw <- as.data.frame(pairs(emm, adjust = "none"))
-  bon <- as.data.frame(pairs(emm, adjust = "bonferroni"))
-  for (r in rl) {
-    k <- tuk$row == r
-    for (i in which(k)) {
-      ab <- split2(as.character(tuk$contrast[i]), cl)
-      put(ds, "within_t", r, ab[1], ab[2], tuk$t.ratio[i])
-      put(ds, "within_tukey_p", r, ab[1], ab[2], tuk$p.value[i])
-      put(ds, "within_bonferroni_p", r, ab[1], ab[2], bon$p.value[i])
+  if (length(cl) == 2) {
+    # One comparison in each row: the rows together are one family
+    raw <- as.data.frame(pairs(emm, adjust = "none"))
+    sid <- as.data.frame(summary(pairs(emm), by = NULL, adjust = "sidak"))
+    bon <- as.data.frame(summary(pairs(emm), by = NULL, adjust = "bonferroni"))
+    hs <- holm_sidak(raw$p.value)
+    for (i in seq_len(nrow(raw))) {
+      r <- as.character(raw$row[i]); stopifnot(identical(r, as.character(sid$row[i])))
+      put(ds, "within_t", r, cl[1], cl[2], raw$t.ratio[i])
+      put(ds, "across_sidak_p", r, cl[1], cl[2], sid$p.value[i])
+      put(ds, "across_bonferroni_p", r, cl[1], cl[2], bon$p.value[i])
+      put(ds, "across_holm_sidak_p", r, cl[1], cl[2], hs[i])
+      e <- as.data.frame(emm); e <- e[e$row == r, ]; mu <- setNames(e$emmean, as.character(e$column))
+      pm <- matrix(1, 2, 2, dimnames = list(cl, cl)); pm[1, 2] <- pm[2, 1] <- sid$p.value[i]
+      L <- cld(mu, pm)
+      for (g in cl) put(ds, paste0("within_letters=", L[g]), r, g, "", 0)
     }
-    hs <- holm_sidak(raw$p.value[k])
-    for (n in seq_along(which(k))) {
-      i <- which(k)[n]; ab <- split2(as.character(raw$contrast[i]), cl)
-      put(ds, "within_holm_sidak_p", r, ab[1], ab[2], hs[n])
+  } else {
+    tuk <- as.data.frame(pairs(emm, adjust = "tukey"))
+    raw <- as.data.frame(pairs(emm, adjust = "none"))
+    bon <- as.data.frame(pairs(emm, adjust = "bonferroni"))
+    for (r in rl) {
+      k <- tuk$row == r
+      for (i in which(k)) {
+        ab <- split2(as.character(tuk$contrast[i]), cl)
+        put(ds, "within_t", r, ab[1], ab[2], tuk$t.ratio[i])
+        put(ds, "within_tukey_p", r, ab[1], ab[2], tuk$p.value[i])
+        put(ds, "within_bonferroni_p", r, ab[1], ab[2], bon$p.value[i])
+      }
+      hs <- holm_sidak(raw$p.value[k])
+      for (n in seq_along(which(k))) {
+        i <- which(k)[n]; ab <- split2(as.character(raw$contrast[i]), cl)
+        put(ds, "within_holm_sidak_p", r, ab[1], ab[2], hs[n])
+      }
+      # Letters within the row, from the Tukey P values
+      pm <- matrix(1, length(cl), length(cl), dimnames = list(cl, cl))
+      for (i in which(k)) { ab <- split2(as.character(tuk$contrast[i]), cl)
+        pm[ab[1], ab[2]] <- tuk$p.value[i]; pm[ab[2], ab[1]] <- tuk$p.value[i] }
+      e <- as.data.frame(emm); e <- e[e$row == r, ]; mu <- setNames(e$emmean, as.character(e$column))
+      L <- cld(mu, pm)
+      for (g in cl) put(ds, paste0("within_letters=", L[g]), r, g, "", 0)
     }
-    # Letters within the row, from the Tukey P values
-    pm <- matrix(1, length(cl), length(cl), dimnames = list(cl, cl))
-    for (i in which(k)) { ab <- split2(as.character(tuk$contrast[i]), cl)
-      pm[ab[1], ab[2]] <- tuk$p.value[i]; pm[ab[2], ab[1]] <- tuk$p.value[i] }
-    e <- as.data.frame(emm); e <- e[e$row == r, ]; mu <- setNames(e$emmean, as.character(e$column))
-    L <- cld(mu, pm)
-    for (g in cl) put(ds, paste0("within_letters=", L[g]), r, g, "", 0)
-  }
-  # Each column against the first, exact Dunnett (multivariate t)
-  set.seed(1)
-  dun <- as.data.frame(contrast(emm, "trt.vs.ctrl", ref = 1, adjust = "mvt"))
-  for (i in seq_len(nrow(dun))) {
-    ab <- split2(as.character(dun$contrast[i]), cl)
-    put(ds, "within_dunnett_p", as.character(dun$row[i]), ab[2], ab[1], dun$p.value[i])
+    # Each column against the first, exact Dunnett (multivariate t)
+    set.seed(1)
+    dun <- as.data.frame(contrast(emm, "trt.vs.ctrl", ref = 1, adjust = "mvt"))
+    for (i in seq_len(nrow(dun))) {
+      ab <- split2(as.character(dun$contrast[i]), cl)
+      put(ds, "within_dunnett_p", as.character(dun$row[i]), ab[2], ab[1], dun$p.value[i])
+    }
   }
   # Rows: estimated marginal means, Tukey
   emr <- suppressMessages(emmeans(fit, ~ row))

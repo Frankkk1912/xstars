@@ -32,6 +32,7 @@ _POSTHOC_TEXT = {
     "Games-Howell": "the Games-Howell multiple comparisons test",
     "Dunnett T3": "Dunnett's T3 multiple comparisons test",
     "Holm-Šídák": "the Holm-Šídák multiple comparisons test",
+    "Šídák": "Šídák's multiple comparisons test",
     "Holm": "Holm's multiple comparisons test",
     "Bonferroni": "Bonferroni's multiple comparisons test",
     "Dunn": "Dunn's multiple comparisons test (Bonferroni-corrected)",
@@ -179,7 +180,13 @@ def _grouped_tests(stats: Any, settings: PrismConfig) -> str:
     follow = _POSTHOC_TEXT.get(posthoc, posthoc)
     text = (f"Data were analysed by two-way ANOVA with {factor} and {series} as factors and "
             "their interaction (Type III sums of squares)")
-    if follow:
+    if follow and len(grouped.series) == 2:
+        a, b = (stats.control_group, next(s for s in grouped.series if s != stats.control_group)) \
+            if stats.control_group else grouped.series
+        text += (f", followed by {follow} comparing {b} with {a} within each {factor} on the "
+                 f"pooled error of the model, with the comparisons of all {factor} levels as "
+                 "one family")
+    elif follow:
         text += (f", followed by {follow} {family} within each {factor} on the pooled "
                  f"error of the model, with one family of comparisons per {factor}")
     text += "."

@@ -9,8 +9,10 @@ Two analyses:
 * Two-way ANOVA with interaction, Type III sums of squares (as GraphPad
   Prism and SPSS; the cells may differ in size). The series are compared
   within each cluster with the model's pooled error, one family of
-  comparisons per cluster. Clusters are compared through their estimated
-  marginal means (the mean of the cluster's cell means), Tukey.
+  comparisons per cluster. With two series a cluster holds a single
+  comparison, so all clusters together are one family (Šídák; Prism does
+  the same). Clusters are compared through their estimated marginal means
+  (the mean of the cluster's cell means), Tukey.
 * Each cluster on its own: the one-way analysis of ``StatsEngine`` per
   cluster, for tables whose clusters are separate experiments (the targets
   of a Western blot or qPCR), where a pooled error does not fit.
@@ -322,6 +324,11 @@ def cluster_frames(table: pd.DataFrame) -> list[tuple[str, pd.DataFrame]]:
 # Analysis
 # ------------------------------------------------------------------
 
+# The single-step correction of a two-series table; not a choice in the
+# settings, so it has no ``PostHoc`` member.
+SIDAK_LABEL = "Šídák"
+
+
 def resolve_mode(config: PrismConfig) -> GroupedStats:
     """Two-way ANOVA, unless the clusters are a preset's separate targets."""
     if config.grouped_stats is not GroupedStats.AUTO:
@@ -465,6 +472,13 @@ def _two_way(
     control = _control(cfg, series)
     posthoc = _posthoc(cfg, control is not None)
     label = POSTHOC_LABELS[posthoc]
+    # Two series: a cluster holds one comparison, and a family of one corrects
+    # nothing. The comparisons of all clusters are then one family, corrected
+    # with Šídák unless Holm-Šídák or Bonferroni was chosen (as Prism does).
+    across = len(series) == 2
+    stepwise = posthoc in (PostHoc.HOLM_SIDAK, PostHoc.BONFERRONI)
+    if across and not stepwise:
+        label = SIDAK_LABEL
 
     effects, residual = _type3(cells, factors)
     mse, df_error = residual.ms, residual.df
@@ -482,14 +496,28 @@ def _two_way(
     )
     index = {name: j for j, name in enumerate(series)}
     letters = cfg.annotation_format is AnnotationFormat.LETTERS
-    within = []
-    for i, cluster in enumerate(clusters):
-        ts = [
+    all_ts = [
+        [
             (means[i][index[a]] - means[i][index[b]])
             / np.sqrt(mse * (1 / sizes[i][index[a]] + 1 / sizes[i][index[b]]))
             for a, b in pair_names
         ]
-        if posthoc is PostHoc.TUKEY:
+        for i in range(len(clusters))
+    ]
+    family: list[float] = []
+    if across:
+        raw = [float(2 * stats.t.sf(abs(ts[0]), df_error)) for ts in all_ts]
+        family = (
+            _adjust(raw, posthoc) if stepwise
+            else [1.0 if p >= 1 else float(-np.expm1(len(raw) * np.log1p(-p))) for p in raw]
+        )
+    within = []
+    for i, cluster in enumerate(clusters):
+        ts = all_ts[i]
+        if across:
+            stats_ = [float(ts[0])]
+            ps = [family[i]]
+        elif posthoc is PostHoc.TUKEY:
             stats_ = [abs(t) * np.sqrt(2.0) for t in ts]  # q
             ps = [float(stats.studentized_range.sf(q, len(series), df_error)) for q in stats_]
         elif posthoc is PostHoc.DUNNETT:
@@ -560,6 +588,7 @@ def _two_way(
         decision_path=(
             f"{selection}: {len(clusters)} × {n_series} → Two-way ANOVA → "
             f"{label}{target} within each {factor}"
+            + (", all as one family" if across else "")
         ),
         normality_test="Shapiro-Wilk",
         normality_pvalues={"Residuals": normal_p},
@@ -573,7 +602,9 @@ def _two_way(
         omnibus_df=(interaction.df, df_error),
         selection=selection,
         method=method,
-        auto_method=f"Two-way ANOVA + {POSTHOC_LABELS[_auto_posthoc(control is not None)]}",
+        auto_method="Two-way ANOVA + " + (
+            SIDAK_LABEL if across else POSTHOC_LABELS[_auto_posthoc(control is not None)]
+        ),
         control_group=control,
         grouped=grouped,
     )
@@ -673,7 +704,11 @@ def _summary(
             "All pairwise" if result.control_group is None
             else f"Each group vs {result.control_group}"
         )
-        + f", within each {factor}: pooled error, one family per {factor} ({label})",
+        + f", within each {factor}: pooled error, "
+        + (
+            f"the {len(grouped.clusters)} comparisons as one family ({label})"
+            if len(grouped.series) == 2 else f"one family per {factor} ({label})"
+        ),
     ])
     rows.append([
         f"Between {factor} levels",
@@ -688,6 +723,12 @@ def _summary(
                  _fmt_p(result.normality_pvalues["Residuals"])])
     rows.append([f"Equal variances ({result.variance_test})", _fmt_p(result.variance_p)])
     notes = []
+    if len(grouped.series) == 2:
+        notes.append(
+            f"Two groups give one comparison in each {factor}, so the comparisons of "
+            f"all {len(grouped.clusters)} {factor} levels are corrected together as one "
+            "family (as GraphPad Prism does)."
+        )
     if any(item.letters for item in grouped.within):
         notes.append(
             f"Lowercase letters: within each {factor}, groups that share a letter are "

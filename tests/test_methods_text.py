@@ -79,6 +79,17 @@ def test_clusters_on_their_own_and_swapped_factors():
     assert "comparing all pairs of Time levels within each Group" in swapped
 
 
+def test_two_columns_are_reported_as_one_family():
+    table = [["Time", "Control", "Drug"], ["Day 1", 1.02, 1.31], ["Day 1", 0.97, 1.4],
+             ["Day 1", 1.1, 1.36], ["Day 3", 1.05, 2.2], ["Day 3", 0.99, 2.05],
+             ["Day 3", 1.08, 2.31]]
+    result = api.analyze(table, plot=False, grouped_chart=True)
+    text = methods_paragraph(result.analyses[0], version="9.9.9")
+    assert ("followed by Šídák's multiple comparisons test comparing Drug with Control within "
+            "each Time on the pooled error of the model, with the comparisons of all Time "
+            "levels as one family") in text
+
+
 def test_legend_explains_letters():
     letters = api.make_settings(annotation_format="letters")
     assert significance_legend(letters) == (

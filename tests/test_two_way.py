@@ -198,6 +198,76 @@ def test_swapping_keeps_uneven_cells():
     assert low["0 h"].notna().sum() == 3 and low["6 h"].notna().sum() == 4
 
 
+def _two_columns() -> pd.DataFrame:
+    rng = np.random.default_rng(11)
+    labels, rows = [], []
+    for k, day in enumerate(["Day 1", "Day 3", "Day 7", "Day 14"]):
+        for _ in range(4):
+            labels.append(day)
+            rows.append([rng.normal(10, 1), rng.normal(10 + 0.9 * k, 1)])
+    return grouped_frame(labels, pd.DataFrame(rows, columns=["Control", "Drug"]), "Time")
+
+
+def test_two_columns_are_one_family_across_the_clusters():
+    # One comparison in each cluster: a family per cluster would correct
+    # nothing, so all clusters are one family (Šídák), as in Prism.
+    from scipy import stats
+
+    table = _two_columns()
+    result = analyze_grouped(table, _config(comparisons=ComparisonMode.ALL_PAIRS))
+    grouped = result.grouped
+    mse, df = grouped.residual.ms, grouped.residual.df
+    assert result.method == "Two-way ANOVA + Šídák" and result.selection == "Auto"
+    raw = []
+    for name, frame in cluster_frames(table):
+        pair = grouped.cluster(name).pairs[0]
+        t = (frame["Control"].mean() - frame["Drug"].mean()) / np.sqrt(mse * (2 / 4))
+        assert pair.test_name == "Šídák" and pair.statistic == pytest.approx(t)
+        raw.append(2 * stats.t.sf(abs(t), df))
+        assert pair.p_value == pytest.approx(1 - (1 - raw[-1]) ** 4)
+    assert any("one family" in row[1] for row in result.summary if row[0] == "Note")
+
+    # The control named, or Tukey asked for: still the same single comparison.
+    control = analyze_grouped(table, _config(comparisons=ComparisonMode.VS_CONTROL,
+                                             control_group="Control"))
+    assert control.method == "Two-way ANOVA + Šídák"
+    assert [c.pairs[0].p_value for c in control.grouped.within] == pytest.approx(
+        [c.pairs[0].p_value for c in grouped.within])
+
+    bonferroni = analyze_grouped(table, _config(posthoc=PostHoc.BONFERRONI,
+                                                comparisons=ComparisonMode.ALL_PAIRS))
+    assert [c.pairs[0].p_value for c in bonferroni.grouped.within] == pytest.approx(
+        [min(1.0, 4 * p) for p in raw])
+    holm = analyze_grouped(table, _config(posthoc=PostHoc.HOLM_SIDAK,
+                                          comparisons=ComparisonMode.ALL_PAIRS))
+    smallest = min(c.pairs[0].p_value for c in holm.grouped.within)
+    assert smallest == pytest.approx(1 - (1 - min(raw)) ** 4)
+    assert all(h.pairs[0].p_value <= s.pairs[0].p_value + 1e-15
+               for h, s in zip(holm.grouped.within, grouped.within))
+
+
+def test_two_columns_letters_follow_the_corrected_p():
+    table = _two_columns()
+    result = analyze_grouped(table, _config(annotation_format=AnnotationFormat.LETTERS))
+    for cluster in result.grouped.within:
+        different = cluster.pairs[0].p_value < 0.05
+        assert (set(cluster.letters.values()) == {"a", "b"}) is different
+
+
+def test_three_columns_keep_one_family_per_cluster():
+    result = analyze_grouped(_table(), _config(comparisons=ComparisonMode.ALL_PAIRS))
+    assert result.method == "Two-way ANOVA + Tukey"
+    assert not any("one family" in row[1] for row in result.summary if row[0] == "Note")
+
+
+def test_each_cluster_on_its_own_does_not_correct_across_clusters():
+    table = _two_columns()
+    result = analyze_grouped(table, _config(grouped_stats=GroupedStats.PER_CLUSTER))
+    for name, frame in cluster_frames(table):
+        alone = StatsEngine(PrismConfig()).analyze(frame)
+        assert result.grouped.cluster(name).pairs[0].p_value == pytest.approx(alone.p_values[0])
+
+
 def test_a_missing_value_keeps_paired_rows_together():
     # Row r of a cluster is one subject: a gap must not move the values
     # below it up, or a paired test would match different subjects.

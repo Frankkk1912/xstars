@@ -16,17 +16,25 @@ from pathlib import Path
 from xml.sax.saxutils import escape
 
 WITHIN = "Within each row, compare columns (simple effects within rows)"
+EACH = "Compare each cell mean with the other cell mean in that row"
+# What Prism offers for a table with two columns: one comparison in each row,
+# and all rows as one family.
+TWO = "Compare each cell mean with the other cell mean in that row."
+ONE_FAMILY = "One family for all the comparisons (Prism offers nothing else)"
 # (sheet suffix, what to compare, which comparisons, test, data sets it is run on)
 ANALYSES = [
-    ("Tukey", WITHIN, "Compare each cell mean with the other cell mean in that row", "Tukey", None),
+    ("Tukey", WITHIN, EACH, "Tukey", ("b2", "b3", "u1", "u2", "n1", "s1")),
     ("Dunnett", WITHIN, "Compare each cell mean with the control cell mean on that row", "Dunnett",
      ("b2", "b3", "u1", "u2", "n1", "s1")),
-    ("Bonferroni", WITHIN, "Compare each cell mean with the other cell mean in that row", "Bonferroni",
-     ("b2", "u2")),
-    ("Holm-Sidak", WITHIN, "Compare each cell mean with the other cell mean in that row", "Holm-Šídák",
-     ("b2", "u2")),
+    ("Bonferroni", WITHIN, EACH, "Bonferroni", ("b2", "u2")),
+    ("Holm-Sidak", WITHIN, EACH, "Holm-Šídák", ("b2", "u2")),
     ("rows Tukey", "Compare row means (main row effect)", "Compare each row mean with every other row mean",
      "Tukey", ("b2", "b3", "u2", "u3", "n1")),
+    ("Sidak", TWO, ONE_FAMILY, "Šídák (Prism's choice)", ("b1", "u3")),
+    ("Bonferroni", TWO, ONE_FAMILY, "Bonferroni", ("b1",)),
+    ("Holm-Sidak", TWO, ONE_FAMILY, "Holm-Šídák", ("u3",)),
+    ("uncorrected", TWO, ONE_FAMILY, "Don't correct for multiple comparisons (Fisher's LSD)",
+     ("b1", "u3")),
 ]
 
 
@@ -90,7 +98,7 @@ def write_analyses(sets: dict[str, dict], path: Path) -> None:
                          "comparisons", "test"])
         for suffix, what, comparisons, test, only in ANALYSES:
             for name in sets:
-                if only is None or name in only:
+                if name in only:
                     writer.writerow([f"{name} {suffix}", name, "Two-way ANOVA",
                                      "No matching; full model (interaction)", what, comparisons, test])
 

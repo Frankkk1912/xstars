@@ -1,10 +1,8 @@
 sheet,data_table,analysis,model,what_to_compare,comparisons,test
-b1 Tukey,b1,Two-way ANOVA,No matching; full model (interaction),"Within each row, compare columns (simple effects within rows)",Compare each cell mean with the other cell mean in that row,Tukey
 b2 Tukey,b2,Two-way ANOVA,No matching; full model (interaction),"Within each row, compare columns (simple effects within rows)",Compare each cell mean with the other cell mean in that row,Tukey
 b3 Tukey,b3,Two-way ANOVA,No matching; full model (interaction),"Within each row, compare columns (simple effects within rows)",Compare each cell mean with the other cell mean in that row,Tukey
 u1 Tukey,u1,Two-way ANOVA,No matching; full model (interaction),"Within each row, compare columns (simple effects within rows)",Compare each cell mean with the other cell mean in that row,Tukey
 u2 Tukey,u2,Two-way ANOVA,No matching; full model (interaction),"Within each row, compare columns (simple effects within rows)",Compare each cell mean with the other cell mean in that row,Tukey
-u3 Tukey,u3,Two-way ANOVA,No matching; full model (interaction),"Within each row, compare columns (simple effects within rows)",Compare each cell mean with the other cell mean in that row,Tukey
 n1 Tukey,n1,Two-way ANOVA,No matching; full model (interaction),"Within each row, compare columns (simple effects within rows)",Compare each cell mean with the other cell mean in that row,Tukey
 s1 Tukey,s1,Two-way ANOVA,No matching; full model (interaction),"Within each row, compare columns (simple effects within rows)",Compare each cell mean with the other cell mean in that row,Tukey
 b2 Dunnett,b2,Two-way ANOVA,No matching; full model (interaction),"Within each row, compare columns (simple effects within rows)",Compare each cell mean with the control cell mean on that row,Dunnett
@@ -22,3 +20,9 @@ b3 rows Tukey,b3,Two-way ANOVA,No matching; full model (interaction),Compare row
 u2 rows Tukey,u2,Two-way ANOVA,No matching; full model (interaction),Compare row means (main row effect),Compare each row mean with every other row mean,Tukey
 u3 rows Tukey,u3,Two-way ANOVA,No matching; full model (interaction),Compare row means (main row effect),Compare each row mean with every other row mean,Tukey
 n1 rows Tukey,n1,Two-way ANOVA,No matching; full model (interaction),Compare row means (main row effect),Compare each row mean with every other row mean,Tukey
+b1 Sidak,b1,Two-way ANOVA,No matching; full model (interaction),Compare each cell mean with the other cell mean in that row.,One family for all the comparisons (Prism offers nothing else),Šídák (Prism's choice)
+u3 Sidak,u3,Two-way ANOVA,No matching; full model (interaction),Compare each cell mean with the other cell mean in that row.,One family for all the comparisons (Prism offers nothing else),Šídák (Prism's choice)
+b1 Bonferroni,b1,Two-way ANOVA,No matching; full model (interaction),Compare each cell mean with the other cell mean in that row.,One family for all the comparisons (Prism offers nothing else),Bonferroni
+u3 Holm-Sidak,u3,Two-way ANOVA,No matching; full model (interaction),Compare each cell mean with the other cell mean in that row.,One family for all the comparisons (Prism offers nothing else),Holm-Šídák
+b1 uncorrected,b1,Two-way ANOVA,No matching; full model (interaction),Compare each cell mean with the other cell mean in that row.,One family for all the comparisons (Prism offers nothing else),Don't correct for multiple comparisons (Fisher's LSD)
+u3 uncorrected,u3,Two-way ANOVA,No matching; full model (interaction),Compare each cell mean with the other cell mean in that row.,One family for all the comparisons (Prism offers nothing else),Don't correct for multiple comparisons (Fisher's LSD)

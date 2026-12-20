@@ -90,14 +90,23 @@ for ref in reference:
             ours = {"ss": effect.ss, "df": effect.df, "F": effect.f, "p": effect.p,
                     "partial_eta2": effect.partial_eta2}[test]
         elif test == "within_t":
-            # XSTARS reports q for Tukey; t = q / sqrt(2), sign from the means
-            ours = pair(grouped.cluster(cluster).pairs, a, b).statistic / 2**0.5
+            # XSTARS reports q for Tukey (t = q / sqrt(2)) and t otherwise
+            found = pair(grouped.cluster(cluster).pairs, a, b)
+            ours = found.statistic / 2**0.5 if found.test_name == "Tukey" else abs(found.statistic)
             expected = abs(float(ref["value"]))
         elif test == "within_tukey_p":
             ours = pair(grouped.cluster(cluster).pairs, a, b).p_value
         elif test in ("within_bonferroni_p", "within_holm_sidak_p", "within_dunnett_p"):
             kind = test[len("within_"):-2]
             ours = pair(result(name, kind).grouped.cluster(cluster).pairs, a, b).p_value
+        elif test.startswith("across_"):
+            # Two columns: the rows together are one family. Šídák is what Auto
+            # gives, whether all pairs or the control are compared.
+            kind = test[len("across_"):-2]
+            runs = ("tukey", "dunnett") if kind == "sidak" else (kind,)
+            values = [pair(result(name, k).grouped.cluster(cluster).pairs, a, b).p_value
+                      for k in runs]
+            ours = max(values, key=lambda value: abs(value - expected))
         elif test == "between_t":
             ours = pair(grouped.between, a, b).statistic / 2**0.5
             expected = abs(float(ref["value"]))
