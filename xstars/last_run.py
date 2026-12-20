@@ -94,6 +94,16 @@ def load_last_run(path: Path | None = None) -> LastRun | None:
         return None
 
 
+def repeats_grouped_chart(path: Path | None = None) -> bool:
+    """Whether Quick Run repeats a grouped chart.
+
+    A grouped chart reads a first column of numbers as its cluster names, so
+    such a selection is read that way before it is compared with the last run.
+    """
+    last = load_last_run(path)
+    return last is not None and last.config.grouped_chart
+
+
 def clear_last_run(path: Path | None = None) -> None:
     (path or LAST_RUN_PATH).unlink(missing_ok=True)
 

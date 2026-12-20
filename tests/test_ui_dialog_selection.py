@@ -869,6 +869,15 @@ def test_unticking_the_grouped_chart_gives_the_number_column_back(selection_dial
         "All pairwise", "Day", "Control", "Drug",
     ]
     assert not dialog._grouped_check.instate(["disabled"])
+    # Reset unticks the chart, so it gives the column back as well.
+    dialog._grouped_var.set(True)
+    dialog._on_grouped_toggle()
+    with patch("xstars.config.DEFAULT_SETTINGS_PATH") as path:
+        path.exists.return_value = False
+        dialog._on_reset()
+    assert not dialog._grouped_var.get() and dialog.row_labels == []
+    assert dialog.group_names == ["Day", "Control", "Drug"]
+    assert "Day" in dialog._summary_label.cget("text")
     # A selection without such a column switches the chart off again.
     dialog._grouped_var.set(True)
     dialog._on_grouped_toggle()

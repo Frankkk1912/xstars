@@ -1551,7 +1551,7 @@ class SettingsDialog:
         self._grouped_stats_var.set(GROUPED_STATS_LABELS[GroupedStats.AUTO])
         self._swap_var.set(False)
         self._cluster_letters_var.set(False)
-        self._sync_grouped()
+        self._on_grouped_toggle()  # also gives a column of numbers back to the groups
         self._theme.reset(defaults)
         self._title_var.set(defaults.title)
         self._ylabel_var.set(defaults.y_label)

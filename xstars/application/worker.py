@@ -35,7 +35,7 @@ from .. import integrity
 from ..data_type import frame_looks_ordinal
 from ..error_log import log_error
 from ..figure_settings import FIGURE_COMMANDS, apply_figure_setting
-from ..last_run import clear_last_run, quick_run_config, quick_status
+from ..last_run import clear_last_run, quick_run_config, quick_status, repeats_grouped_chart
 from ..plot_engine import export_figure
 from ..styles import get_palette
 from .analysis import (
@@ -798,6 +798,8 @@ def execute_request(
         _configure_preset(command, selection, config)
         if command is Command.QUICK:
             labels, frame = split_selection_labels(selection)
+            if labels is None and repeats_grouped_chart():
+                labels, frame = first_column_as_labels(frame)
             config, quick_summary = quick_run_config(DataHandler.group_names(frame), labels)
             config = _apply_config_overrides(config, request.get("config"))
     transform_options = TransformOptions()

@@ -21,7 +21,7 @@ from . import artifacts, integrity
 from .annotations import layout_notice
 from .config import ExperimentPreset, PrismConfig
 from .error_log import log_error
-from .last_run import clear_last_run, quick_run_config, quick_status
+from .last_run import clear_last_run, quick_run_config, quick_status, repeats_grouped_chart
 from .data_handler import DataHandler
 from .data_type import frame_looks_ordinal
 from .fingerprint import data_fingerprint
@@ -1373,6 +1373,8 @@ def _run_quick_impl(book: Any) -> None:
     labels, df_wide = _read_selection_auto(handler, book, selection=sel,
                                           raw=raw_frames.pop(id(sel), None))
     handler.validate(df_wide)
+    if labels is None and repeats_grouped_chart():
+        labels, df_wide = _application_analysis.first_column_as_labels(df_wide)
     config, repeated = quick_run_config(handler.group_names(df_wide), labels)
     config.data_sha256 = handler.data_sha256
     _set_source(config, sel)

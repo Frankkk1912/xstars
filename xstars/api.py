@@ -247,7 +247,9 @@ def analyze(
     if not config.data_sha256:
         config = replace(config, data_sha256=data_sha256)
 
-    labels, frame = engine.split_labels(rows)
+    # A grouped chart's cluster names, numbers included, are no group: read
+    # them before the preset's control and reference are guessed.
+    labels, frame = engine.grouped_labels(*engine.split_labels(rows), config)
     groups = [str(column) for column in frame.columns]
     explicit = set(options) | (
         set(settings) if isinstance(settings, Mapping) else set()
@@ -266,7 +268,6 @@ def analyze(
         config = replace(config, preset_has_reference=True)
 
     result = Result(preset=kind.value, fingerprint=data_sha256, analyses=[])
-    labels, frame = engine.grouped_labels(labels, frame, config)
     if engine.uses_grouped_chart(labels, config):
         grouped = engine.analyze_grouped_frame(labels, frame, config, plot=plot)
         result.analyses = [Analysis(

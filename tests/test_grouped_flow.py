@@ -93,6 +93,26 @@ def test_numbers_in_the_first_column_can_name_the_clusters():
     assert result.analyses[0].stats.grouped.clusters == ["0", "6", "24"]
 
 
+def test_api_guesses_preset_defaults_after_reading_numbered_clusters():
+    """Numbered targets get the reference and control a named table gets."""
+    named = _wb_rows()
+    named[0] = ["Lane", "A", "B", "C"]  # no control-like name: the first group is it
+    numbers = dict(zip(dict.fromkeys(row[0] for row in named[1:]), (1.0, 2.0, 3.0, 4.0)))
+    numbered = [named[0]] + [[numbers[row[0]], *row[1:]] for row in named[1:]]
+    by_number = api.analyze(numbered, preset="wb", grouped_chart=True, plot=False)
+    by_name = api.analyze(named, preset="wb", grouped_chart=True, plot=False)
+    settings = by_number.analyses[0].settings
+    assert settings.preset_has_reference and settings.preset_control_group == "A"
+    grouped = by_number.analyses[0].stats.grouped
+    assert grouped.mode == "per_cluster" and grouped.clusters == ["1", "2", "3"]
+    assert [
+        [pair.p_value for pair in item.pairs] for item in grouped.within
+    ] == [
+        [pair.p_value for pair in item.pairs]
+        for item in by_name.analyses[0].stats.grouped.within
+    ]
+
+
 @pytest.mark.parametrize("change", ["measurements", "blank name", "two columns"])
 def test_a_first_column_that_cannot_be_names_is_still_refused(change):
     rows = _numbered(_rows())
