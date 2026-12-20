@@ -1,5 +1,5 @@
 ; XSTARS Inno Setup Script
-; Produces: XSTARS_Setup_v1.7.0.exe
+; Produces: XSTARS_v1.7.0_Windows_Excel_Setup.exe
 ;
 ; Build prerequisites:
 ;   1. PyInstaller output in dist\xstars\
@@ -30,7 +30,7 @@ DefaultDirName={autopf}\{#MyAppName}
 DefaultGroupName={#MyAppName}
 DisableProgramGroupPage=yes
 OutputDir=output
-OutputBaseFilename=XSTARS_Setup_v{#MyAppVersion}
+OutputBaseFilename=XSTARS_v{#MyAppVersion}_Windows_Excel_Setup
 Compression=lzma2
 SolidCompression=yes
 ; Allow non-admin install (installs to %LOCALAPPDATA%\Programs\XSTARS)

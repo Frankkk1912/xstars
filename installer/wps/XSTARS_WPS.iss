@@ -1,5 +1,5 @@
 ; Inno Setup 6 script for XSTARS Windows WPS standalone distribution
-; Produces XSTARS_WPS_Setup.exe for Windows 10/11 x64 (WPS 365/12.x)
+; Produces XSTARS_vX.Y.Z_Windows_WPS_Setup.exe for Windows 10/11 x64 (WPS 365/12.x)
 
 #ifndef AppVersion
 #define AppVersion "1.7.0"
@@ -19,7 +19,7 @@ DefaultGroupName=XSTARS for WPS
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 OutputDir=output
-OutputBaseFilename=XSTARS_WPS_Setup
+OutputBaseFilename=XSTARS_v{#AppVersion}_Windows_WPS_Setup
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern

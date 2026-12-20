@@ -4,7 +4,7 @@
 Steps:
   1. PyInstaller -> dist/xstars/xstars.exe   (via xstars.spec at repo root)
   2. Build XSTARS.xlam via Excel COM, then inject customUI14.xml
-  3. Inno Setup 6 -> installer/excel/output/XSTARS_Setup_vX.Y.Z.exe
+  3. Inno Setup 6 -> installer/excel/output/XSTARS_vX.Y.Z_Windows_Excel_Setup.exe
 
 Prerequisites:
   - pip install pyinstaller xlwings (repo .venv)
@@ -251,7 +251,7 @@ def build_inno() -> None:
     subprocess.check_call([iscc, str(iss_file)], cwd=str(ROOT))
 
     version = _extract_version()
-    expected = output_dir / f"XSTARS_Setup_v{version}.exe"
+    expected = output_dir / f"XSTARS_v{version}_Windows_Excel_Setup.exe"
     if expected.exists():
         print(f"\nOK: {expected}")
         print(f"    Size: {expected.stat().st_size / 1024 / 1024:.1f} MB")
