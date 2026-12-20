@@ -1051,7 +1051,14 @@ def _run_preset_impl(book: Any, preset_type: ExperimentPreset) -> None:
 def _run_labeled(
     book: Any, sheet, handler: DataHandler, labels, df_wide, config, quick: str = ""
 ) -> bool:
-    """Run the per-target WB/qPCR analysis when it applies; True if it ran."""
+    """Run the analysis of a labeled table when one applies; True if it ran.
+
+    A grouped chart (one figure, the labels as clusters) when chosen, else
+    the per-target WB/qPCR analysis.
+    """
+    if _application_analysis.uses_grouped_chart(labels, config):
+        _run_grouped(book, sheet, handler, labels, df_wide, config, quick=quick)
+        return True
     if not _application_analysis.uses_labeled_rows(labels, config):
         return False
     if config.experiment_preset is ExperimentPreset.WB:
@@ -1059,6 +1066,27 @@ def _run_labeled(
     else:
         _run_qpcr_labeled(book, sheet, handler, labels, df_wide, config, quick=quick)
     return True
+
+
+def _run_grouped(
+    book: Any, sheet, handler: DataHandler, labels, df_wide, config, quick: str = ""
+) -> None:
+    """One grouped chart with its statistics, written under the selection."""
+    sel = handler._selection_ref
+    result = _application_analysis.analyze_grouped_frame(labels, df_wide, config)
+    config = result.render_config
+    _application_analysis.build_analysis_writeback_plan(
+        result,
+        start_row=_selection_output_row(sel, len(df_wide)),
+        start_column=sel.column,
+        image_name=_next_plot_name(sheet, book=book),
+        include_processed_data=result.preset is not None,
+    )
+    result.writeback_plan.status_message = quick_status(
+        result.writeback_plan.status_message, quick
+    )
+    inserted_pictures = _execute_analysis_writeback(book, sheet, result)
+    _register_writeback_artifacts(book, sheet, result, inserted_pictures, config)
 
 
 def _run_wb_labeled(

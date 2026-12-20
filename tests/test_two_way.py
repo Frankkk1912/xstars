@@ -30,6 +30,7 @@ from xstars.two_way import (
     grouped_frame,
     resolve_mode,
     swap_factors,
+    with_swap,
 )
 
 
@@ -74,7 +75,7 @@ def test_balanced_two_way_matches_the_textbook_sums_of_squares():
     ss_error = ((cells - cells.mean(axis=1, keepdims=True)) ** 2).sum()
     ss_cells = 4 * ((cells.mean(axis=1) - grand) ** 2).sum()
     rows, columns, interaction = grouped.effects
-    assert rows.source == "Time" and columns.source == "Column factor"
+    assert rows.source == "Time" and columns.source == "Group"
     assert rows.ss == pytest.approx(ss_rows)
     assert columns.ss == pytest.approx(ss_cols)
     assert interaction.ss == pytest.approx(ss_cells - ss_rows - ss_cols)
@@ -176,10 +177,13 @@ def test_too_few_clusters_or_series_are_refused():
 def test_swapping_the_factors_keeps_every_value():
     table = _table()
     swapped = swap_factors(table)
-    assert list(swapped.columns) == ["Column factor", "0 h", "6 h", "24 h"]
+    assert list(swapped.columns) == ["Group", "0 h", "6 h", "24 h"]
     assert [name for name, _ in cluster_frames(swapped)] == ["Control", "Low", "High"]
+    config = _config(comparisons=ComparisonMode.ALL_PAIRS, swap_factors=True)
+    assert with_swap(table, config)[1] == "Time"
     original = analyze_grouped(table, _config(comparisons=ComparisonMode.ALL_PAIRS)).grouped
-    turned = analyze_grouped(swapped, _config(comparisons=ComparisonMode.ALL_PAIRS)).grouped
+    turned = analyze_grouped(swapped, config, "Time").grouped
+    assert [e.source for e in turned.effects] == ["Group", "Time", "Interaction"]
     assert turned.effects[0].ss == pytest.approx(original.effects[1].ss)
     assert turned.effects[1].ss == pytest.approx(original.effects[0].ss)
     assert turned.effects[2].ss == pytest.approx(original.effects[2].ss)

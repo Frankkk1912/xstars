@@ -45,6 +45,7 @@ from ..presets.qpcr import QPCROptions, QPCRPreset
 from ..presets.reference import is_reference_name, resolve_reference
 from ..presets.wb import WBOptions
 from ..stats_engine import StatsEngine, StatsResult
+from ..two_way import analyze_grouped, grouped_frame, with_swap
 from ..tools.standard_curve import (
     BackCalculation,
     CurveFitResult,
@@ -209,6 +210,21 @@ def uses_labeled_rows(labels: pd.Series | None, config: PrismConfig) -> bool:
             f"{kind}\" to analyze each target against {references[-1]}."
         )
     return False
+
+
+def uses_grouped_chart(labels: pd.Series | None, config: PrismConfig) -> bool:
+    """Whether a selection is drawn as one grouped chart (from 1.8).
+
+    That is the user's choice (``grouped_chart``) and needs a label column.
+    """
+    if not config.grouped_chart:
+        return False
+    if labels is None:
+        raise ValueError(
+            "A grouped chart needs a label column: put the name of each row's "
+            "cluster (time point, genotype, gene, ...) in the first column."
+        )
+    return True
 
 
 def labeled_reference(labels: pd.Series, config: PrismConfig) -> str:
@@ -518,6 +534,125 @@ def analyze_dataframe(
     return result
 
 
+def _grouped_tables(
+    labels: pd.Series, frame: pd.DataFrame, config: PrismConfig
+) -> tuple[pd.DataFrame, pd.DataFrame, BasePreset | None, PrismConfig]:
+    """(table drawn, table tested, preset, settings) of a grouped chart.
+
+    Without a preset the values are used as they are. With WB or qPCR each
+    target becomes a cluster of fold changes against the reference; qPCR is
+    tested on the log2 fold change as in the per-gene analysis.
+    """
+    kind = config.experiment_preset
+    label_name = str(labels.name or "").strip()
+    DataHandler.validate(frame)
+    if kind is ExperimentPreset.NONE:
+        table = grouped_frame(list(labels), frame, label_name)
+        return table, table, None, config
+    if kind not in (ExperimentPreset.WB, ExperimentPreset.QPCR):
+        raise ValueError(
+            "A grouped chart works without a preset and with the WB and qPCR "
+            "presets. Set the preset to None, or untick the grouped chart."
+        )
+    word = "protein" if kind is ExperimentPreset.WB else "gene"
+    if not uses_labeled_rows(labels, config):
+        raise ValueError(
+            f"A grouped chart with this preset needs \"Has reference {word}\": each "
+            f"{word} is then one cluster. To plot the values as they are, set the "
+            "preset to None."
+        )
+    preset = get_preset(kind)
+    options = build_preset_options(config)
+    if preset is None or options is None:
+        raise ValueError("The selected preset does not support labeled data.")
+    targets = cast(Any, preset).transform_labeled(labels, frame, options)
+    if config.y_label == "Value":
+        config = replace(config, y_label=preset.default_y_label)
+    if len(targets) < 2:
+        raise ValueError(
+            f"A grouped chart needs at least 2 target {word}s besides the reference."
+        )
+    names: list[str] = []
+    shown: list[pd.DataFrame] = []
+    tested: list[pd.DataFrame] = []
+    for name, transformed in targets:
+        DataHandler.validate(transformed)
+        names.extend([str(name)] * len(transformed))
+        shown.append(transformed)
+        tested.append(_stats_input_frame(transformed, preset))
+    title = label_name or word.capitalize()
+    table = grouped_frame(names, pd.concat(shown, ignore_index=True), title)
+    stats_table = grouped_frame(names, pd.concat(tested, ignore_index=True), title)
+    return table, stats_table, preset, config
+
+
+def analyze_grouped_frame(
+    labels: pd.Series, frame: pd.DataFrame, config: PrismConfig, *, plot: bool = True
+) -> AnalysisResult:
+    """A labeled table as one grouped chart: statistics, then the figure.
+
+    ``result.transformed_data`` is the table the figure is drawn from: the
+    label column first, then one column per series.
+    """
+    table, stats_table, preset, config = _grouped_tables(labels, frame, config)
+    table, series_factor = with_swap(table, config)
+    stats_table, _ = with_swap(stats_table, config)
+    stats_result = analyze_grouped(stats_table, config, series_factor)
+    figure = None
+    if plot:
+        figure = PlotEngine(config).plot(table, stats_result)
+        if config.export_path:
+            export_figure(figure, config.export_path, config.export_dpi)
+    return AnalysisResult(
+        transformed_data=table,
+        stats_result=stats_result,
+        figure=figure,
+        render_config=config,
+        preset=preset,
+    )
+
+
+def _grouped_stats_tables(
+    stats_result: StatsResult, config: PrismConfig
+) -> list[list[list[Any]]]:
+    """The statistics of a grouped chart, as tables in the order written."""
+    grouped = stats_result.grouped
+    factor = grouped.cluster_factor
+    tables: list[list[list[Any]]] = []
+
+    def titled(title: str, frame: pd.DataFrame) -> None:
+        if config.experiment_preset is ExperimentPreset.QPCR:
+            frame = qpcr_stats_table(frame)
+        tables.append([[title]])
+        tables.append(dataframe_values(frame))
+
+    if grouped.mode == "two_way":
+        titled("Two-way ANOVA", grouped.anova_table())
+    titled(f"Comparisons within each {factor}", grouped.within_table())
+    if grouped.between:
+        titled(f"Comparisons between {factor} levels", grouped.between_table())
+    lettered = [item for item in grouped.within if item.letters]
+    if lettered or (config.cluster_letters and grouped.between_letters):
+        head = [factor, *grouped.series]
+        between = config.cluster_letters and bool(grouped.between_letters)
+        if between:
+            head.append(f"{factor} letter")
+        rows = []
+        for item in grouped.within:
+            row = [item.name, *(item.letters.get(name, "") for name in grouped.series)]
+            if between:
+                row.append(grouped.between_letters.get(item.name, ""))
+            rows.append(row)
+        tables.append([["Letters"]])
+        tables.append([head, *rows])
+    tables.append([list(row) for row in stats_result.summary])
+    if grouped.mode == "per_cluster":
+        for item in grouped.within:
+            if item.summary:
+                tables.append([[item.name], *[list(row) for row in item.summary]])
+    return tables
+
+
 def _json_cell(value: Any) -> Any:
     if pd.isna(value):
         return None
@@ -628,7 +763,18 @@ def build_analysis_writeback_plan(
         )
         current_row += len(shown) + 2
 
-    if config.output_stats:
+    if config.output_stats and result.stats_result.grouped is not None:
+        blocks = _grouped_stats_tables(result.stats_result, config)
+        for index, values in enumerate(blocks):
+            width = max(len(line) for line in values)
+            values = [[*line, *[None] * (width - len(line))] for line in values]
+            tables.append(
+                TableWriteback(start_cell=cell_to_a1(current_row, start_column), values=values)
+            )
+            # A one-line title stands directly on its table.
+            title = len(values) == 1 and index + 1 < len(blocks)
+            current_row += len(values) + (0 if title else 1)
+    elif config.output_stats:
         stats_frame = result.stats_result.to_dataframe()
         if config.experiment_preset is ExperimentPreset.QPCR:
             stats_frame = qpcr_stats_table(stats_frame)
@@ -849,6 +995,16 @@ def analyze_selection(
     config = with_source(config, payload)
     labels, frame = split_selection_labels(payload)
     row, column = parse_cell(output_start_cell)
+    if uses_grouped_chart(labels, config):
+        grouped = analyze_grouped_frame(cast(pd.Series, labels), frame, config)
+        build_analysis_writeback_plan(
+            grouped,
+            start_row=row,
+            start_column=column,
+            image_name=image_name,
+            include_processed_data=grouped.preset is not None,
+        )
+        return grouped
     if uses_labeled_rows(labels, config):
         return _analyze_labeled(
             labels,

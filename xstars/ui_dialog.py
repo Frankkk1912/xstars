@@ -33,6 +33,7 @@ from .config import (
     FIGURE_PALETTES,
     MIN_BOX_WELLS,
     PALETTE_LABELS,
+    GROUPED_STATS_LABELS,
     POSTHOC_LABELS,
     AnnotationFormat,
     ChartType,
@@ -46,6 +47,7 @@ from .config import (
     FigureSize,
     FigureStyle,
     FitMethod,
+    GroupedStats,
     JournalPalette,
     PalettePreset,
     PostHoc,
@@ -64,6 +66,7 @@ from .update_check import start_background_check
 
 _DATA_TYPE_BY_LABEL = {label: data_type for data_type, label in DATA_TYPE_LABELS.items()}
 _POSTHOC_BY_LABEL = {label: posthoc for posthoc, label in POSTHOC_LABELS.items()}
+_GROUPED_STATS_BY_LABEL = {label: mode for mode, label in GROUPED_STATS_LABELS.items()}
 
 
 def method_labels(paired: bool, groups: int, ordinal: bool) -> dict[StatsMethod, str]:
@@ -346,6 +349,42 @@ class SettingsDialog:
             rb.pack(side="left", padx=8)
             self._chart_radios.append(rb)
 
+        # -- Grouped chart (from 1.8): a label column makes clusters --
+        grouped_frame = ttk.Labelframe(general_frame, text="Grouped Chart", padding=6)
+        grouped_frame.pack(fill="x", **pad)
+        self._grouped_var = tk.BooleanVar(value=self.config.grouped_chart)
+        self._grouped_check = ttk.Checkbutton(
+            grouped_frame, variable=self._grouped_var, command=self._sync_grouped,
+            text="One chart, first column = clusters",
+        )
+        self._grouped_check.pack(anchor="w", padx=8)
+        grouped_row = ttk.Frame(grouped_frame)
+        grouped_row.pack(fill="x", padx=8, pady=(4, 0))
+        ttk.Label(grouped_row, text="Statistics").pack(side="left")
+        self._grouped_stats_var = tk.StringVar(
+            value=GROUPED_STATS_LABELS[self.config.grouped_stats]
+        )
+        self._grouped_stats_combo = ttk.Combobox(
+            grouped_row, textvariable=self._grouped_stats_var, state="readonly", width=24,
+            values=list(GROUPED_STATS_LABELS.values()),
+        )
+        self._grouped_stats_combo.pack(side="left", padx=(8, 0))
+        self._grouped_stats_combo.bind(
+            "<<ComboboxSelected>>", lambda _event: self._sync_grouped(), add="+",
+        )
+        self._swap_var = tk.BooleanVar(value=self.config.swap_factors)
+        self._swap_check = ttk.Checkbutton(
+            grouped_frame, text="Swap rows and columns",
+            variable=self._swap_var, command=self._sync_grouped,
+        )
+        self._swap_check.pack(anchor="w", padx=8, pady=(4, 0))
+        self._cluster_letters_var = tk.BooleanVar(value=self.config.cluster_letters)
+        self._cluster_letters_check = ttk.Checkbutton(
+            grouped_frame, text="Letters between clusters (A, B)",
+            variable=self._cluster_letters_var,
+        )
+        self._cluster_letters_check.pack(anchor="w", padx=8, pady=(2, 0))
+
         # -- Error bars --
         eb_frame = ttk.Labelframe(general_frame, text="Error Bars", padding=6)
         eb_frame.pack(fill="x", **pad)
@@ -493,6 +532,7 @@ class SettingsDialog:
         self._update_bracket_summary()
         self._sync_test_choices()
         self._sync_annotation()
+        self._sync_grouped()
 
         # -- Title --
         title_frame = ttk.Labelframe(general_frame, text="Chart Title (optional)", padding=6)
@@ -970,6 +1010,7 @@ class SettingsDialog:
             self._paired_var.set(False)
         self._on_preset_change()
         self._sync_test_choices()
+        self._sync_grouped()
         self._set_data_enabled()
 
     def _make_scrollable(self, parent):
@@ -994,7 +1035,7 @@ class SettingsDialog:
 
     def _comparison_pairs(self) -> list[tuple[str, str]]:
         """Comparisons the current mode will test, in display order."""
-        names = list(self.group_names)
+        names = self._series_names()
         control = self._control_combo.get()
         if control in names:
             return [(control, name) for name in names if name != control]
@@ -1091,6 +1132,7 @@ class SettingsDialog:
         self._sync_error_space(val)
         self._sync_cck8()
         self._sync_comparison()
+        self._sync_grouped()
 
     def _auto_comparison(self) -> str:
         """What new figures compare against: the preset's control, else a
@@ -1103,15 +1145,68 @@ class SettingsDialog:
             "qpcr": getattr(self, "_qpcr_control_var", None),
             "cck8": getattr(self, "_cck8_control_var", None),
         }.get(preset)
-        if variable is not None and variable.get() in self.group_names:
+        names = self._series_names()
+        if variable is not None and variable.get() in names:
             return str(variable.get())
-        return find_control_group(self.group_names) or "All pairwise"
+        return find_control_group(names) or "All pairwise"
 
     def _sync_comparison(self) -> None:
         if getattr(self, "_comparison_auto", False) and not self._letters():
             self._control_combo.set(self._auto_comparison())
         self._update_bracket_summary()
         self._sync_posthoc()
+
+    def _grouped(self) -> bool:
+        variable = getattr(self, "_grouped_var", None)  # None: widgets not built yet
+        return variable is not None and bool(variable.get()) and bool(self.row_labels)
+
+    def _grouped_mode(self) -> GroupedStats:
+        """What a grouped chart runs: Auto resolved for the chosen preset."""
+        chosen = _GROUPED_STATS_BY_LABEL.get(self._grouped_stats_var.get(), GroupedStats.AUTO)
+        if chosen is not GroupedStats.AUTO:
+            return chosen
+        if hasattr(self, "_exp_var"):
+            preset = self._exp_value_map.get(self._exp_var.get(), "none")
+        else:  # the preset widgets are built after the Figure tab
+            preset = self.config.experiment_preset.value
+        return GroupedStats.PER_CLUSTER if preset in ("wb", "qpcr") else GroupedStats.TWO_WAY
+
+    def _series_names(self) -> list[str]:
+        """The groups that are compared: the data columns, or with a swapped
+        grouped chart the labels of the first column."""
+        if self._grouped() and self._swap_var.get():
+            return list(self.row_labels)
+        return list(self.group_names)
+
+    def _sync_grouped(self) -> None:
+        """Enable what a grouped chart can use, and name what it compares."""
+        if not hasattr(self, "_cluster_letters_check") or not hasattr(self, "_control_combo"):
+            return  # widgets not built yet
+        has_labels = bool(self.row_labels)
+        if not has_labels:
+            self._grouped_var.set(False)
+        grouped = self._grouped()
+        two_way = grouped and self._grouped_mode() is GroupedStats.TWO_WAY
+        self._grouped_check.configure(state="normal" if has_labels else "disabled")
+        self._grouped_stats_combo.configure(state="readonly" if grouped else "disabled")
+        self._swap_check.configure(state="normal" if grouped else "disabled")
+        self._cluster_letters_check.configure(state="normal" if two_way else "disabled")
+        # A grouped chart has no line version.
+        for radio in getattr(self, "_chart_radios", []):
+            if str(radio.cget("value")) == ChartType.LINE.value:
+                radio.configure(state="disabled" if grouped else "normal")
+        if grouped and self._chart_var.get() == ChartType.LINE.value:
+            self._chart_var.set(ChartType.BAR_SCATTER.value)
+        # Two-way ANOVA is for unpaired data.
+        if two_way:
+            self._paired_var.set(False)
+        self._paired_check.configure(state="disabled" if two_way else "normal")
+        choices = ["All pairwise", *self._series_names()]
+        self._control_combo.configure(values=choices)
+        if self._control_combo.get() not in choices:
+            self._comparison_auto = True
+        self._sync_comparison()
+        self._sync_test_choices()
 
     def _letters(self) -> bool:
         variable = getattr(self, "_annot_var", None)  # None: widgets not built yet
@@ -1151,6 +1246,8 @@ class SettingsDialog:
         )
 
     def _current_method_labels(self) -> dict[StatsMethod, str]:
+        if self._grouped() and self._grouped_mode() is GroupedStats.TWO_WAY:
+            return {StatsMethod.AUTO: "Two-way ANOVA"}  # the only test of this design
         return method_labels(
             bool(self._paired_var.get()), len(self.group_names), self._auto_ordinal(),
         )
@@ -1163,6 +1260,8 @@ class SettingsDialog:
                 StatsMethod.WELCH if method is StatsMethod.EQUAL_VARIANCE
                 else StatsMethod.AUTO
             )
+        if method not in labels:  # a grouped chart's single test
+            method = StatsMethod.AUTO
         return labels[method]
 
     def _selected_method(self) -> StatsMethod:
@@ -1183,12 +1282,17 @@ class SettingsDialog:
         self._sync_posthoc()
 
     def _posthoc_options(self) -> list[PostHoc]:
-        if len(self.group_names) < 3:
+        names = self._series_names()
+        if len(names) < 3:
             return []
+        vs_control = self._control_combo.get() in names
+        if self._grouped() and self._grouped_mode() is GroupedStats.TWO_WAY:
+            # Comparisons on the model's pooled error
+            return posthoc_choices(StatsMethod.EQUAL_VARIANCE, False, vs_control)
         return posthoc_choices(
             self._selected_method(),
             bool(self._paired_var.get()),
-            self._control_combo.get() in self.group_names,
+            vs_control,
             ordinal=self._auto_ordinal(),
         )
 
@@ -1397,6 +1501,11 @@ class SettingsDialog:
         self._ns_var.set(defaults.show_ns)
         self._annot_var.set(defaults.annotation_format.value)
         self._sync_annotation()
+        self._grouped_var.set(False)
+        self._grouped_stats_var.set(GROUPED_STATS_LABELS[GroupedStats.AUTO])
+        self._swap_var.set(False)
+        self._cluster_letters_var.set(False)
+        self._sync_grouped()
         self._theme.reset(defaults)
         self._title_var.set(defaults.title)
         self._ylabel_var.set(defaults.y_label)
@@ -1420,6 +1529,7 @@ class SettingsDialog:
         exp_label = self._exp_var.get()
         exp_val = self._exp_value_map.get(exp_label, "none")
         exp_preset = ExperimentPreset(exp_val)
+        grouped = self._grouped()
 
         # Collect preset-specific fields
         preset_control = ""
@@ -1484,6 +1594,15 @@ class SettingsDialog:
             posthoc=self._selected_posthoc(),
             show_ns=self._ns_var.get(),
             annotation_format=AnnotationFormat(self._annot_var.get()),
+            grouped_chart=grouped,
+            grouped_stats=_GROUPED_STATS_BY_LABEL.get(
+                self._grouped_stats_var.get(), GroupedStats.AUTO
+            ) if grouped else GroupedStats.AUTO,
+            swap_factors=grouped and bool(self._swap_var.get()),
+            cluster_letters=(
+                grouped and self._grouped_mode() is GroupedStats.TWO_WAY
+                and bool(self._cluster_letters_var.get())
+            ),
             **self._theme.fields(self.config),
             control_group=control_group,
             comparisons=comparisons,

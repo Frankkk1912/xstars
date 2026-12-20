@@ -110,6 +110,8 @@ def describe(config: PrismConfig) -> str:
             parts.append("inhibition")
     if preset is ExperimentPreset.QPCR and not config.preset_has_reference:
         parts.append("raw Ct" if config.preset_input_format == "raw_ct" else "ΔCt")
+    if config.grouped_chart:
+        parts.append("grouped chart")
     if config.control_group:
         parts.append(f"compared with {config.control_group}")
     return ", ".join(parts)

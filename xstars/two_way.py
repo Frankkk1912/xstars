@@ -66,8 +66,10 @@ __all__ = [
     "with_swap",
 ]
 
-LABEL_COLUMN_DEFAULT = "Row factor"
-COLUMN_FACTOR = "Column factor"
+# Names of the two factors when the table gives none: the label column's
+# header names the rows; the data columns are "groups" as everywhere else.
+LABEL_COLUMN_DEFAULT = "Row"
+COLUMN_FACTOR = "Group"
 INTERACTION = "Interaction"
 
 
@@ -263,7 +265,7 @@ def grouped_frame(
     This is what a grouped figure is drawn from and stored with.
     """
     name = str(label_name).strip() or LABEL_COLUMN_DEFAULT
-    if name in map(str, frame.columns):
+    if name in map(str, frame.columns) or name == COLUMN_FACTOR:
         name = LABEL_COLUMN_DEFAULT
     if len(labels) != len(frame):
         raise ValueError("Every data row needs a label in the first column.")
@@ -277,9 +279,9 @@ def swap_factors(table: pd.DataFrame) -> pd.DataFrame:
 
     Each series becomes a cluster and each cluster a series; replicate
     order within a cell is kept. The label column is named after the
-    column factor.
+    column factor ("Group"); the series are then the levels of what the
+    label column held (see :func:`with_swap`).
     """
-    label = str(table.columns[0])
     series = [str(c) for c in table.columns[1:]]
     clusters = list(dict.fromkeys(table.iloc[:, 0].astype(str)))
     cells = {
@@ -294,8 +296,7 @@ def swap_factors(table: pd.DataFrame) -> pd.DataFrame:
             rows.append([s] + [
                 cells[c, s][r] if r < len(cells[c, s]) else np.nan for c in clusters
             ])
-    name = COLUMN_FACTOR if label != COLUMN_FACTOR else LABEL_COLUMN_DEFAULT
-    return pd.DataFrame(rows, columns=pd.Index([name, *clusters], dtype=object))
+    return pd.DataFrame(rows, columns=pd.Index([COLUMN_FACTOR, *clusters], dtype=object))
 
 
 def cluster_frames(table: pd.DataFrame) -> list[tuple[str, pd.DataFrame]]:
@@ -323,11 +324,15 @@ def resolve_mode(config: PrismConfig) -> GroupedStats:
     return GroupedStats.PER_CLUSTER if separate else GroupedStats.TWO_WAY
 
 
-def analyze_grouped(table: pd.DataFrame, config: PrismConfig | None = None) -> StatsResult:
+def analyze_grouped(
+    table: pd.DataFrame, config: PrismConfig | None = None, series_factor: str = COLUMN_FACTOR
+) -> StatsResult:
     """Analyse a grouped table (see :func:`grouped_frame`).
 
-    Returns a ``StatsResult`` whose ``grouped`` holds the comparisons;
-    ``pairs`` stays empty because a pair belongs to a cluster.
+    The label column's header names the factor of the clusters;
+    *series_factor* names the factor of the data columns. Returns a
+    ``StatsResult`` whose ``grouped`` holds the comparisons; ``pairs``
+    stays empty because a pair belongs to a cluster.
     """
     cfg = config or PrismConfig()
     frames = cluster_frames(table)
@@ -342,9 +347,10 @@ def analyze_grouped(table: pd.DataFrame, config: PrismConfig | None = None) -> S
     if len(set(series)) != len(series):
         raise ValueError("Column names must be unique.")
     mode = resolve_mode(cfg)
+    factors = (str(table.columns[0]), series_factor)
     if mode is GroupedStats.PER_CLUSTER:
-        return _per_cluster(frames, series, str(table.columns[0]), cfg)
-    return _two_way(frames, series, str(table.columns[0]), cfg)
+        return _per_cluster(frames, series, factors, cfg)
+    return _two_way(frames, series, factors, cfg)
 
 
 def _control(cfg: PrismConfig, series: list[str]) -> str | None:
@@ -371,9 +377,10 @@ def _control(cfg: PrismConfig, series: list[str]) -> str | None:
 
 
 def _per_cluster(
-    frames: list[tuple[str, pd.DataFrame]], series: list[str], factor: str,
+    frames: list[tuple[str, pd.DataFrame]], series: list[str], factors: tuple[str, str],
     cfg: PrismConfig,
 ) -> StatsResult:
+    factor, series_factor = factors
     within = []
     first: StatsResult | None = None
     for name, frame in frames:
@@ -389,7 +396,7 @@ def _per_cluster(
     methods = list(dict.fromkeys(item.method for item in within))
     method = methods[0] if len(methods) == 1 else "; ".join(methods)
     grouped = GroupedResult(
-        "per_cluster", factor, COLUMN_FACTOR, [n for n, _ in frames], series, within,
+        "per_cluster", factor, series_factor, [n for n, _ in frames], series, within,
         cell_sizes=[[int(frame[s].notna().sum()) for s in series] for _, frame in frames],
     )
     notes = [
@@ -415,9 +422,10 @@ def _per_cluster(
 
 
 def _two_way(
-    frames: list[tuple[str, pd.DataFrame]], series: list[str], factor: str,
+    frames: list[tuple[str, pd.DataFrame]], series: list[str], factors: tuple[str, str],
     cfg: PrismConfig,
 ) -> StatsResult:
+    factor, series_factor = factors
     if cfg.paired:
         raise ValueError(
             "Two-way ANOVA here is for unpaired data; repeated measures are not "
@@ -452,7 +460,7 @@ def _two_way(
     posthoc = _posthoc(cfg, control is not None)
     label = POSTHOC_LABELS[posthoc]
 
-    effects, residual = _type3(cells, factor)
+    effects, residual = _type3(cells, factors)
     mse, df_error = residual.ms, residual.df
     if not mse > 0:
         raise ValueError(
@@ -521,7 +529,7 @@ def _two_way(
     between_letters = {name: found[name] for name in clusters}
 
     grouped = GroupedResult(
-        "two_way", factor, COLUMN_FACTOR, clusters, series, within,
+        "two_way", factor, series_factor, clusters, series, within,
         effects=effects, residual=residual, between=between,
         between_letters=between_letters, cell_sizes=sizes,
     )
@@ -598,7 +606,9 @@ def _rss(design: np.ndarray, y: np.ndarray) -> float:
     return float(((y - design @ solution) ** 2).sum())
 
 
-def _type3(cells: list[list[np.ndarray]], factor: str) -> tuple[list[Effect], Effect]:
+def _type3(
+    cells: list[list[np.ndarray]], factors: tuple[str, str]
+) -> tuple[list[Effect], Effect]:
     """Rows, columns and interaction, each tested after the other two.
 
     Type III: the sum of squares of an effect is what the residual sum of
@@ -621,8 +631,8 @@ def _type3(cells: list[list[np.ndarray]], factor: str) -> tuple[list[Effect], Ef
     mse = full / df_error
     effects = []
     for source, reduced, df in (
-        (factor, [one, b, ab], n_rows - 1),
-        (COLUMN_FACTOR, [one, a, ab], n_cols - 1),
+        (factors[0], [one, b, ab], n_rows - 1),
+        (factors[1], [one, a, ab], n_cols - 1),
         (INTERACTION, [one, a, b], (n_rows - 1) * (n_cols - 1)),
     ):
         ss = max(_rss(np.column_stack(reduced), y) - full, 0.0)
@@ -657,7 +667,7 @@ def _summary(
             "All pairwise" if result.control_group is None
             else f"Each group vs {result.control_group}"
         )
-        + f" within each {factor}, pooled error, one family per {factor} ({label})",
+        + f", within each {factor}: pooled error, one family per {factor} ({label})",
     ])
     rows.append([
         f"Between {factor} levels",
@@ -693,6 +703,12 @@ def _summary(
     return rows + [["Note", note] for note in notes]
 
 
-def with_swap(table: pd.DataFrame, config: PrismConfig) -> pd.DataFrame:
-    """The table as analysed and drawn: factors swapped when chosen."""
-    return swap_factors(table) if config.swap_factors else table
+def with_swap(table: pd.DataFrame, config: PrismConfig) -> tuple[pd.DataFrame, str]:
+    """The table as analysed and drawn, and the name of its series factor.
+
+    With ``swap_factors`` the data columns become the clusters and the
+    labels the series.
+    """
+    if config.swap_factors:
+        return swap_factors(table), str(table.columns[0])
+    return table, COLUMN_FACTOR

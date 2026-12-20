@@ -266,6 +266,13 @@ def analyze(
         config = replace(config, preset_has_reference=True)
 
     result = Result(preset=kind.value, fingerprint=data_sha256, analyses=[])
+    if engine.uses_grouped_chart(labels, config):
+        grouped = engine.analyze_grouped_frame(labels, frame, config, plot=plot)
+        result.analyses = [Analysis(
+            "", grouped.transformed_data, grouped.stats_result, grouped.render_config,
+            grouped.figure,
+        )]
+        return result
     if engine.uses_labeled_rows(labels, config):
         labeled = engine._analyze_labeled(
             labels, frame, config, start_row=1, start_column=1, plot=plot

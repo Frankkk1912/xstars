@@ -43,6 +43,7 @@ XLUMEN 0.5 already does.
 | `auto_test`, `auto_reason` | what Auto runs on these data, and why when it is not the default |
 | `data_type` | e.g. `Continuous (detected)` |
 | `paired`, `comparisons`, `control_group`, `alpha` | the comparison setup |
+| `layout`, `grouped_stats`, `cluster_factor` | grouped charts only (from 1.8): `grouped`; `two_way` (two-way ANOVA) or `per_cluster` (each cluster on its own); the name of the label column |
 | `figure`, `fit` | standard-curve figures only: `standard_curve` and the fit model |
 
 Fields may be added in 1.x; none is removed or renamed.
