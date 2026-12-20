@@ -25,7 +25,7 @@ def test_distribution_sources_carry_the_package_version():
     assert f'const ADDIN_VERSION = "{VERSION}";' in _read("wps-addon/main.js")
     excel_iss = _read("installer/excel/XSTARS.iss")
     assert f'#define MyAppVersion "{VERSION}"' in excel_iss
-    assert f"XSTARS_Setup_v{VERSION}.exe" in excel_iss
+    assert "OutputBaseFilename=XSTARS_v{#MyAppVersion}_Windows_Excel_Setup" in excel_iss
     assert f'#define AppVersion "{VERSION}"' in _read("installer/wps/XSTARS_WPS.iss")
     assert f'$Version = "{VERSION}"' in _read("installer/wps/build.ps1")
     # Windows add-in modules are injected at build time, so the text is static.

@@ -6,7 +6,7 @@
     1. Ensures PyInstaller is available in the repository .venv.
     2. Builds the frozen Python service and worker using installer/wps/xstars-wps.spec.
     3. Builds the official WPS add-in offline deployment package via wps-addon/scripts/build-offline-publish.cjs.
-    4. Compiles XSTARS_WPS_Setup.exe using Inno Setup 6 (ISCC.exe).
+    4. Compiles XSTARS_vX.Y.Z_Windows_WPS_Setup.exe using Inno Setup 6 (ISCC.exe).
     5. Computes SHA-256 checksum for the generated installer.
 
 .PARAMETER SkipPyInstaller
@@ -158,7 +158,7 @@ if (-not $SkipISCC) {
         New-Item -ItemType Directory -Path $OutputDir -Force | Out-Null
     }
 
-    $SetupBaseName = "XSTARS_WPS_Setup_v$Version"
+    $SetupBaseName = "XSTARS_v$($Version)_Windows_WPS_Setup"
     & "$IsccPath" "/DAppVersion=$Version" "/O$OutputDir" "/F$SetupBaseName" $IssFile
     if ($LASTEXITCODE -ne 0) {
         throw "Inno Setup compilation failed with exit code $LASTEXITCODE"
