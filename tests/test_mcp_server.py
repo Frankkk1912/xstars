@@ -90,7 +90,70 @@ def test_analyze_matches_the_contract_cases(name):
             assert pair["significance"] == want["stars"]
         assert got["methods_text"].startswith(("Data are", "Band", "p-AKT", "IL6", "Absorbance",
                                                "Concentrations"))
+        if "letters" in expected:
+            assert got["letters"] == expected["letters"]
+        if "grouped" in expected:
+            _check_grouped(got["grouped"], expected["grouped"], tolerance)
         assert f"XSTARS {api.version()}" in got["methods_text"]
+
+
+def _check_grouped(got, expected, tolerance):
+    assert got["analysis"] == expected["mode"]
+    assert (got["cluster_factor"], got["series_factor"]) == (
+        expected["cluster_factor"], expected["series_factor"])
+    rows = [*expected["effects"], expected["residual"]]
+    for row, want in zip(got["anova"], rows, strict=True):
+        assert row["source"] == want["source"]
+        assert row["ss"] == pytest.approx(want["ss"], rel=tolerance)
+        assert row["df"] == want["df"]
+        if want["p"] is not None:
+            assert row["p_value"] == pytest.approx(want["p"], rel=tolerance)
+    for cluster, want in zip(got["within_clusters"], expected["within"], strict=True):
+        assert cluster["cluster"] == want["name"]
+        assert cluster["letters"] == want["letters"]
+        for pair, wanted in zip(cluster["comparisons"], want["pairs"], strict=True):
+            assert (pair["group_a"], pair["group_b"]) == (wanted["a"], wanted["b"])
+            assert pair["p_value"] == pytest.approx(wanted["p"], rel=tolerance)
+    between = got["between_clusters"]
+    assert between["letters"] == expected["between_letters"]
+    for pair, wanted in zip(between["comparisons"], expected["between"], strict=True):
+        assert pair["p_value"] == pytest.approx(wanted["p"], rel=tolerance)
+
+
+def test_grouped_chart_gives_cells_a_two_way_table_and_a_redraw(tmp_path):
+    case = CASES["grouped_two_way"]
+    data = ok("analyze", {"table": case["table"], "settings": case["options"],
+                          "figure_path": str(tmp_path / "grouped.png")})
+    analysis = data["analyses"][0]
+    assert analysis["test"].startswith("Two-way ANOVA")
+    assert analysis["comparisons"] == []
+    cells = analysis["groups"]
+    assert len(cells) == 9 and {"cluster", "name", "n", "mean"} <= set(cells[0])
+    assert all(cell["n"] == 3 for cell in cells)
+    assert "two-way ANOVA with Time and Group as factors" in analysis["methods_text"]
+    assert "lowercase letter" in analysis["figure_legend"]
+    assert data["settings_used"]["grouped_chart"] is True
+    assert (tmp_path / "grouped.png").exists()
+
+    again = ok("redraw", {"analysis_id": data["analysis_id"],
+                          "look": {"annotation_format": "stars", "cluster_letters": False}})
+    assert again["figure_legend"].startswith("* P ≤ 0.05")
+    # Back to letters: the analysis stored them, so no new analysis is needed.
+    ok("redraw", {"analysis_id": data["analysis_id"], "look": {"annotation_format": "letters"}})
+    result = call("redraw", {"analysis_id": data["analysis_id"], "look": {"swap_factors": True}})
+    assert result.is_error and "would change the statistics" in result.content[0].text
+
+
+def test_redraw_cannot_invent_letters():
+    case = CASES["generic_three_groups"]
+    data = ok("analyze", {"table": case["table"], "figure": False})
+    result = call("redraw", {"analysis_id": data["analysis_id"],
+                             "look": {"annotation_format": "letters"}})
+    assert result.is_error and "Run analyze" in result.content[0].text
+    lettered = ok("analyze", {"table": CASES["generic_letters"]["table"], "figure": False,
+                              "settings": CASES["generic_letters"]["options"]})
+    assert set(lettered["analyses"][0]["letters"].values()) <= {"a", "b", "c", "ab", "bc", "abc"}
+    ok("redraw", {"analysis_id": lettered["analysis_id"], "look": {"figure_size": "slides"}})
 
 
 def test_analyze_text_table_and_methods_paragraph():

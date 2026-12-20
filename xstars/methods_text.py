@@ -18,6 +18,7 @@ from typing import Any
 from . import __version__
 from .config import (
     ANALYSIS_VERSION,
+    AnnotationFormat,
     ErrorBarType,
     ExperimentPreset,
     PrismConfig,
@@ -147,6 +148,55 @@ def _tests(stats: Any) -> str:
     return text
 
 
+def _split_method(method: str) -> tuple[str, str]:
+    """("one-way ANOVA", "Tukey's multiple comparisons test") from a method name."""
+    omnibus, _, posthoc = method.partition(" + ")
+    return _OMNIBUS_TEXT.get(omnibus, omnibus), _POSTHOC_TEXT.get(posthoc, posthoc)
+
+
+def _grouped_tests(stats: Any, settings: PrismConfig) -> str:
+    """What ran on a grouped chart: two-way ANOVA, or each cluster on its own."""
+    grouped = stats.grouped
+    factor, series = grouped.cluster_factor, grouped.series_factor
+    # The data columns are "groups" unless the factors were swapped.
+    one, many = ("group", "groups") if series == "Group" else (f"{series} level", f"{series} levels")
+    if stats.control_group:
+        family = f"comparing each {one} with {stats.control_group}"
+    else:
+        family = f"comparing all pairs of {many}"
+    if grouped.mode != "two_way":
+        methods = list(dict.fromkeys(item.method for item in grouped.within if item.method))
+        if len(methods) != 1:
+            return (f"{many[0].upper()}{many[1:]} were compared within each {factor} "
+                    f"separately ({stats.method}).")
+        test, follow = _split_method(methods[0])
+        if not follow:
+            test = _TWO_GROUP_TEXT.get(methods[0], methods[0])
+            return f"Within each {factor} separately, the two {many} were compared with {test}."
+        return (f"Within each {factor} separately, {many} were compared with {test}, "
+                f"followed by {follow} {family}.")
+    _, _, posthoc = (stats.method or "").partition(" + ")
+    follow = _POSTHOC_TEXT.get(posthoc, posthoc)
+    text = (f"Data were analysed by two-way ANOVA with {factor} and {series} as factors and "
+            "their interaction (Type III sums of squares)")
+    if follow:
+        text += (f", followed by {follow} {family} within each {factor} on the pooled "
+                 f"error of the model, with one family of comparisons per {factor}")
+    text += "."
+    if settings.cluster_letters and grouped.between_letters:
+        text += (f" {factor} levels were compared through estimated marginal means with "
+                 "Tukey's multiple comparisons test.")
+    return text
+
+
+def _grouped_counts(grouped: Any) -> dict[str, int]:
+    return {
+        f"{cluster} / {name}": n
+        for cluster, sizes in zip(grouped.clusters, grouped.cell_sizes)
+        for name, n in zip(grouped.series, sizes)
+    }
+
+
 def methods_paragraph(analysis: Any, *, reference: str = "", standard_curve: Any = None,
                       version: str = __version__) -> str:
     """One English paragraph for the statistics section of a Methods.
@@ -156,14 +206,16 @@ def methods_paragraph(analysis: Any, *, reference: str = "", standard_curve: Any
     """
     settings: PrismConfig = analysis.settings
     stats = analysis.stats
+    grouped = getattr(stats, "grouped", None)
+    counts = _grouped_counts(grouped) if grouped is not None else group_counts(analysis.data)
     parts = [
         _processing(settings, target=analysis.name, reference=reference,
                     standard_curve=standard_curve),
-        _shown_as(settings, _n_text(group_counts(analysis.data), stats.paired_rows)),
+        _shown_as(settings, _n_text(counts, stats.paired_rows)),
     ]
     if stats.ordinal:
         parts.append("Values were analysed as ordinal scores.")
-    parts.append(_tests(stats))
+    parts.append(_grouped_tests(stats, settings) if grouped is not None else _tests(stats))
     alpha = settings.alpha if math.isfinite(settings.alpha) else 0.05
     parts.append(f"P ≤ {_p(alpha)} was considered statistically significant.")
     parts.append(
@@ -174,7 +226,18 @@ def methods_paragraph(analysis: Any, *, reference: str = "", standard_curve: Any
 
 
 def significance_legend(settings: PrismConfig, *, show_ns: bool | None = None) -> str:
-    """The line a figure legend needs to explain the stars."""
+    """The line a figure legend needs to explain the stars, or the letters."""
+    if settings.annotation_format is AnnotationFormat.LETTERS:
+        level = settings.alpha if math.isfinite(settings.alpha) else 0.05
+        text = f"Groups that share a letter are not significantly different (P > {_p(level)})"
+        if settings.grouped_chart:
+            text = ("Within each cluster, groups that share a lowercase letter are not "
+                    f"significantly different (P > {_p(level)})")
+            from .two_way import resolve_mode
+
+            if settings.cluster_letters and resolve_mode(settings).value == "two_way":
+                text += "; clusters that share an uppercase letter are not significantly different"
+        return text + "."
     # The levels the stars follow (stats_engine._stars): one star only
     # appears when alpha is above 0.01.
     alpha = settings.alpha if math.isfinite(settings.alpha) else 0.05

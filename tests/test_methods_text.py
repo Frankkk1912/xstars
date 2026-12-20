@@ -31,7 +31,7 @@ def test_three_groups_vs_control():
     assert "mean ± SEM (n = 4 per group)" in text
     assert ("one-way ANOVA, followed by Dunnett's multiple comparisons test comparing each "
             "group with Control") in text
-    assert text.endswith("XSTARS 9.9.9 (analysis rules 1.6).")
+    assert text.endswith(f"XSTARS 9.9.9 (analysis rules {api.ANALYSIS_VERSION}).")
 
 
 def test_all_pairs_and_sd():
@@ -53,6 +53,42 @@ def test_two_groups_nonparametric():
 ])
 def test_presets_describe_their_processing(name, words):
     assert words in paragraph(name)
+
+
+def test_two_way_anova_names_the_factors_and_the_family():
+    text = paragraph("grouped_two_way")
+    assert "n = 3 per group" in text
+    assert ("two-way ANOVA with Time and Group as factors and their interaction "
+            "(Type III sums of squares)") in text
+    assert ("Tukey's multiple comparisons test comparing all pairs of groups within each Time "
+            "on the pooled error of the model, with one family of comparisons per Time") in text
+    assert "Time levels were compared through estimated marginal means" in text
+
+    control = paragraph("grouped_two_way", annotation_format="stars", cluster_letters=False,
+                        comparisons="vs_control", control_group="Control")
+    assert "Dunnett's multiple comparisons test comparing each group with Control" in control
+    assert "marginal means" not in control
+
+
+def test_clusters_on_their_own_and_swapped_factors():
+    text = paragraph("grouped_two_way", grouped_stats="per_cluster")
+    assert ("Within each Time separately, groups were compared with one-way ANOVA, followed by "
+            "Tukey's multiple comparisons test comparing all pairs of groups.") in text
+    assert "two-way" not in text
+    swapped = paragraph("grouped_two_way", swap_factors=True)
+    assert "comparing all pairs of Time levels within each Group" in swapped
+
+
+def test_legend_explains_letters():
+    letters = api.make_settings(annotation_format="letters")
+    assert significance_legend(letters) == (
+        "Groups that share a letter are not significantly different (P > 0.05).")
+    grouped = api.make_settings(annotation_format="letters", grouped_chart=True,
+                                cluster_letters=True)
+    assert "lowercase letter" in significance_legend(grouped)
+    assert "uppercase letter" in significance_legend(grouped)
+    alone = api.make_settings(grouped, grouped_stats="per_cluster")
+    assert "uppercase" not in significance_legend(alone)
 
 
 def test_legend_follows_alpha_and_ns():

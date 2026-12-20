@@ -51,6 +51,7 @@ from .config import (
     ErrorBarType,
     FigureSize,
     FigureStyle,
+    GroupedStats,
     JournalPalette,
     PostHoc,
     PrismConfig,
@@ -74,10 +75,11 @@ MAX_STORED = 32
 LOOK_OPTIONS = (
     "chart_type", "error_bar", "title", "x_label", "y_label", "figure_style",
     "figure_size", "frame", "journal_palette", "show_ns", "bracket_feet",
-    "annotation_format", "hidden_comparisons", "show_points",
+    "annotation_format", "hidden_comparisons", "show_points", "cluster_letters",
 )
 STATISTICS_OPTIONS = (
     "paired", "stats_method", "data_type", "posthoc", "comparisons", "control_group", "alpha",
+    "grouped_chart", "grouped_stats", "swap_factors",
 )
 PRESET_OPTIONS = (
     "preset_control_group", "preset_has_reference", "preset_reference_protein",
@@ -379,19 +381,69 @@ def _result(payload: dict[str, Any], images: list[ImageContent]) -> CallToolResu
     return CallToolResult(content=[text, *images[:MAX_PREVIEWS]], structured_content=payload)
 
 
+def _describe(values: Any, **names: str) -> dict[str, Any]:
+    values = values.dropna().astype(float)
+    n = int(values.size)
+    sd = float(values.std(ddof=1)) if n > 1 else float("nan")
+    return {**names, "n": n, "mean": float(values.mean()) if n else None,
+            "sd": sd, "sem": sd / math.sqrt(n) if n > 1 else None}
+
+
+def _comparison(pair: Any) -> dict[str, Any]:
+    return {"group_a": pair.group_a, "group_b": pair.group_b, "test": pair.test_name,
+            "statistic": pair.statistic, "p_value": pair.p_value, "significance": pair.stars}
+
+
+def _grouped_payload(grouped: Any) -> dict[str, Any]:
+    """A grouped chart's statistics: the ANOVA table and the comparisons in each cluster."""
+    def effect(row: Any) -> dict[str, Any]:
+        return {"source": row.source, "ss": row.ss, "df": row.df, "ms": row.ms, "f": row.f,
+                "p_value": row.p, "partial_eta_squared": row.partial_eta2}
+
+    payload: dict[str, Any] = {
+        "analysis": grouped.mode,
+        "cluster_factor": grouped.cluster_factor,
+        "series_factor": grouped.series_factor,
+        "clusters": list(grouped.clusters),
+        "series": list(grouped.series),
+        "within_clusters": [
+            {"cluster": item.name, **({"test": item.method} if item.method else {}),
+             "comparisons": [_comparison(pair) for pair in item.pairs],
+             "letters": dict(item.letters)}
+            for item in grouped.within
+        ],
+    }
+    if grouped.mode == "two_way":
+        payload["anova"] = [effect(row) for row in grouped.effects]
+        if grouped.residual is not None:
+            payload["anova"].append(effect(grouped.residual))
+        payload["between_clusters"] = {
+            "comparisons": [_comparison(pair) for pair in grouped.between],
+            "letters": dict(grouped.between_letters),
+        }
+    return payload
+
+
+def _has_letters(stats: Any) -> bool:
+    grouped = getattr(stats, "grouped", None)
+    if grouped is not None:
+        return any(item.letters for item in grouped.within)
+    return bool(stats.letters)
+
+
 def _stats_payload(analysis: api.Analysis) -> dict[str, Any]:
     stats = analysis.stats
     data = analysis.data
-    groups = []
-    for column in data.columns:
-        values = data[column].dropna().astype(float)
-        n = int(values.size)
-        sd = float(values.std(ddof=1)) if n > 1 else float("nan")
-        groups.append({
-            "name": str(column), "n": n,
-            "mean": float(values.mean()) if n else None,
-            "sd": sd, "sem": sd / math.sqrt(n) if n > 1 else None,
-        })
+    grouped = getattr(stats, "grouped", None)
+    if grouped is not None:
+        from .two_way import cluster_frames
+
+        groups = [
+            _describe(frame[name], cluster=cluster, name=name)
+            for cluster, frame in cluster_frames(data) for name in grouped.series
+        ]
+    else:
+        groups = [_describe(data[column], name=str(column)) for column in data.columns]
     omnibus = None
     if stats.omnibus_test:
         omnibus = {"test": stats.omnibus_test, "statistic": stats.omnibus_statistic,
@@ -405,12 +457,7 @@ def _stats_payload(analysis: api.Analysis) -> dict[str, Any]:
         "data_type": stats.data_type,
         "control_group": stats.control_group,
         "omnibus": omnibus,
-        "comparisons": [
-            {"group_a": pair.group_a, "group_b": pair.group_b, "test": pair.test_name,
-             "statistic": pair.statistic, "p_value": pair.p_value,
-             "significance": pair.stars}
-            for pair in stats.pairs
-        ],
+        "comparisons": [_comparison(pair) for pair in stats.pairs],
         "groups": groups,
         "summary": analysis.summary,
         "processed_data": {
@@ -424,6 +471,11 @@ def _stats_payload(analysis: api.Analysis) -> dict[str, Any]:
     if stats.paired_rows:
         payload["paired_rows"] = stats.paired_rows
         payload["excluded_rows"] = stats.excluded_rows
+    if grouped is not None:
+        # A comparison belongs to a cluster, so `comparisons` stays empty.
+        payload["grouped"] = _grouped_payload(grouped)
+    elif stats.letters:
+        payload["letters"] = dict(stats.letters)
     return payload
 
 
@@ -502,9 +554,16 @@ _PRESETS = {
     "none": {
         "name": "Any groups",
         "table": "Header row of group names; each column is a group, each row a replicate. "
-                 "Groups may have different n (leave cells empty).",
+                 "Groups may have different n (leave cells empty). Two factors (e.g. time and "
+                 "treatment): put the level of the first factor in a first column, repeated on "
+                 "every replicate row, and set grouped_chart true. That gives one grouped chart "
+                 "and a two-way ANOVA with interaction; the groups are compared within each "
+                 "label. Every label/group cell needs at least 2 values.",
         "example": [["Control", "Drug A", "Drug B"], [1.02, 1.85, 2.4], [0.97, 2.1, 2.2],
                     [1.1, 1.93, 2.6]],
+        "grouped_example": [["Time", "Control", "Drug"], ["Day 1", 1.02, 1.31], ["Day 1", 0.97, 1.4],
+                            ["Day 1", 1.1, 1.36], ["Day 3", 1.05, 2.2], ["Day 3", 0.99, 2.05],
+                            ["Day 3", 1.08, 2.31]],
     },
     "wb": {
         "name": "Western blot (fold change)",
@@ -561,6 +620,10 @@ _OPTION_HELP: dict[str, Any] = {
     "comparisons": _choices(ComparisonMode),
     "control_group": "group every other group is compared with (comparisons 'vs_control')",
     "alpha": "significance level, default 0.05",
+    "grouped_chart": "true: a table with a label column is one grouped chart (a cluster per "
+                     "label, a series per data column) analysed as two factors",
+    "grouped_stats": _choices(GroupedStats),
+    "swap_factors": "grouped chart: the data columns become the clusters and the labels the series",
     "preset_control_group": "the control group of a preset; guessed from names when empty",
     "preset_has_reference": "WB: divide targets by a reference protein",
     "preset_reference_protein": "WB labeled: which protein is the reference (default: last)",
@@ -584,6 +647,8 @@ _OPTION_HELP: dict[str, Any] = {
     "annotation_format": _choices(AnnotationFormat),
     "hidden_comparisons": "[[group_a, group_b], ...] brackets not drawn (statistics unchanged)",
     "show_points": "draw the individual values",
+    "cluster_letters": "grouped chart with two-way ANOVA: uppercase letters above the clusters "
+                       "that compare the clusters (Tukey on marginal means)",
 }
 
 
@@ -737,8 +802,9 @@ def redraw(
 
     `look` takes only look settings (chart_type, error_bar, title, x_label, y_label,
     figure_style, figure_size, frame, journal_palette, show_ns, bracket_feet, annotation_format,
-    hidden_comparisons, show_points). Changes add up over calls. A different test, control or
-    table needs a new `analyze`. With `figure_path` the figures are saved as in `analyze`.
+    hidden_comparisons, show_points, cluster_letters). Changes add up over calls. A different
+    test, control or table needs a new `analyze`, and so do letters when the analysis was run
+    with stars or p-values. With `figure_path` the figures are saved as in `analyze`.
     """
     from .plot_engine import PlotEngine
 
@@ -756,6 +822,11 @@ def redraw(
     updated = []
     for analysis in result.analyses:
         settings = api.make_settings(analysis.settings, **look)
+        if settings.annotation_format is AnnotationFormat.LETTERS and not _has_letters(analysis.stats):
+            raise ToolError(
+                "Letters come from comparing every pair, which this analysis did not store. "
+                "Run analyze with annotation_format 'letters' instead."
+            )
         fig = PlotEngine(settings).plot(analysis.data, analysis.stats)
         entry: dict[str, Any] = {"target": analysis.name, "kind": "figure"}
         if save_base is not None:
