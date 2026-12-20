@@ -1389,7 +1389,7 @@ def assemble_package(
         version,
     )
     output_dir.mkdir(parents=True, exist_ok=True)
-    final_package = output_dir / f"XSTARS_v{version}_macOS_AppleSilicon_Excel_Setup.pkg"
+    final_package = output_dir / f"XSTARS_v{version}_macOS_Excel_Setup.pkg"
     final_package.unlink(missing_ok=True)
     _run_checked(
         productbuild_command(distribution, work_dir, final_package),

@@ -52,7 +52,7 @@ BUILT_PACKAGE = (
     REPO_ROOT
     / "installer"
     / "output"
-    / f"XSTARS_v{build_pkg.read_project_version()}_macOS_AppleSilicon_Excel_Setup.pkg"
+    / f"XSTARS_v{build_pkg.read_project_version()}_macOS_Excel_Setup.pkg"
 )
 
 # The pkg-structure test only applies in a job that actually builds the package
@@ -81,8 +81,8 @@ def test_package_version_matches_pyproject() -> None:
 )
 def test_docs_name_the_current_macos_package(doc) -> None:
     text = (REPO_ROOT / doc).read_text(encoding="utf-8")
-    names = set(re.findall(r"XSTARS_v[\w.]+?_macOS_AppleSilicon_Excel_Setup\.pkg", text))
-    assert names == {f"XSTARS_v{xstars.__version__}_macOS_AppleSilicon_Excel_Setup.pkg"}
+    names = set(re.findall(r"XSTARS_v[\w.]+?_macOS_Excel_Setup\.pkg", text))
+    assert names == {f"XSTARS_v{xstars.__version__}_macOS_Excel_Setup.pkg"}
 
 
 def _write_odc_payload(path: Path, names: list[str]) -> None:
@@ -859,7 +859,7 @@ def test_package_commands_are_unsigned_user_domain_and_one_way(tmp_path):
     product_command = build_pkg.productbuild_command(
         tmp_path / "distribution.xml",
         tmp_path,
-        tmp_path / "XSTARS_v1.1.1_macOS_AppleSilicon_Excel_Setup.pkg",
+        tmp_path / "XSTARS_v1.1.1_macOS_Excel_Setup.pkg",
     )
 
     assert pkg_command == [
@@ -882,7 +882,7 @@ def test_package_commands_are_unsigned_user_domain_and_one_way(tmp_path):
         str(tmp_path / "distribution.xml"),
         "--package-path",
         str(tmp_path),
-        str(tmp_path / "XSTARS_v1.1.1_macOS_AppleSilicon_Excel_Setup.pkg"),
+        str(tmp_path / "XSTARS_v1.1.1_macOS_Excel_Setup.pkg"),
     ]
     combined = " ".join((*pkg_command, *product_command)).casefold()
     assert "sign" not in combined
@@ -1112,7 +1112,7 @@ def test_assemble_package_uses_injected_commands(tmp_path):
         runner=fake_runner,
     )
 
-    assert layout.final_package == output / "XSTARS_v1.1.1_macOS_AppleSilicon_Excel_Setup.pkg"
+    assert layout.final_package == output / "XSTARS_v1.1.1_macOS_Excel_Setup.pkg"
     assert layout.final_package.read_bytes() == b"fake package"
     assert layout.payload.archive.is_file()
     assert [command[0] for command in commands] == [
