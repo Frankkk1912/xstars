@@ -45,6 +45,9 @@ def main() -> None:
         raise SystemExit(_run_serve_mode(sys.argv[2:]))
     if mode == "worker":
         raise SystemExit(_run_worker_mode(sys.argv[2:]))
+    if mode == "mcp":
+        # MCP server for AI agents (needs the optional mcp package).
+        raise SystemExit(import_module("xstars.mcp_server").main(sys.argv[2:]))
     if mode == "verify":
         # Reads files only: no Excel, no xlwings.
         raise SystemExit(import_module("xstars.verify").main(sys.argv[2:]))
@@ -52,6 +55,7 @@ def main() -> None:
     if len(sys.argv) < 3:
         raise SystemExit(
             "Usage: xstars verify <figure> [workbook] [--search FOLDER]\n"
+            "       xstars mcp   (MCP server for AI agents; pip install \"xstars[mcp]\")\n"
             "       xstars <command> <workbook_path>   (used by the Excel add-in)"
         )
 
