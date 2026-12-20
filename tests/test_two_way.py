@@ -198,6 +198,38 @@ def test_swapping_keeps_uneven_cells():
     assert low["0 h"].notna().sum() == 3 and low["6 h"].notna().sum() == 4
 
 
+def test_a_missing_value_keeps_paired_rows_together():
+    # Row r of a cluster is one subject: a gap must not move the values
+    # below it up, or a paired test would match different subjects.
+    rng = np.random.default_rng(7)
+    subject = rng.normal(10, 3, 6)
+    table = grouped_frame(
+        ["A"] * 6 + ["B"] * 6,
+        pd.DataFrame({
+            "Before": np.r_[subject, subject + 1],
+            "After": np.r_[subject + 1 + rng.normal(0, 0.2, 6),
+                           subject + 3 + rng.normal(0, 0.2, 6)],
+        }),
+        "Cell line",
+    )
+    table.loc[0, "Before"] = np.nan
+    table.loc[5, "After"] = np.nan
+    frame = cluster_frames(table)[0][1]
+    assert np.isnan(frame.loc[0, "Before"]) and np.isnan(frame.loc[5, "After"])
+    assert frame.loc[1, "Before"] == table.loc[1, "Before"]
+
+    config = _config(grouped_stats=GroupedStats.PER_CLUSTER, paired=True)
+    pair = analyze_grouped(table, config).grouped.cluster("A").pairs[0]
+    from scipy import stats
+    kept = table.iloc[1:5]
+    expected = stats.ttest_rel(kept["Before"], kept["After"]).pvalue
+    assert pair.p_value == pytest.approx(expected)
+
+    # Swapped, a cluster is a series and its rows are still the replicates.
+    turned = cluster_frames(swap_factors(table))[0][1]
+    assert np.isnan(turned.loc[0, "A"]) and turned.loc[0, "B"] == table.loc[6, "Before"]
+
+
 def test_each_cluster_on_its_own_is_the_one_way_analysis():
     table = _table()
     config = _config(grouped_stats=GroupedStats.PER_CLUSTER)

@@ -284,31 +284,37 @@ def swap_factors(table: pd.DataFrame) -> pd.DataFrame:
     """
     series = [str(c) for c in table.columns[1:]]
     clusters = list(dict.fromkeys(table.iloc[:, 0].astype(str)))
+    # A missing value keeps its place, so that row r of a cluster is the same
+    # replicate in every series (paired data are matched by row).
     cells = {
         (c, s): table.loc[table.iloc[:, 0].astype(str) == c, table.columns[i + 1]]
-        .dropna().to_numpy(dtype=float)
+        .to_numpy(dtype=float)
         for c in clusters for i, s in enumerate(series)
     }
     rows: list[list[Any]] = []
     for s in series:
         depth = max(len(cells[c, s]) for c in clusters)
         for r in range(depth):
-            rows.append([s] + [
-                cells[c, s][r] if r < len(cells[c, s]) else np.nan for c in clusters
-            ])
+            row = [cells[c, s][r] if r < len(cells[c, s]) else np.nan for c in clusters]
+            if not np.isnan(row).all():
+                rows.append([s, *row])
     return pd.DataFrame(rows, columns=pd.Index([COLUMN_FACTOR, *clusters], dtype=object))
 
 
 def cluster_frames(table: pd.DataFrame) -> list[tuple[str, pd.DataFrame]]:
-    """(cluster, wide frame of its series) in the table's order."""
+    """(cluster, wide frame of its series) in the table's order.
+
+    Rows stay as they are in the table: a missing value leaves a gap rather
+    than moving the values below it up, because a paired analysis matches
+    the series of a cluster row by row. Only rows with no value at all go.
+    """
     labels = table.iloc[:, 0].astype(str)
     out = []
     for name in dict.fromkeys(labels):
-        part = table.loc[labels == name, table.columns[1:]].reset_index(drop=True)
-        columns = {
-            str(c): part[c].dropna().reset_index(drop=True) for c in part.columns
-        }
-        out.append((name, pd.DataFrame(columns)))
+        part = table.loc[labels == name, table.columns[1:]].astype(float)
+        part = part.dropna(how="all").reset_index(drop=True)
+        part.columns = [str(c) for c in part.columns]
+        out.append((name, part))
     return out
 
 
