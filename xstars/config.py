@@ -131,6 +131,21 @@ class PostHoc(Enum):
     DUNN = "dunn"
 
 
+class GroupedStats(Enum):
+    """How a grouped chart (label column + data columns) is analysed (from 1.8)."""
+
+    AUTO = "auto"  # two-way ANOVA; each cluster separately for WB and qPCR targets
+    TWO_WAY = "two_way"  # two-way ANOVA with interaction, pooled error
+    PER_CLUSTER = "per_cluster"  # the one-way analysis in each cluster
+
+
+GROUPED_STATS_LABELS: dict[GroupedStats, str] = {
+    GroupedStats.AUTO: "Auto",
+    GroupedStats.TWO_WAY: "Two-way ANOVA",
+    GroupedStats.PER_CLUSTER: "Each cluster separately",
+}
+
+
 class ComparisonMode(Enum):
     """Which pairs of groups are compared."""
 
@@ -344,6 +359,15 @@ class PrismConfig:
     # Comparisons whose brackets are not drawn, as [group_a, group_b] pairs.
     # Display only: statistics and the stats table keep every comparison.
     hidden_comparisons: list[list[str]] = field(default_factory=list)
+    # From 1.8, a table with a label column drawn as one grouped chart: each
+    # label is a cluster, each data column a series. Describes one data set,
+    # so it is not saved as a default for the next analysis.
+    grouped_chart: bool = False
+    grouped_stats: GroupedStats = GroupedStats.AUTO
+    swap_factors: bool = False  # clusters from the data columns instead
+    # Uppercase letters over each cluster, comparing the clusters (two-way
+    # ANOVA, estimated marginal means). Display only.
+    cluster_letters: bool = False
     # Rules the analysis follows (see ANALYSIS_VERSION). Not a setting: a
     # figure restored without it was made by 1.5.0 or earlier.
     analysis_version: str = ANALYSIS_VERSION
@@ -470,6 +494,10 @@ class PrismConfig:
             "comparisons",
             "control_group",
             "hidden_comparisons",
+            "grouped_chart",
+            "grouped_stats",
+            "swap_factors",
+            "cluster_letters",
             "analysis_version",
             "preset_control_group",
             "preset_has_reference",
@@ -543,6 +571,10 @@ class PrismConfig:
                 "comparisons",
                 "control_group",
                 "hidden_comparisons",
+                "grouped_chart",
+                "grouped_stats",
+                "swap_factors",
+                "cluster_letters",
                 "analysis_version",
                 "preset_control_group",
                 "preset_has_reference",

@@ -28,6 +28,7 @@ import warnings
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from itertools import combinations
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -125,9 +126,18 @@ class StatsResult:
     auto_reason: str = ""  # why Auto ran what it ran, e.g. "ordinal data detected"
     # Added in 1.8: compact letter display, group -> letters ({} when off)
     letters: dict[str, str] = field(default_factory=dict)
+    # Added in 1.8: a grouped chart's statistics (xstars.two_way.GroupedResult).
+    # Its comparisons belong to clusters, so ``pairs`` is empty then.
+    grouped: Any = None
 
     def to_dataframe(self) -> pd.DataFrame:
-        """Return a summary DataFrame of pairwise results."""
+        """Return a summary DataFrame of pairwise results.
+
+        For a grouped chart: the comparisons within each cluster, with the
+        cluster in the first column.
+        """
+        if self.grouped is not None:
+            return self.grouped.within_table()
         rows = []
         for p in self.pairs:
             rows.append({

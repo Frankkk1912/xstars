@@ -49,6 +49,7 @@ if TYPE_CHECKING:
 
 from . import annotations as ann
 from .config import (
+    AnnotationFormat,
     BarWidth,
     BaseTheme,
     CanvasMode,
@@ -325,12 +326,24 @@ def fit_canvas(
     return bottom, data_top
 
 
+# Grouped charts: inches per position (a bar, box or violin, or the space
+# between two clusters).
+_GROUPED_SLOT_WIDTH = {
+    ChartType.BAR_SCATTER: 0.26,
+    ChartType.BOX: 0.30,
+    ChartType.VIOLIN: 0.34,
+}
+
+
 class PlotEngine:
     """Create a figure from wide-format data + stats results."""
 
     def __init__(self, config: PrismConfig | None = None) -> None:
         self.config = config or PrismConfig()
         self.look = look_for(self.config)
+        # Grouped chart: the series (color) of each position, None in the
+        # gaps between clusters. None otherwise: one color per position.
+        self._slot_series: list[int | None] | None = None
 
     def plot(
         self,
@@ -354,6 +367,8 @@ class PlotEngine:
         # IC50 dose-response mode: bypass normal chart builders
         if cfg.ic50_fit_info is not None:
             return self._dose_response_figure(df_wide)
+        if cfg.grouped_chart:
+            return self._grouped_figure(df_wide, stats_result)
         if self.look.sized_plot:
             return self._sized_figure(df_wide, stats_result)
 
@@ -634,9 +649,18 @@ class PlotEngine:
     # ------------------------------------------------------------------
 
     def _group_color(self, index: int) -> str:
-        """Palette color of the group at *index*; the palette repeats."""
+        """Palette color of the group at *index*; the palette repeats.
+
+        In a grouped chart the color follows the series, not the position.
+        """
         palette = self.config.palette
+        if self._slot_series is not None:
+            index = self._slot_series[index] or 0
         return palette[index % len(palette)]
+
+    def _is_gap(self, index: int) -> bool:
+        """Whether position *index* is the space between two clusters."""
+        return self._slot_series is not None and self._slot_series[index] is None
 
     def _single_color(self) -> str:
         """Line charts and dose curves: the palette's first color, not the control gray."""
@@ -687,6 +711,151 @@ class PlotEngine:
             fit_canvas_to_plot(fig, ax, width, look.plot_height, look.canvas_pad)
         return fig
 
+    def _grouped_figure(self, table: pd.DataFrame, stats_result: StatsResult | None) -> Figure:
+        """Clusters of series: bars side by side, colored by series (from 1.8).
+
+        *table* has the label column first (see ``two_way.grouped_frame``).
+        Positions are whole numbers with one left empty between clusters,
+        so the marks are placed as for groups.
+        """
+        from dataclasses import replace
+
+        from matplotlib.patches import Patch
+
+        from .two_way import cluster_frames
+
+        cfg = self.config
+        chart = cfg.chart_type
+        if chart not in _GROUPED_SLOT_WIDTH:
+            raise ValueError(
+                "A grouped chart is drawn as bars, boxes or violins; choose one of "
+                "these chart types."
+            )
+        if not self.look.sized_plot:
+            raise ValueError("Grouped charts need the figure look of 1.6 or later.")
+        frames = cluster_frames(table)
+        series = [str(c) for c in table.columns[1:]]
+        pitch = len(series) + 1
+        n = len(frames) * pitch - 1
+        values: list[np.ndarray] = [np.empty(0) for _ in range(n)]
+        slot_series: list[int | None] = [None] * n
+        for i, (_name, frame) in enumerate(frames):
+            for j, name in enumerate(series):
+                values[i * pitch + j] = frame[name].dropna().to_numpy(dtype=float)
+                slot_series[i * pitch + j] = j
+        centers = [i * pitch + (len(series) - 1) / 2 for i in range(len(frames))]
+
+        base_look = self.look
+        # Bars of a cluster stand close together.
+        self.look = look = replace(base_look, bar_width=0.8, box_width=0.72)
+        self._slot_series = slot_series
+        draw = {
+            ChartType.BAR_SCATTER: self._bars_sized,
+            ChartType.VIOLIN: self._violins_sized,
+            ChartType.BOX: self._boxes_sized,
+        }[chart]
+        try:
+            with style_for(cfg):
+                labels, slot_width = self._cluster_labels(
+                    [name for name, _ in frames], len(series), n, _GROUPED_SLOT_WIDTH[chart]
+                )
+                width = n * slot_width
+                fig, ax = new_figure((width + 2.0, look.plot_height + 2.0))
+                place_plot(fig, ax, width, look.plot_height, 1.0, 1.0)
+                ax.set_xlim(-0.5 - look.x_pad, n - 0.5 + look.x_pad)
+                tops, lows = draw(ax, values)
+                shown = self._shown_points(values, chart)
+                for i, points in enumerate(shown):
+                    if points.size:
+                        tops[i] = max(tops[i], float(points.max()))
+                        lows[i] = min(lows[i], float(points.min()))
+                for i in range(n):
+                    if slot_series[i] is None:
+                        tops[i], lows[i] = -np.inf, np.inf
+                ax.set_xticks(centers, labels)
+                ax.tick_params(axis="x", length=0, pad=look.group_name_pad)
+                ax.set_xlabel(cfg.x_label)
+                ax.set_ylabel(cfg.y_label)
+                if cfg.title:
+                    ax.set_title(cfg.title)
+                marks = self._grouped_marks(frames, series, pitch, stats_result)
+                data_per_pt = self._fit_y_sized(
+                    ax, [str(i) for i in range(n)], tops, lows, None, width, marks=marks
+                )
+                self._swarm_sized(ax, shown, chart, data_per_pt, width)
+                ax.legend(
+                    handles=[
+                        Patch(
+                            facecolor=look.face(self.config.palette[j % len(self.config.palette)]),
+                            edgecolor=look.edge(self.config.palette[j % len(self.config.palette)]),
+                            linewidth=look.group_edge_width, label=name,
+                        )
+                        for j, name in enumerate(series)
+                    ],
+                    loc="upper left", borderaxespad=0.0,
+                    bbox_to_anchor=(1.0 + 8.0 / (width * 72), 1.0),
+                    frameon=False, fontsize=look.legend_font_size,
+                    handlelength=1.0, handleheight=1.0, handletextpad=0.5,
+                    labelspacing=0.35, borderpad=0.0,
+                )
+                fit_canvas_to_plot(fig, ax, width, look.plot_height, look.canvas_pad)
+        finally:
+            self.look = base_look
+            self._slot_series = None
+        return fig
+
+    def _cluster_labels(
+        self, clusters: list[str], n_series: int, n: int, slot_width: float
+    ) -> tuple[list[str], float]:
+        """Cluster names wrapped to their cluster; wider positions if a word cannot fit."""
+        look = self.look
+        size = FontProperties(size=matplotlib.rcParams["xtick.labelsize"]).get_size_in_points()
+        share = n / (n + 2 * look.x_pad)
+        # A name may reach half way into the space beside its cluster.
+        reach = n_series + 0.5
+        room = slot_width * 72 * share * reach - 2.0
+        labels = [wrap_label(str(c), room, size) for c in clusters]
+        widest = max(
+            (text_width_pt(line, size) for label in labels for line in label.split("\n")),
+            default=0.0,
+        )
+        if widest > room:
+            slot_width = (widest + 2.0) / 72 / share / reach
+        return labels, slot_width
+
+    def _grouped_marks(
+        self,
+        frames: list[tuple[str, pd.DataFrame]],
+        series: list[str],
+        pitch: int,
+        stats_result: StatsResult | None,
+    ) -> list[ann.GroupBracket]:
+        """Letters or brackets within each cluster, and the letters over clusters."""
+        grouped = getattr(stats_result, "grouped", None)
+        if grouped is None:
+            return []
+        cfg, look = self.config, self.look
+        marks: list[ann.GroupBracket] = []
+        for i, (name, _frame) in enumerate(frames):
+            positions = {s: i * pitch + j for j, s in enumerate(series)}
+            cluster = grouped.cluster(name)
+            if cfg.annotation_format is AnnotationFormat.LETTERS and cluster.letters:
+                marks.extend(ann.letter_marks(
+                    {positions[s]: cluster.letters.get(s, "") for s in series}, look
+                ))
+            else:
+                marks.extend(ann.plan_pairs(
+                    positions, ann.shown_pairs(cluster.pairs, cfg), cfg, look
+                ))
+        if cfg.cluster_letters and grouped.between_letters:
+            for i, (name, _frame) in enumerate(frames):
+                text = grouped.between_letters.get(name, "")
+                if text:
+                    marks.append(ann.cluster_mark(
+                        i * pitch, i * pitch + len(series) - 1, text, look
+                    ))
+        return marks
+
     def _group_labels(self, groups: list[str], group_width: float) -> tuple[list[str], float]:
         """Group names broken onto lines to fit their width; wider if a word cannot."""
         look = self.look
@@ -722,8 +891,12 @@ class PlotEngine:
         lows: list[float],
         stats_result: StatsResult | None,
         width: float,
+        marks: list[ann.GroupBracket] | None = None,
     ) -> float:
         """Round y-axis and brackets; returns data units per point.
+
+        *marks*: brackets and letters already planned (a grouped chart),
+        instead of those of *stats_result*.
 
         The axis ends on the first round tick above the data. It grows by
         whole ticks for brackets while the data keeps ``min_data_share``
@@ -736,7 +909,9 @@ class PlotEngine:
         x_per_pt = (n + 2 * look.x_pad) / (width * 72)
         data_top, data_low = max(tops), min(lows)
         bottom, top, step = nice_axis(data_low, data_top + 0.02 * (data_top - data_low))
-        if ann.uses_letters(stats_result, cfg):
+        if marks is not None:
+            brackets = marks
+        elif ann.uses_letters(stats_result, cfg):
             brackets = ann.plan_letters(groups, cast(StatsResult, stats_result), look)
         elif stats_result is not None:
             brackets = ann.plan_over_groups(groups, stats_result, cfg, look)
@@ -781,6 +956,10 @@ class PlotEngine:
         centers, lower, upper = self._error_bars_sized(values)
         tops, lows = [], []
         for i, (height, down, up) in enumerate(zip(centers, lower, upper, strict=True)):
+            if self._is_gap(i):
+                tops.append(0.0)
+                lows.append(0.0)
+                continue
             color = self._group_color(i)
             ax.bar(
                 i, height, width=look.bar_width, facecolor=look.face(color),

@@ -1,0 +1,322 @@
+"""Two-way ANOVA and the grouped chart drawn from a labeled table."""
+from __future__ import annotations
+
+import matplotlib
+
+matplotlib.use("Agg")
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from xstars import artifacts
+from xstars.config import (
+    AnnotationFormat,
+    ChartType,
+    ComparisonMode,
+    DataType,
+    ExperimentPreset,
+    GroupedStats,
+    PostHoc,
+    PrismConfig,
+    StatsMethod,
+)
+from xstars.plot_engine import PlotEngine
+from xstars.stats_engine import StatsEngine
+from xstars.two_way import (
+    GroupedResult,
+    analyze_grouped,
+    cluster_frames,
+    grouped_frame,
+    resolve_mode,
+    swap_factors,
+)
+
+
+def _table(sizes=4, seed=3) -> pd.DataFrame:
+    """Time (0 h, 6 h, 24 h) by dose (Control, Low, High), an interaction."""
+    rng = np.random.default_rng(seed)
+    means = {"0 h": [5, 5, 5], "6 h": [5, 7, 9], "24 h": [5, 9, 14]}
+    labels, rows = [], []
+    for time, row_means in means.items():
+        for _ in range(sizes):
+            labels.append(time)
+            rows.append([rng.normal(m, 0.8) for m in row_means])
+    frame = pd.DataFrame(rows, columns=["Control", "Low", "High"])
+    return grouped_frame(labels, frame, "Time")
+
+
+def _config(**settings) -> PrismConfig:
+    return PrismConfig(grouped_chart=True, **settings)
+
+
+def test_grouped_frame_keeps_the_label_name_and_order():
+    table = _table()
+    assert list(table.columns) == ["Time", "Control", "Low", "High"]
+    assert [name for name, _ in cluster_frames(table)] == ["0 h", "6 h", "24 h"]
+    assert cluster_frames(table)[1][1].shape == (4, 3)
+
+
+def test_grouped_frame_needs_a_label_for_every_row():
+    with pytest.raises(ValueError, match="label"):
+        grouped_frame(["a"], pd.DataFrame({"x": [1.0, 2.0]}))
+
+
+def test_balanced_two_way_matches_the_textbook_sums_of_squares():
+    table = _table()
+    result = analyze_grouped(table, _config())
+    grouped = result.grouped
+    values = table.drop(columns="Time").to_numpy()
+    cells = values.reshape(3, 4, 3)  # time, replicate, dose
+    grand = values.mean()
+    ss_rows = 12 * ((cells.mean(axis=(1, 2)) - grand) ** 2).sum()
+    ss_cols = 12 * ((cells.mean(axis=(0, 1)) - grand) ** 2).sum()
+    ss_error = ((cells - cells.mean(axis=1, keepdims=True)) ** 2).sum()
+    ss_cells = 4 * ((cells.mean(axis=1) - grand) ** 2).sum()
+    rows, columns, interaction = grouped.effects
+    assert rows.source == "Time" and columns.source == "Column factor"
+    assert rows.ss == pytest.approx(ss_rows)
+    assert columns.ss == pytest.approx(ss_cols)
+    assert interaction.ss == pytest.approx(ss_cells - ss_rows - ss_cols)
+    assert grouped.residual.ss == pytest.approx(ss_error)
+    assert (rows.df, columns.df, interaction.df, grouped.residual.df) == (2, 2, 4, 27)
+    assert rows.partial_eta2 == pytest.approx(ss_rows / (ss_rows + ss_error))
+    assert interaction.p < 0.001
+    assert result.method == "Two-way ANOVA + Dunnett"
+    assert result.pairs == []  # the comparisons belong to clusters
+
+
+def test_comparisons_use_the_pooled_error_within_each_cluster():
+    table = _table()
+    result = analyze_grouped(table, _config(comparisons=ComparisonMode.ALL_PAIRS))
+    grouped = result.grouped
+    mse, df = grouped.residual.ms, grouped.residual.df
+    late = cluster_frames(table)[2][1]
+    pair = grouped.cluster("24 h").pairs[0]
+    assert (pair.group_a, pair.group_b, pair.test_name) == ("Control", "Low", "Tukey")
+    t = (late["Control"].mean() - late["Low"].mean()) / np.sqrt(mse * (2 / 4))
+    assert pair.statistic == pytest.approx(abs(t) * np.sqrt(2))
+    from scipy import stats
+
+    assert pair.p_value == pytest.approx(stats.studentized_range.sf(pair.statistic, 3, df))
+    # No difference at 0 h, a clear one at 24 h: one family per cluster.
+    assert all(p.stars == "ns" for p in grouped.cluster("0 h").pairs)
+    assert all(p.p_value < 0.05 for p in grouped.cluster("24 h").pairs)
+    assert len(grouped.within_table()) == 9
+    assert list(grouped.within_table().columns)[0] == "Time"
+    assert result.to_dataframe().equals(grouped.within_table())
+
+
+def test_a_recognised_control_gets_dunnett_within_each_cluster():
+    result = analyze_grouped(_table(), _config())
+    assert result.control_group == "Control"
+    for cluster in result.grouped.within:
+        assert [(p.group_a, p.group_b) for p in cluster.pairs] == [
+            ("Control", "Low"), ("Control", "High"),
+        ]
+        assert all(p.test_name == "Dunnett" for p in cluster.pairs)
+    assert "Dunnett vs Control within each Time" in result.decision_path
+
+
+def test_letters_within_clusters_and_uppercase_between_them():
+    config = _config(annotation_format=AnnotationFormat.LETTERS, cluster_letters=True)
+    result = analyze_grouped(_table(), config)
+    grouped = result.grouped
+    assert result.control_group is None  # letters compare every pair
+    assert grouped.cluster("0 h").letters == {"Control": "a", "Low": "a", "High": "a"}
+    assert grouped.cluster("24 h").letters == {"Control": "c", "Low": "b", "High": "a"}
+    assert grouped.between_letters == {"0 h": "C", "6 h": "B", "24 h": "A"}
+    notes = [row[1] for row in result.summary if row[0] == "Note"]
+    assert any(note.startswith("Lowercase letters") for note in notes)
+    assert any(note.startswith("Uppercase letters") for note in notes)
+    assert any("interaction is significant" in note for note in notes)
+
+
+def test_unbalanced_cells_are_reported():
+    table = _table().drop(index=[0, 5]).reset_index(drop=True)
+    table.loc[0, "Low"] = np.nan
+    result = analyze_grouped(table, _config())
+    assert dict(map(tuple, result.summary))["Values per cell"] == "2 to 4 (unbalanced)"
+    assert result.grouped.residual.df == 29 - 9  # 29 values in 9 cells
+
+
+def test_every_cell_needs_two_values():
+    table = _table(sizes=2)
+    table.loc[0, "High"] = np.nan
+    with pytest.raises(ValueError, match=r"at least 2 values in every cell.*0 h / High \(1\)"):
+        analyze_grouped(table, _config())
+
+
+@pytest.mark.parametrize(
+    ("settings", "message"),
+    [
+        ({"paired": True}, "unpaired"),
+        ({"stats_method": StatsMethod.NONPARAMETRIC}, "no rank"),
+        ({"stats_method": StatsMethod.WELCH}, "unequal-variance"),
+        ({"data_type": DataType.ORDINAL}, "ordinal"),
+        ({"posthoc": PostHoc.GAMES_HOWELL, "comparisons": ComparisonMode.ALL_PAIRS},
+         "does not fit a two-way ANOVA"),
+        ({"comparisons": ComparisonMode.VS_CONTROL, "control_group": "Nope"},
+         "not one of the data columns"),
+    ],
+)
+def test_settings_a_two_way_anova_cannot_follow_are_refused(settings, message):
+    with pytest.raises(ValueError, match=message):
+        analyze_grouped(_table(), _config(grouped_stats=GroupedStats.TWO_WAY, **settings))
+
+
+def test_too_few_clusters_or_series_are_refused():
+    table = _table()
+    with pytest.raises(ValueError, match="at least 2 different labels"):
+        analyze_grouped(table[table["Time"] == "0 h"], _config())
+    with pytest.raises(ValueError, match="at least 2 data columns"):
+        analyze_grouped(table[["Time", "Control"]], _config())
+
+
+def test_swapping_the_factors_keeps_every_value():
+    table = _table()
+    swapped = swap_factors(table)
+    assert list(swapped.columns) == ["Column factor", "0 h", "6 h", "24 h"]
+    assert [name for name, _ in cluster_frames(swapped)] == ["Control", "Low", "High"]
+    original = analyze_grouped(table, _config(comparisons=ComparisonMode.ALL_PAIRS)).grouped
+    turned = analyze_grouped(swapped, _config(comparisons=ComparisonMode.ALL_PAIRS)).grouped
+    assert turned.effects[0].ss == pytest.approx(original.effects[1].ss)
+    assert turned.effects[1].ss == pytest.approx(original.effects[0].ss)
+    assert turned.effects[2].ss == pytest.approx(original.effects[2].ss)
+    assert turned.residual.ss == pytest.approx(original.residual.ss)
+
+
+def test_swapping_keeps_uneven_cells():
+    table = _table()
+    table.loc[0, "Low"] = np.nan
+    swapped = swap_factors(table)
+    low = cluster_frames(swapped)[1][1]
+    assert low["0 h"].notna().sum() == 3 and low["6 h"].notna().sum() == 4
+
+
+def test_each_cluster_on_its_own_is_the_one_way_analysis():
+    table = _table()
+    config = _config(grouped_stats=GroupedStats.PER_CLUSTER)
+    result = analyze_grouped(table, config)
+    grouped = result.grouped
+    assert grouped.mode == "per_cluster"
+    assert grouped.effects == [] and grouped.between == []
+    for name, frame in cluster_frames(table):
+        alone = StatsEngine(config).analyze(frame)
+        assert [p.p_value for p in grouped.cluster(name).pairs] == alone.p_values
+        assert grouped.cluster(name).summary == alone.summary
+    assert "each on its own" in result.decision_path
+
+
+def test_auto_analyses_wb_and_qpcr_targets_separately():
+    assert resolve_mode(PrismConfig()) is GroupedStats.TWO_WAY
+    assert resolve_mode(PrismConfig(experiment_preset=ExperimentPreset.WB)) is (
+        GroupedStats.PER_CLUSTER
+    )
+    assert resolve_mode(
+        PrismConfig(experiment_preset=ExperimentPreset.QPCR, grouped_stats=GroupedStats.TWO_WAY)
+    ) is GroupedStats.TWO_WAY
+
+
+def test_grouped_statistics_survive_the_artifact_round_trip():
+    config = _config(annotation_format=AnnotationFormat.LETTERS, cluster_letters=True)
+    result = analyze_grouped(_table(), config)
+    restored = artifacts._stats_from_dict(artifacts._stats_to_dict(result))
+    assert restored is not None
+    assert isinstance(restored.grouped, GroupedResult)
+    assert restored.grouped.to_dict() == result.grouped.to_dict()
+    assert restored.grouped.anova_table().equals(result.grouped.anova_table())
+    restored_config = artifacts._config_from_dict(artifacts._config_to_dict(config))
+    assert restored_config.grouped_chart and restored_config.cluster_letters
+    assert restored_config.grouped_stats is GroupedStats.AUTO
+
+
+# ── The figure ────────────────────────────────────────────────────────
+
+
+def _draw(config: PrismConfig, table: pd.DataFrame | None = None):
+    table = _table() if table is None else table
+    result = analyze_grouped(table, config)
+    figure = PlotEngine(config).plot(table, result)
+    return figure, figure.axes[0], result
+
+
+def test_grouped_bars_stand_in_clusters_colored_by_series():
+    figure, axes, _ = _draw(_config(show_points=False))
+    bars = [p for p in axes.patches if p.get_width() > 0 and p.get_height() > 0]
+    assert len(bars) == 9
+    centers = [round(b.get_x() + b.get_width() / 2) for b in bars]
+    assert centers == [0, 1, 2, 4, 5, 6, 8, 9, 10]  # a position left empty between clusters
+    edges = [b.get_edgecolor() for b in bars]
+    assert edges[0] == edges[3] == edges[6] and edges[0] != edges[1]
+    assert [t.get_text() for t in axes.get_xticklabels()] == ["0 h", "6 h", "24 h"]
+    assert list(axes.get_xticks()) == [1, 5, 9]
+    assert [t.get_text() for t in axes.get_legend().get_texts()] == ["Control", "Low", "High"]
+    # The legend is beside the plot and inside the canvas.
+    figure.canvas.draw()
+    box = axes.get_legend().get_window_extent()
+    assert box.x0 >= axes.bbox.x1 and box.x1 <= figure.bbox.x1
+
+
+def test_grouped_letters_are_drawn_over_each_bar_and_cluster():
+    config = _config(annotation_format=AnnotationFormat.LETTERS, cluster_letters=True)
+    _figure, axes, result = _draw(config)
+    lower = [t for t in axes.texts if t.get_gid() == "significance_letters"]
+    assert [t.get_text() for t in lower] == [
+        result.grouped.cluster(c).letters[s]
+        for c in result.grouped.clusters for s in result.grouped.series
+    ]
+    assert [round(t.get_position()[0]) for t in lower] == [0, 1, 2, 4, 5, 6, 8, 9, 10]
+    upper = [t for t in axes.texts if t.get_gid() == "cluster_letters"]
+    assert [t.get_text() for t in upper] == ["C", "B", "A"]
+    assert [t.get_position()[0] for t in upper] == [1, 5, 9]
+    lines = [line for line in axes.lines if line.get_gid() == "cluster_line"]
+    assert len(lines) == 3
+    for line, mark in zip(lines, upper, strict=True):
+        cluster_lower = [t for t in lower if abs(t.get_position()[0] - mark.get_position()[0]) <= 1]
+        assert line.get_ydata()[0] > max(t.get_position()[1] for t in cluster_lower)
+
+
+def test_grouped_brackets_stay_inside_their_cluster():
+    _figure, axes, result = _draw(_config(comparisons=ComparisonMode.ALL_PAIRS))
+    brackets = [line for line in axes.lines if line.get_gid() == "significance_bracket"]
+    assert len(brackets) == 9
+    for line in brackets:
+        left, right = min(line.get_xdata()), max(line.get_xdata())
+        assert int(left + 0.5) // 4 == int(right + 0.5) // 4
+    assert not [t for t in axes.texts if t.get_gid() == "cluster_letters"]
+
+
+def test_hidden_ns_and_hidden_comparisons_apply_in_every_cluster():
+    config = _config(comparisons=ComparisonMode.ALL_PAIRS, show_ns=False,
+                     hidden_comparisons=[["Control", "High"]])
+    _figure, axes, result = _draw(config)
+    drawn = [line for line in axes.lines if line.get_gid() == "significance_bracket"]
+    expected = sum(
+        1 for cluster in result.grouped.within for pair in cluster.pairs
+        if pair.p_value < 0.05 and {pair.group_a, pair.group_b} != {"Control", "High"}
+    )
+    assert len(drawn) == expected > 0
+
+
+@pytest.mark.parametrize("chart", [ChartType.BOX, ChartType.VIOLIN])
+def test_grouped_boxes_and_violins_draw(chart):
+    figure, axes, _ = _draw(_config(chart_type=chart, annotation_format=AnnotationFormat.LETTERS))
+    assert len([t for t in axes.texts if t.get_gid() == "significance_letters"]) == 9
+    assert figure.get_size_inches()[0] > 3
+
+
+def test_grouped_line_chart_is_refused():
+    table = _table()
+    config = _config(chart_type=ChartType.LINE)
+    with pytest.raises(ValueError, match="bars, boxes or violins"):
+        PlotEngine(config).plot(table, analyze_grouped(table, config))
+
+
+def test_a_grouped_figure_leaves_the_engine_ready_for_the_next():
+    config = _config()
+    engine = PlotEngine(config)
+    table = _table()
+    engine.plot(table, analyze_grouped(table, config))
+    assert engine._slot_series is None
+    assert engine.look.bar_width == PlotEngine(PrismConfig()).look.bar_width

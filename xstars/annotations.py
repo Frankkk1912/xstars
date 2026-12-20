@@ -274,6 +274,7 @@ class GroupBracket:
     ink_top_pt: float  # top of the label's glyphs above the line
     y: float = 0.0  # line height, data units
     line: bool = True  # False: a group's letters, drawn without a line
+    gid: str = "significance_label"  # of the label; "cluster_letters" over a cluster
 
 
 def selected_comparisons(
@@ -293,10 +294,31 @@ def plan_over_groups(
 ) -> list[GroupBracket]:
     """Measure the label of every comparison that is drawn."""
     positions = {group: i for i, group in enumerate(groups)}
+    return plan_pairs(positions, selected_comparisons(stats_result, cfg), cfg, look)
+
+
+def shown_pairs(pairs: list[Any], cfg: PrismConfig) -> list[tuple[tuple[str, str], float]]:
+    """Of *pairs* (``PairResult``), those drawn: see ``selected_comparisons``."""
+    hidden = {frozenset(pair) for pair in cfg.hidden_comparisons}
+    return [
+        ((pair.group_a, pair.group_b), pair.p_value)
+        for pair in pairs
+        if (cfg.show_ns or pair.p_value < cfg.alpha)
+        and frozenset((pair.group_a, pair.group_b)) not in hidden
+    ]
+
+
+def plan_pairs(
+    positions: dict[str, int],
+    selected: list[tuple[tuple[str, str], float]],
+    cfg: PrismConfig,
+    look: Look,
+) -> list[GroupBracket]:
+    """Brackets for *selected* comparisons between groups at *positions*."""
     scientific = cfg.annotation_format is AnnotationFormat.SCIENTIFIC
     base = float(rcParams["font.size"])
     brackets = []
-    for (group_a, group_b), p in selected_comparisons(stats_result, cfg):
+    for (group_a, group_b), p in selected:
         if group_a not in positions or group_b not in positions:
             raise ValueError("A comparison refers to a group missing from the plot.")
         left, right = sorted((positions[group_a], positions[group_b]))
@@ -340,19 +362,38 @@ def plan_letters(
     Each is a label without a line: its baseline sits ``bracket_gap``
     above the group's highest value, where a bracket's line would be.
     """
+    return letter_marks(
+        {i: stats_result.letters.get(group, "") for i, group in enumerate(groups)}, look
+    )
+
+
+def letter_marks(letters: dict[int, str], look: Look) -> list[GroupBracket]:
+    """Letters at positions, as labels without a line."""
     size = float(rcParams["font.size"]) * look.p_value_font_scale
     prop = FontProperties(family=rcParams["font.family"])
     marks = []
-    for i, group in enumerate(groups):
-        text = stats_result.letters.get(group, "")
+    for position, text in letters.items():
         if not text:
             continue
         glyphs = TextPath((0, 0), text, size=size, prop=prop).get_extents()
         marks.append(GroupBracket(
-            i, i, text, size, False, 0.0,
+            position, position, text, size, False, 0.0,
             float(glyphs.x1 - min(glyphs.x0, 0.0)), float(glyphs.y1), line=False,
         ))
     return marks
+
+
+def cluster_mark(left: int, right: int, text: str, look: Look) -> GroupBracket:
+    """A line over a whole cluster with its (uppercase) letters above."""
+    size = float(rcParams["font.size"]) * look.p_value_font_scale
+    glyphs = TextPath(
+        (0, 0), text, size=size, prop=FontProperties(family=rcParams["font.family"])
+    ).get_extents()
+    return GroupBracket(
+        left, right, text, size, False, look.text_baseline,
+        float(glyphs.x1 - min(glyphs.x0, 0.0)), look.text_baseline + float(glyphs.y1),
+        gid="cluster_letters",
+    )
 
 
 def stack_over_groups(
@@ -366,11 +407,16 @@ def stack_over_groups(
 
     Shorter brackets go first. Each sits ``bracket_gap`` above the highest
     value of the groups it spans, and above the label of any bracket placed
-    before it that it would touch.
+    before it that it would touch. Positions without a group (the gaps
+    between clusters) have a top of ``-inf``.
     """
     placed: list[GroupBracket] = []
     gap_x = 2.0 * x_per_pt
-    for bracket in sorted(brackets, key=lambda b: (b.right - b.left, b.left)):
+    # A cluster's line goes over everything else in the cluster.
+    order = sorted(
+        brackets, key=lambda b: (b.gid == "cluster_letters", b.right - b.left, b.left)
+    )
+    for bracket in order:
         lo, hi = _extent(bracket, x_per_pt, look)
         height = max(group_tops[bracket.left:bracket.right + 1]) + look.bracket_gap * data_per_pt
         for other in placed:
@@ -418,18 +464,20 @@ def draw_over_groups(
         x1 = bracket.right - look.bracket_inset
         xs, ys = (
             ([x0, x0, x1, x1], [bracket.y - foot, bracket.y, bracket.y, bracket.y - foot])
-            if feet else ([x0, x1], [bracket.y, bracket.y])
+            if feet and bracket.gid != "cluster_letters" else ([x0, x1], [bracket.y, bracket.y])
         )
         line, = ax.plot(
             xs, ys,
             color=color, linewidth=rcParams["axes.linewidth"], solid_capstyle="butt",
             solid_joinstyle="miter", clip_on=False, scalex=False, scaley=False,
         )
-        line.set_gid("significance_bracket")
+        line.set_gid(
+            "cluster_line" if bracket.gid == "cluster_letters" else "significance_bracket"
+        )
         label = ax.text(
             (bracket.left + bracket.right) / 2,
             bracket.y + bracket.baseline_pt * data_per_pt,
             bracket.text, ha="center", va="baseline", fontsize=bracket.font_size,
             color=color, clip_on=False, fontweight="bold" if bracket.bold else "normal",
         )
-        label.set_gid("significance_label")
+        label.set_gid(bracket.gid)

@@ -1,7 +1,8 @@
 """XSTARS agrees with R and GraphPad Prism on the validation data sets.
 
 Reruns validation/stats/compare.py and compare_prism.py,
-validation/curves/compare_prism.py and validation/letters/compare.py against
+validation/curves/compare_prism.py, validation/letters/compare.py and
+validation/twoway/compare.py against
 the reference output kept in git (r_ref.csv, prism/raw). Each script exits
 non-zero when any check fails.
 """
@@ -18,6 +19,7 @@ ROOT = Path(__file__).resolve().parents[1]
 STATS = ROOT / "validation" / "stats"
 CURVES = ROOT / "validation" / "curves"
 LETTERS = ROOT / "validation" / "letters"
+TWOWAY = ROOT / "validation" / "twoway"
 
 
 def _run(args: list[str]) -> subprocess.CompletedProcess:
@@ -58,3 +60,10 @@ def test_letters_match_multcompview() -> None:
     assert result.returncode == 0, result.stdout + result.stderr
     assert "312 patterns checked" in result.stdout
     assert " 0 failed" in result.stdout
+
+
+def test_two_way_anova_matches_r(tmp_path: Path) -> None:
+    result = _run([str(TWOWAY / "compare.py"), str(TWOWAY / "data.csv"),
+                   str(TWOWAY / "r_ref.csv"), str(tmp_path / "comparison.csv")])
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "771 results compared, 0 failed" in result.stdout
