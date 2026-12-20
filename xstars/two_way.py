@@ -40,9 +40,11 @@ from .config import (
     PostHoc,
     PrismConfig,
     StatsMethod,
+    detects_ordinal,
     posthoc_choices,
 )
 from .control import find_control_group
+from .data_type import Levels, ordinal_levels
 from .letters import compact_letters, means_order
 from .stats_engine import (
     PairResult,
@@ -608,7 +610,14 @@ def _two_way(
         control_group=control,
         grouped=grouped,
     )
-    result.summary = _summary(result, grouped, cfg, label)
+    # Scores that Auto-detect finds are analysed as the user asked, and said
+    # so, as when a parametric test is chosen for them in a one-way analysis.
+    levels = (
+        ordinal_levels(flat)
+        if cfg.data_type is DataType.AUTO and detects_ordinal(cfg.analysis_version)
+        else None
+    )
+    result.summary = _summary(result, grouped, cfg, label, levels)
     return result
 
 
@@ -682,7 +691,8 @@ def _type3(
 
 
 def _summary(
-    result: StatsResult, grouped: GroupedResult, cfg: PrismConfig, label: str
+    result: StatsResult, grouped: GroupedResult, cfg: PrismConfig, label: str,
+    levels: Levels | None = None,
 ) -> list[list[str]]:
     factor = grouped.cluster_factor
     rows = [["Test", result.method]]
@@ -723,6 +733,12 @@ def _summary(
                  _fmt_p(result.normality_pvalues["Residuals"])])
     rows.append([f"Equal variances ({result.variance_test})", _fmt_p(result.variance_p)])
     notes = []
+    if levels is not None:
+        notes.append(
+            f"These values look like scores ({levels.describe()}). Two-way ANOVA "
+            f"treats them as measurements; analyse each {factor} separately to use "
+            "the rank tests."
+        )
     if len(grouped.series) == 2:
         notes.append(
             f"Two groups give one comparison in each {factor}, so the comparisons of "

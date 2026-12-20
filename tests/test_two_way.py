@@ -166,6 +166,45 @@ def test_settings_a_two_way_anova_cannot_follow_are_refused(settings, message):
         analyze_grouped(_table(), _config(grouped_stats=GroupedStats.TWO_WAY, **settings))
 
 
+def _scores() -> pd.DataFrame:
+    """Grades 0-4 in three clusters of three groups, six animals a cell."""
+    rng = np.random.default_rng(11)
+    labels, rows = [], []
+    for day, shift in (("Day 1", 0), ("Day 3", 1), ("Day 7", 2)):
+        for _ in range(6):
+            labels.append(day)
+            rows.append([float(min(4, int(rng.integers(0, 3)) + (shift if j else 0)))
+                         for j in range(3)])
+    frame = pd.DataFrame(rows, columns=["Sham", "Model", "Drug"])
+    return grouped_frame(labels, frame, "Day")
+
+
+def _notes(result) -> list[str]:
+    return [row[1] for row in result.summary if row[0] == "Note"]
+
+
+def test_detected_scores_run_as_asked_and_the_summary_says_so():
+    """Auto-detect does not refuse a two-way ANOVA; like a parametric test
+    chosen for scores in a one-way analysis, it runs and is noted."""
+    scores = _scores()
+    result = analyze_grouped(scores, _config(grouped_stats=GroupedStats.TWO_WAY))
+    assert result.grouped.mode == "two_way"
+    note = next(n for n in _notes(result) if "look like scores" in n)
+    assert "whole numbers, 0–4" in note and "each Day separately" in note
+    # The numbers are those of the same data called measurements.
+    measured = analyze_grouped(
+        scores, _config(grouped_stats=GroupedStats.TWO_WAY, data_type=DataType.CONTINUOUS)
+    )
+    assert [e.p for e in result.grouped.effects] == [e.p for e in measured.grouped.effects]
+    assert not any("look like scores" in n for n in _notes(measured))
+    # Measurements get no such note, and rules before 1.6 never looked.
+    assert not any("look like scores" in n for n in _notes(
+        analyze_grouped(_table(), _config(grouped_stats=GroupedStats.TWO_WAY))))
+    old = analyze_grouped(
+        scores, _config(grouped_stats=GroupedStats.TWO_WAY, analysis_version="1.5.1"))
+    assert not any("look like scores" in n for n in _notes(old))
+
+
 def test_too_few_clusters_or_series_are_refused():
     table = _table()
     with pytest.raises(ValueError, match="at least 2 different labels"):

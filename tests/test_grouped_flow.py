@@ -16,6 +16,8 @@ from xstars.application.analysis import (
     AnalysisResult,
     LabeledAnalysisResult,
     analyze_selection,
+    first_column_as_labels,
+    split_labels,
     uses_grouped_chart,
 )
 from xstars.artifacts import ArtifactIdentity, build_payload, load_artifact, rebuild_figure
@@ -30,6 +32,13 @@ def _rows(header="Time") -> list[list]:
         for _ in range(4):
             rows.append([label] + [float(rng.normal(m, 0.8)) for m in means])
     return rows
+
+
+def _numbered(rows: list[list], header="Day") -> list[list]:
+    """The same table with numbers (0, 6, 24) for cluster names, as a sheet gives them."""
+    return [[header, *rows[0][1:]]] + [
+        [float(row[0].split()[0]), *row[1:]] for row in rows[1:]
+    ]
 
 
 def _wb_rows() -> list[list]:
@@ -58,6 +67,45 @@ def test_the_grouped_chart_is_the_users_choice():
     assert uses_grouped_chart(labels, PrismConfig(grouped_chart=True)) is True
     with pytest.raises(ValueError, match="needs a label column"):
         uses_grouped_chart(None, PrismConfig(grouped_chart=True))
+
+
+def test_numbers_in_the_first_column_can_name_the_clusters():
+    rows = _numbered(_rows())
+    labels, frame = split_labels(rows)
+    assert labels is None and list(frame.columns) == ["Day", "Control", "Low", "High"]
+    names, values = first_column_as_labels(frame)
+    assert list(dict.fromkeys(names)) == ["0", "6", "24"] and names.name == "Day"
+    assert list(values.columns) == ["Control", "Low", "High"] and len(values) == 12
+
+    config = PrismConfig(grouped_chart=True)
+    numbered = analyze_selection(_payload(rows), config, output_start_cell="A20")
+    named = analyze_selection(_payload(_rows("Day")), config, output_start_cell="A20")
+    assert isinstance(numbered, AnalysisResult)
+    grouped = numbered.stats_result.grouped
+    assert grouped.cluster_factor == "Day" and grouped.clusters == ["0", "6", "24"]
+    assert [e.p for e in grouped.effects] == [e.p for e in named.stats_result.grouped.effects]
+    # Without the grouped chart the first column stays a group of values.
+    plain = analyze_selection(_payload(rows), PrismConfig(), output_start_cell="A20")
+    assert plain.stats_result.grouped is None
+    assert "Day" in plain.transformed_data.columns
+
+    result = api.analyze(rows, grouped_chart=True, plot=False)
+    assert result.analyses[0].stats.grouped.clusters == ["0", "6", "24"]
+
+
+@pytest.mark.parametrize("change", ["measurements", "blank name", "two columns"])
+def test_a_first_column_that_cannot_be_names_is_still_refused(change):
+    rows = _numbered(_rows())
+    if change == "measurements":  # every value once: a group of data, not names
+        rows = [rows[0]] + [[i + 0.37, *row[1:]] for i, row in enumerate(rows[1:])]
+    elif change == "blank name":
+        rows[3][0] = None
+    else:
+        rows = [row[:2] for row in rows]
+    _labels, frame = split_labels(rows)
+    assert first_column_as_labels(frame)[0] is None
+    with pytest.raises(ValueError, match="needs a label column"):
+        api.analyze(rows, grouped_chart=True, plot=False)
 
 
 def test_labeled_selection_without_a_preset_is_a_two_way_analysis():
@@ -264,7 +312,8 @@ def test_grouped_settings_are_not_saved_as_defaults(tmp_path):
     assert loaded.grouped_stats is GroupedStats.AUTO
 
 
-def test_run_analysis_sends_a_grouped_chart_to_the_grouped_analysis():
+@pytest.mark.parametrize("numbers", [False, True])
+def test_run_analysis_sends_a_grouped_chart_to_the_grouped_analysis(numbers):
     pytest.importorskip("xlwings")
     pytest.importorskip("tkinter")
     from importlib import import_module
@@ -274,6 +323,9 @@ def test_run_analysis_sends_a_grouped_chart_to_the_grouped_analysis():
     rows = _rows()
     labels = pd.Series([row[0] for row in rows[1:]], name="Time")
     frame = pd.DataFrame([row[1:] for row in rows[1:]], columns=rows[0][1:])
+    if numbers:  # what Excel reads when the first column holds numbers
+        rows = _numbered(rows, "Time")
+        labels, frame = None, pd.DataFrame(rows[1:], columns=rows[0])
     config = PrismConfig(grouped_chart=True)
     selection = mock.Mock(row=1, column=1)
     handler = mock.Mock(_selection_ref=selection)

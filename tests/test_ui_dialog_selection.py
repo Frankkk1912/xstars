@@ -811,6 +811,75 @@ def test_grouped_chart_needs_a_label_column(selection_dialog):
     assert dialog.result.grouped_chart is False
 
 
+def test_numbers_in_the_first_column_become_clusters_when_grouped(selection_dialog):
+    dialog = selection_dialog
+    payload = object()
+    clusters = SelectionSummary(
+        ["Control", "Drug"], {"Control": 4, "Drug": 4}, "Data!A1:C13", False, payload,
+        row_labels=[day for day in ("1", "3", "7") for _ in range(4)],
+    )
+    summary = SelectionSummary(
+        ["Day", "Control", "Drug"], {"Day": 12, "Control": 12, "Drug": 12},
+        "Data!A1:C13", False, payload, numeric_clusters=clusters,
+    )
+    dialog.request_selection = lambda: summary
+    dialog._on_select_data()
+    # Numbers are data until the user asks for the grouped chart.
+    assert not dialog._grouped_check.instate(["disabled"])
+    assert not dialog._grouped_var.get()
+    assert dialog.group_names == ["Day", "Control", "Drug"]
+    assert dialog._exp_var.get() == dialog._exp_label_map["none"]
+
+    dialog._grouped_var.set(True)
+    dialog._on_grouped_toggle()
+    assert dialog._grouped() and dialog._grouped_mode() is GroupedStats.TWO_WAY
+    assert dialog.group_names == ["Control", "Drug"]
+    assert list(dialog._control_combo.cget("values")) == ["All pairwise", "Control", "Drug"]
+    assert "Day" not in dialog._summary_label.cget("text")
+    dialog._swap_var.set(True)
+    dialog._sync_grouped()
+    assert list(dialog._control_combo.cget("values")) == ["All pairwise", "1", "3", "7"]
+    dialog._swap_var.set(False)
+    dialog._sync_grouped()
+    with patch("xstars.ui_dialog.PrismConfig.save"), \
+            patch("xstars.ui_dialog.save_last_run") as save:
+        dialog._on_ok()
+    assert dialog.result.grouped_chart and dialog.selected_payload is payload
+    assert save.call_args.args[1:] == (["Control", "Drug"], True)
+
+
+def test_unticking_the_grouped_chart_gives_the_number_column_back(selection_dialog):
+    dialog = selection_dialog
+    clusters = SelectionSummary(
+        ["Control", "Drug"], {"Control": 4, "Drug": 4}, "Data!A1:C13", False, object(),
+        row_labels=[day for day in ("1", "3", "7") for _ in range(4)],
+    )
+    summary = SelectionSummary(
+        ["Day", "Control", "Drug"], {"Day": 12, "Control": 12, "Drug": 12},
+        "Data!A1:C13", False, object(), numeric_clusters=clusters,
+    )
+    dialog.request_selection = lambda: summary
+    dialog._on_select_data()
+    dialog._grouped_var.set(True)
+    dialog._on_grouped_toggle()
+    dialog._grouped_var.set(False)
+    dialog._on_grouped_toggle()
+    assert dialog.group_names == ["Day", "Control", "Drug"] and dialog.row_labels == []
+    assert list(dialog._control_combo.cget("values")) == [
+        "All pairwise", "Day", "Control", "Drug",
+    ]
+    assert not dialog._grouped_check.instate(["disabled"])
+    # A selection without such a column switches the chart off again.
+    dialog._grouped_var.set(True)
+    dialog._on_grouped_toggle()
+    plain = SelectionSummary(["Control", "Drug"], {"Control": 3, "Drug": 3},
+                             "Data!A1:B4", False, object())
+    dialog.request_selection = lambda: plain
+    dialog._on_select_data()
+    assert not dialog._grouped_var.get() and dialog._grouped_check.instate(["disabled"])
+    assert dialog.group_names == ["Control", "Drug"]
+
+
 def test_grouped_chart_without_a_preset_runs_two_way_anova(selection_dialog):
     dialog = selection_dialog
     select_labeled(dialog)
@@ -835,6 +904,30 @@ def test_grouped_chart_without_a_preset_runs_two_way_anova(selection_dialog):
     assert result.grouped_chart and result.cluster_letters and not result.swap_factors
     assert result.grouped_stats is GroupedStats.AUTO
     assert result.control_group == "Control" and not result.paired
+
+
+def test_scores_in_a_two_way_chart_are_not_said_to_get_rank_tests(selection_dialog):
+    dialog = selection_dialog
+    groups = ["Sham", "Model", "Drug"]
+    dialog._apply_data(SelectionSummary(
+        groups, {g: 18 for g in groups}, "Data!A1:D19", True, object(),
+        row_labels=[day for day in ("Day 1", "Day 3", "Day 7") for _ in range(6)],
+        looks_ordinal=True,
+    ))
+    dialog._exp_var.set(dialog._exp_label_map["none"])
+    dialog._on_preset_change()
+    dialog._grouped_var.set(True)
+    dialog._on_grouped_toggle()
+    assert dialog._method_var.get() == "Two-way ANOVA"
+    assert dialog._ordinal_hint.cget("text") == (
+        "Ordinal data detected. Two-way ANOVA treats scores as measurements; "
+        "choose Each cluster separately for rank tests."
+    )
+    dialog._grouped_stats_var.set("Each cluster separately")
+    dialog._sync_grouped()
+    assert str(dialog._ordinal_hint.cget("text")).startswith(
+        "Ordinal data detected, using rank tests."
+    )
 
 
 def test_grouped_chart_with_wb_analyses_each_target(selection_dialog):

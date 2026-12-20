@@ -222,9 +222,56 @@ def uses_grouped_chart(labels: pd.Series | None, config: PrismConfig) -> bool:
     if labels is None:
         raise ValueError(
             "A grouped chart needs a label column: put the name of each row's "
-            "cluster (time point, genotype, gene, ...) in the first column."
+            "cluster (time point, genotype, gene, ...) in the first column. "
+            "Numbers work as names when each one stands on at least two rows."
         )
     return True
+
+
+def _label_text(value: Any) -> str:
+    """A cell as a cluster name: 3.0 from a sheet reads "3"."""
+    if isinstance(value, bool):
+        return str(value)
+    if isinstance(value, (int, float)) and float(value).is_integer():
+        return str(int(value))
+    return str(value).strip()
+
+
+def first_column_as_labels(
+    frame: pd.DataFrame,
+) -> tuple[pd.Series | None, pd.DataFrame]:
+    """Read a numeric first column as the cluster names of a grouped chart.
+
+    A first column of numbers (days, doses, passages) is data to every other
+    analysis, so it is read as names only when a grouped chart is asked for,
+    and only when it can be one: two more columns to compare, a name on every
+    row, and each name on at least two rows. Otherwise ``(None, frame)``.
+    """
+    if frame.shape[1] < 3:
+        return None, frame
+    values = frame.iloc[:, 1:]
+    valid = ~values.isna().all(axis=1)
+    first = pd.Series(frame.iloc[:, 0]).loc[valid]
+    if first.empty or first.isna().any():
+        return None, frame
+    labels = first.map(_label_text).reset_index(drop=True)
+    if labels.value_counts().min() < 2:
+        return None, frame
+    labels.name = frame.columns[0]
+    return labels, values.loc[valid].reset_index(drop=True)
+
+
+def grouped_labels(
+    labels: pd.Series | None, frame: pd.DataFrame, config: PrismConfig
+) -> tuple[pd.Series | None, pd.DataFrame]:
+    """The label column a grouped chart uses, numbers included.
+
+    A selection that already has names in its first column, or one that is
+    not drawn as a grouped chart, comes back unchanged.
+    """
+    if labels is not None or not config.grouped_chart:
+        return labels, frame
+    return first_column_as_labels(frame)
 
 
 def labeled_reference(labels: pd.Series, config: PrismConfig) -> str:
@@ -993,7 +1040,7 @@ def analyze_selection(
 ) -> AnalysisResult | LabeledAnalysisResult:
     """Analyze a serialized selection and return a host-neutral result."""
     config = with_source(config, payload)
-    labels, frame = split_selection_labels(payload)
+    labels, frame = grouped_labels(*split_selection_labels(payload), config)
     row, column = parse_cell(output_start_cell)
     if uses_grouped_chart(labels, config):
         grouped = analyze_grouped_frame(cast(pd.Series, labels), frame, config)

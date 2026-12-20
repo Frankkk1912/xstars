@@ -141,7 +141,7 @@ From 1.8 a table with two factors is drawn as one grouped chart. Put the first f
 
 - **Letters between clusters (A, B)**, off by default: a line and an uppercase letter above each cluster compare the clusters through their estimated marginal means (Tukey). When the interaction is significant the results say so, because the difference between clusters then depends on the column.
 - **Swap rows and columns** draws the columns as clusters and the labels as the series, and compares accordingly.
-- Two-way ANOVA needs at least 2 values in every cell (cells may differ in size) and is for unpaired, continuous data. Residual normality and equal variances are reported but do not change the test. Repeated measures, three factors and Duncan / LSD are not offered.
+- Two-way ANOVA needs at least 2 values in every cell (cells may differ in size) and is for unpaired, continuous data: with Data type set to Ordinal it is refused, and values that Auto-detect takes for scores still run, with a note in the results that points to Each cluster separately for the rank tests. Residual normality and equal variances are reported but do not change the test. Repeated measures, three factors and Duncan / LSD are not offered.
 - The results sheet gets the ANOVA table, the comparisons within each cluster and, when asked for, the comparisons between clusters.
 
 **Canvas size:** In Run Analysis → Figure, choose:
@@ -299,7 +299,7 @@ For multi-target experiments (WB/qPCR labeled mode), add a label column:
 | GAPDH  | 1.0     | 1.0         | 1.1         |
 | GAPDH  | 1.1     | 0.9         | 1.0         |
 
-The same layout makes a grouped chart for two factors (tick **Grouped Chart** in the settings): the first column is one factor, the other columns are the other, and rows with the same label are replicates:
+The same layout makes a grouped chart for two factors (tick **Grouped Chart** in the settings): the first column is one factor, the other columns are the other, and rows with the same label are replicates. The labels can be numbers (days, doses); a first column of numbers is read as labels only while Grouped Chart is ticked:
 
 | Time  | Control | Low | High |
 |-------|---------|-----|------|

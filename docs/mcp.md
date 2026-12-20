@@ -109,7 +109,8 @@ saved files get `_<target>` added to the name.
 
 From 1.8, with the letters format an analysis also carries `letters` (group
 to letter). A table with a label column and `grouped_chart: true` is one
-grouped chart for two factors: `comparisons` is then empty, `groups[]` holds
+grouped chart for two factors (the labels may be numbers such as days or
+doses; they are read as labels only with `grouped_chart`): `comparisons` is then empty, `groups[]` holds
 one entry per cell (`cluster`, `name`), and `grouped` holds the result:
 `analysis` (`two_way` or `per_cluster`), `cluster_factor`, `series_factor`,
 `anova[]` (`source`, `ss`, `df`, `ms`, `f`, `p_value`,

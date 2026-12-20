@@ -558,7 +558,8 @@ _PRESETS = {
                  "treatment): put the level of the first factor in a first column, repeated on "
                  "every replicate row, and set grouped_chart true. That gives one grouped chart "
                  "and a two-way ANOVA with interaction; the groups are compared within each "
-                 "label. Every label/group cell needs at least 2 values.",
+                 "label. Every label/group cell needs at least 2 values. The labels may be "
+                 "numbers (days, doses).",
         "example": [["Control", "Drug A", "Drug B"], [1.02, 1.85, 2.4], [0.97, 2.1, 2.2],
                     [1.1, 1.93, 2.6]],
         "grouped_example": [["Time", "Control", "Drug"], ["Day 1", 1.02, 1.31], ["Day 1", 0.97, 1.4],
@@ -621,7 +622,8 @@ _OPTION_HELP: dict[str, Any] = {
     "control_group": "group every other group is compared with (comparisons 'vs_control')",
     "alpha": "significance level, default 0.05",
     "grouped_chart": "true: a table with a label column is one grouped chart (a cluster per "
-                     "label, a series per data column) analysed as two factors",
+                     "label, a series per data column) analysed as two factors; a first "
+                     "column of numbers then counts as the labels",
     "grouped_stats": _choices(GroupedStats),
     "swap_factors": "grouped chart: the data columns become the clusters and the labels the series",
     "preset_control_group": "the control group of a preset; guessed from names when empty",

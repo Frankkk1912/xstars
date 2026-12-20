@@ -317,6 +317,35 @@ def test_preselection_without_interaction_hides_provider(tmp_path):
     assert constructor.call_args.kwargs["selection_label"] == "Data!$A$1:$B$4"
 
 
+def test_settings_window_is_told_when_numbers_can_name_clusters(tmp_path):
+    pytest.importorskip("tkinter")
+    ui = import_module("xstars.ui_dialog")
+    rows = [["Day", "Control", "Drug"]] + [
+        [float(day), 1.0 + day + i / 10, 2.0 + day + i / 7]
+        for day in (1, 3, 7) for i in range(3)
+    ]
+    selection = _worker.SelectionPayload(rows, "$A$1:$C$10", "Data")
+    dialog = mock.Mock()
+    dialog.show.return_value = PrismConfig()
+    with mock.patch.object(ui, "SettingsDialog", return_value=dialog) as constructor:
+        _worker._dialog_config(selection, PrismConfig(), interaction_enabled=False)
+    assert constructor.call_args.args[0] == ["Day", "Control", "Drug"]
+    assert not constructor.call_args.kwargs["row_labels"]
+    clusters = constructor.call_args.kwargs["numeric_clusters"]
+    assert clusters.group_names == ["Control", "Drug"]
+    assert clusters.row_labels == ["1"] * 3 + ["3"] * 3 + ["7"] * 3
+    assert clusters.has_label_column is False and clusters.payload is selection
+
+    # Names in the first column, or values that are no names: nothing to offer.
+    for first in (["a", "a", "a", "b", "b", "b", "c", "c", "c"],
+                  [0.11 * (i + 1) for i in range(9)]):
+        other = [rows[0]] + [[name, *row[1:]] for name, row in zip(first, rows[1:])]
+        with mock.patch.object(ui, "SettingsDialog", return_value=dialog) as constructor:
+            _worker._dialog_config(_worker.SelectionPayload(other, "$A$1:$C$10", "Data"),
+                                   PrismConfig(), interaction_enabled=False)
+        assert constructor.call_args.kwargs["numeric_clusters"] is None
+
+
 def test_worker_no_selection_cancel_keeps_job_cancel_semantics(tmp_path):
     request = _request(tmp_path, "run")
     request.pop("selection")

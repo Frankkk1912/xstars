@@ -115,6 +115,9 @@ class SelectionSummary:
     row_labels: list[str] = field(default_factory=list)
     # The values look like scores (see xstars.data_type)
     looks_ordinal: bool = False
+    # The same selection with its first column of numbers (days, doses) read
+    # as cluster names, which a grouped chart does; None when it cannot be.
+    numeric_clusters: SelectionSummary | None = None
 
 
 def selection_banner(groups: list[str], sizes: dict[str, int], label: str | None) -> str:
@@ -246,11 +249,16 @@ class SettingsDialog:
         request_selection: Callable[[], SelectionSummary | None] | None = None,
         row_labels: list[str] | None = None,
         looks_ordinal: bool = False,
+        numeric_clusters: SelectionSummary | None = None,
     ) -> None:
         self.group_names = group_names
         self.group_sizes = group_sizes
         self.looks_ordinal = looks_ordinal
         self.row_labels = list(dict.fromkeys(row_labels or []))
+        # How the selection reads as a grouped chart when its first column
+        # holds numbers, and what is shown again when the chart is unticked.
+        self._numeric_clusters = numeric_clusters
+        self._plain_groups: SelectionSummary | None = None
         self.selection_label = selection_label
         self.request_selection = request_selection
         self.selected_payload: Any = None
@@ -354,7 +362,7 @@ class SettingsDialog:
         grouped_frame.pack(fill="x", **pad)
         self._grouped_var = tk.BooleanVar(value=self.config.grouped_chart)
         self._grouped_check = ttk.Checkbutton(
-            grouped_frame, variable=self._grouped_var, command=self._sync_grouped,
+            grouped_frame, variable=self._grouped_var, command=self._on_grouped_toggle,
             text="One chart, first column = clusters",
         )
         self._grouped_check.pack(anchor="w", padx=8)
@@ -964,14 +972,12 @@ class SettingsDialog:
                 self._selection_button.configure(state="normal")
                 self._set_data_enabled()
 
-    def _apply_data(self, summary: SelectionSummary) -> None:
-        had_data = bool(self.group_names)
-        self.group_names = summary.group_names
-        self.group_sizes = summary.group_sizes
-        self.looks_ordinal = summary.looks_ordinal
-        self.row_labels = list(dict.fromkeys(summary.row_labels))
-        self.selection_label = summary.label
-        self.selected_payload = summary.payload
+    def _show_groups(self, view: SelectionSummary) -> None:
+        """List the groups and row labels of *view* wherever they are chosen."""
+        self.group_names = view.group_names
+        self.group_sizes = view.group_sizes
+        self.looks_ordinal = view.looks_ordinal
+        self.row_labels = list(dict.fromkeys(view.row_labels))
         for var, combo in (
             (self._wb_reference_var, self._wb_reference_combo),
             (self._qpcr_reference_var, self._qpcr_reference_combo),
@@ -997,17 +1003,51 @@ class SettingsDialog:
         if current_control not in comparison_choices:
             self._comparison_auto = True
         self._sync_comparison()
+
+    def _on_grouped_toggle(self) -> None:
+        """Tick or untick the grouped chart.
+
+        A first column of numbers is data until the chart is grouped; then it
+        names the clusters and leaves the groups.
+        """
+        clusters = self._numeric_clusters
+        if clusters is None:
+            self._sync_grouped()
+            return
+        if self._grouped_var.get() and self._plain_groups is None:
+            self._plain_groups = SelectionSummary(
+                self.group_names, self.group_sizes, self.selection_label or "", False,
+                self.selected_payload, looks_ordinal=self.looks_ordinal,
+            )
+            self._show_groups(clusters)
+        elif not self._grouped_var.get() and self._plain_groups is not None:
+            plain, self._plain_groups = self._plain_groups, None
+            self._show_groups(plain)
+        self._sync_paired_check()
+        self._on_preset_change()
+        self._sync_test_choices()
+
+    def _sync_paired_check(self) -> None:
+        if len(self.group_names) >= 2:
+            self._paired_check.grid()
+        else:
+            self._paired_check.grid_remove()
+            self._paired_var.set(False)
+
+    def _apply_data(self, summary: SelectionSummary) -> None:
+        had_data = bool(self.group_names)
+        self.selection_label = summary.label
+        self.selected_payload = summary.payload
+        self._numeric_clusters = summary.numeric_clusters
+        self._plain_groups = None
+        self._show_groups(summary)
         if not had_data and summary.has_label_column:
             self._wb_ref_var.set(True)
             self._qpcr_ref_var.set(True)
         if summary.has_label_column and self._exp_var.get() == "None":
             self._exp_var.set(self._exp_label_map["wb"])
         self._on_qpcr_ref_toggle()
-        if len(self.group_names) >= 2:
-            self._paired_check.grid()
-        else:
-            self._paired_check.grid_remove()
-            self._paired_var.set(False)
+        self._sync_paired_check()
         self._on_preset_change()
         self._sync_test_choices()
         self._sync_grouped()
@@ -1187,7 +1227,8 @@ class SettingsDialog:
             self._grouped_var.set(False)
         grouped = self._grouped()
         two_way = grouped and self._grouped_mode() is GroupedStats.TWO_WAY
-        self._grouped_check.configure(state="normal" if has_labels else "disabled")
+        can_group = has_labels or self._numeric_clusters is not None
+        self._grouped_check.configure(state="normal" if can_group else "disabled")
         self._grouped_stats_combo.configure(state="readonly" if grouped else "disabled")
         self._swap_check.configure(state="normal" if grouped else "disabled")
         self._cluster_letters_check.configure(state="normal" if two_way else "disabled")
@@ -1304,6 +1345,11 @@ class SettingsDialog:
             and self._selected_method() is StatsMethod.AUTO
         ):
             return ""
+        if self._grouped() and self._grouped_mode() is GroupedStats.TWO_WAY:
+            return (
+                "Ordinal data detected. Two-way ANOVA treats scores as measurements; "
+                f"choose {GROUPED_STATS_LABELS[GroupedStats.PER_CLUSTER]} for rank tests."
+            )
         parametric = "a t-test" if len(self.group_names) == 2 else "ANOVA"
         return (
             "Ordinal data detected, using rank tests. "
