@@ -2,6 +2,7 @@
 
     python validation/prism_extract.py "validation/stats/prism/validation_data (Autosaved).prism" validation/stats/prism/raw
     python validation/prism_extract.py "validation/curves/prism/curves (Autosaved).prism" validation/curves/prism/raw
+    python validation/prism_extract.py "twoway (Autosaved).prism" validation/twoway/prism/raw
 
 A .prism file is a zip of JSON files. It records the computer's login name,
 so it stays out of git. This writes one file per analysis, named after its row
@@ -28,6 +29,19 @@ TWO_GROUPS = {
 }
 ONE_WAY = {"KRUSKAL_WALLIS_TEST": ("KW", "kruskalWallisTestModel"),
            "FRIEDMAN_TEST": ("Friedman", "friedmanTestModel")}
+# Two-way ANOVA: (what is compared, which pairs, correction, test) -> sheet suffix
+WITHIN_ROWS = "COMPARE_CELLS_BY_COLUMNS_WITHIN_ROWS_SEPARATE_FAMILIES"
+# With two columns each row has one comparison and Prism offers a single
+# family only; uncorrected, that is one family per row.
+WITHIN_ROWS_TWO_COLUMNS = "COMPARE_CELLS_BY_COLUMNS_WITHIN_ROWS_SINGLE_FAMILY"
+TWO_WAY = {
+    (WITHIN_ROWS, "ALL_VS_ALL", "STATISTICAL", "TUKEY"): "Tukey",
+    (WITHIN_ROWS_TWO_COLUMNS, "ALL_VS_ALL", "NO_CORRECTION", None): "Tukey",
+    (WITHIN_ROWS, "CONTROL_VS_ALL", "STATISTICAL", "DUNNET"): "Dunnett",
+    (WITHIN_ROWS, "ALL_VS_ALL", "STATISTICAL", "BONFERRONI_DUNN"): "Bonferroni",
+    (WITHIN_ROWS, "ALL_VS_ALL", "STATISTICAL", "HOLM_SIDAK"): "Holm-Sidak",
+    ("COMPARE_ROWS", "ALL_VS_ALL", "STATISTICAL", "TUKEY"): "rows Tukey",
+}
 CURVES = {
     "log(inhibitor) vs. response -- Variable slope (four parameters)": "relative",
     "Absolute IC50, X is log(concentration)": "absolute",
@@ -82,6 +96,66 @@ def one_way(sheet: dict, par: dict, results: dict) -> tuple[str, dict]:
     return suffix, {"settings": settings, "results": results[key]}
 
 
+def two_way(sheet: dict, par: dict, results: dict) -> tuple[str, dict]:
+    tests = par["postTests"]["pairwiseTests"]
+    correction = tests["multipleComparisons"]
+    key = (tests["meansDesignType"], tests["pairwiseDesign"]["type"], correction["type"],
+           correction["statistical"]["test"] if correction["type"] == "STATISTICAL" else None)
+    if (par["experimentalDesign"] != "ORDINARY_ANOVA" or not par["options"]["includeInteractionTerm"]
+            or par["postTests"]["type"] != "PAIRWISE_TESTS" or key not in TWO_WAY):
+        raise ValueError(f"{sheet['title']}: two-way ANOVA settings {key} are not handled")
+    model = results["ordinaryAnovaModel"]
+    if results["status"]["error"] != "VALID" or model["status"] != "VALID":
+        raise ValueError(f"{sheet['title']}: Prism did not finish this analysis")
+
+    def effect(entry: dict) -> dict:
+        out = {"ss": entry["ss"], "df": entry["df"]}
+        if "fTest" in entry:
+            test = entry["fTest"]
+            out |= {"ms": entry["ms"], "f": test["f"], "df_denominator": test["dfDenominator"],
+                    "p": test["pValue"]["value"]}
+        elif "ms" in entry:
+            out["ms"] = entry["ms"]
+        return out
+
+    def level(ident: dict) -> dict:
+        return {axis: value["title"] for axis, value in ident.items()}
+
+    comparisons = []
+    found = model["multipleComparisons"]
+    for first in found["tests"].values():
+        for second in first["value"].values():
+            value = second["value"]
+            if value["status"] != "VALID":
+                raise ValueError(f"{sheet['title']}: a comparison is {value['status']}")
+            comparisons.append({
+                "a": level(first["id"]), "b": level(second["id"]),
+                "difference": value["meansDifference"], "se": value["meansDifferenceSE"],
+                "statistic": value["statistic"], "df": value["df"],
+                "p_individual": value["pValueIndividual"]["value"],
+                "p_adjusted": value.get("pValueAdjusted", {}).get("value"),
+                "mean_a": value["sample1"]["value"]["mean"], "n_a": value["sample1"]["value"]["n"],
+                "mean_b": value["sample2"]["value"]["mean"], "n_b": value["sample2"]["value"]["n"],
+            })
+    settings = {
+        "experimental_design": par["experimentalDesign"],
+        "interaction": par["options"]["includeInteractionTerm"],
+        "what_to_compare": key[0], "comparisons": key[1], "correction": key[2], "test": key[3],
+    }
+    table = model["anovaTable"]
+    body = {
+        "settings": settings,
+        "anova": {"row": effect(table["rowFactor"]), "column": effect(table["colFactor"]),
+                  "interaction": effect(table["rowFactorVsColFactor"]),
+                  "residual": effect(table["residual"]), "total": effect(table["total"])},
+        "balanced": model["dataSummary"]["isBalancedDesign"],
+        "method": found["method"], "families": found["familyCount"],
+        "comparisons_per_family": found["comparisonPerFamilyCount"],
+        "comparisons": comparisons,
+    }
+    return TWO_WAY[key], body
+
+
 def curve(project: Project, folder: str, sheet: dict, par: dict, results: dict) -> tuple[str, dict]:
     equation = par["model"]["equation"]["name"]
     ci = par["confidence"]["ciMethod"]
@@ -131,6 +205,8 @@ def main() -> None:
             suffix, body = two_groups(sheet, par, results)
         elif kind == "ONE_WAY_ANOVA":
             suffix, body = one_way(sheet, par, results)
+        elif kind == "TWO_WAY_ANOVA":
+            suffix, body = two_way(sheet, par, results)
         elif kind == "NONLINEAR_REGRESSION":
             suffix, body = curve(project, folder, sheet, par, results)
         else:

@@ -67,3 +67,10 @@ def test_two_way_anova_matches_r(tmp_path: Path) -> None:
                    str(TWOWAY / "r_ref.csv"), str(tmp_path / "comparison.csv")])
     assert result.returncode == 0, result.stdout + result.stderr
     assert "771 results compared, 0 failed" in result.stdout
+
+
+def test_two_way_anova_matches_prism(tmp_path: Path) -> None:
+    result = _run([str(TWOWAY / "compare_prism.py"), str(TWOWAY / "data.csv"),
+                   str(TWOWAY / "prism" / "raw"), str(tmp_path / "comparison.csv")])
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "600 results compared, 0 failed" in result.stdout

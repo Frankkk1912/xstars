@@ -1,0 +1,135 @@
+{
+ "sheet": "u1 Dunnett",
+ "data_table": "u1",
+ "prism_analysis": "2way ANOVA of u1",
+ "prism_version": "11.2.0.337",
+ "settings": {
+  "experimental_design": "ORDINARY_ANOVA",
+  "interaction": true,
+  "what_to_compare": "COMPARE_CELLS_BY_COLUMNS_WITHIN_ROWS_SEPARATE_FAMILIES",
+  "comparisons": "CONTROL_VS_ALL",
+  "correction": "STATISTICAL",
+  "test": "DUNNET"
+ },
+ "anova": {
+  "row": {
+   "ss": 19.706100722364223,
+   "df": 1.0,
+   "ms": 19.706100722364223,
+   "f": 17.411579762131986,
+   "df_denominator": 22.0,
+   "p": 0.000395709719152928
+  },
+  "column": {
+   "ss": 66.41072616904397,
+   "df": 2.0,
+   "ms": 33.205363084521984,
+   "f": 29.339027340937267,
+   "df_denominator": 22.0,
+   "p": 6.199260581965363e-07
+  },
+  "interaction": {
+   "ss": 20.32652182779313,
+   "df": 2.0,
+   "ms": 10.163260913896565,
+   "f": 8.979880420728817,
+   "df_denominator": 22.0,
+   "p": 0.0014086328287086667
+  },
+  "residual": {
+   "ss": 24.899189034810945,
+   "df": 22.0,
+   "ms": 1.1317813197641338
+  },
+  "total": {
+   "ss": 120.8597180954711,
+   "df": 27.0
+  }
+ },
+ "balanced": false,
+ "method": "Dunnett",
+ "families": 2,
+ "comparisons_per_family": 2,
+ "comparisons": [
+  {
+   "a": {
+    "col": "Sham",
+    "row": "Male"
+   },
+   "b": {
+    "col": "Dose 1",
+    "row": "Male"
+   },
+   "difference": -0.056595373513413705,
+   "se": 0.7136536932531493,
+   "statistic": 0.07930369316163272,
+   "df": 22.0,
+   "p_individual": 0.9954138904505337,
+   "p_adjusted": 0.9954138904505337,
+   "mean_a": 8.972777634251923,
+   "n_a": 5,
+   "mean_b": 9.029373007765336,
+   "n_b": 4
+  },
+  {
+   "a": {
+    "col": "Sham",
+    "row": "Male"
+   },
+   "b": {
+    "col": "Dose 2",
+    "row": "Male"
+   },
+   "difference": -1.5690446649602716,
+   "se": 0.6441944457332085,
+   "statistic": 2.4356693469693274,
+   "df": 22.0,
+   "p_individual": 0.043010094622775163,
+   "p_adjusted": 0.043010094622775163,
+   "mean_a": 8.972777634251923,
+   "n_a": 5,
+   "mean_b": 10.541822299212194,
+   "n_b": 6
+  },
+  {
+   "a": {
+    "col": "Sham",
+    "row": "Female"
+   },
+   "b": {
+    "col": "Dose 1",
+    "row": "Female"
+   },
+   "difference": -1.9289303789131331,
+   "se": 0.7522570437570305,
+   "statistic": 2.564190518282675,
+   "df": 22.0,
+   "p_individual": 0.03137079376411289,
+   "p_adjusted": 0.03137079376411289,
+   "mean_a": 8.631515393454158,
+   "n_a": 3,
+   "mean_b": 10.560445772367292,
+   "n_b": 6
+  },
+  {
+   "a": {
+    "col": "Sham",
+    "row": "Female"
+   },
+   "b": {
+    "col": "Dose 2",
+    "row": "Female"
+   },
+   "difference": -5.91006967724808,
+   "se": 0.8125304731900284,
+   "statistic": 7.273659108494603,
+   "df": 22.0,
+   "p_individual": 5.360517600916381e-07,
+   "p_adjusted": 5.360517600916381e-07,
+   "mean_a": 8.631515393454158,
+   "n_a": 3,
+   "mean_b": 14.541585070702238,
+   "n_b": 4
+  }
+ ]
+}

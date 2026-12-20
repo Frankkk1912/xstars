@@ -81,13 +81,14 @@ The statistics and the preset curve fits were run on the same data sets in XSTAR
 | R 4.5 (rstatix, multcomp, car, mvtnorm, exactRankTests) | 401 p-values and statistics | all agree |
 | GraphPad Prism 11.2 | 431 p-values, statistics and epsilons | all agree |
 | GraphPad Prism 11.2, curve fits | 63 IC50 and 4PL parameters, confidence limits and interpolated samples | all agree |
+| GraphPad Prism 11.2, two-way ANOVA (from 1.8) | 600 sums of squares, F, t and P values and row means | all agree |
 | R 4.3 (car, emmeans, multcompView), two-way ANOVA | 771 sums of squares, F, p-values and letters | all agree |
 | R 4.3 (multcompView), letter marks | 312 patterns of significant pairs | all agree |
 
 - **Compared:** Welch's, Student's and paired t-tests; Mann-Whitney and Wilcoxon; Welch's ANOVA with Games-Howell or Dunnett T3; one-way ANOVA with Tukey, Dunnett, Holm-Šídák or Bonferroni; Kruskal-Wallis with Dunn; repeated-measures ANOVA (Geisser-Greenhouse) with paired t-tests; Friedman with Dunn.
 - **Exact p-values:** like Prism, XSTARS computes exact p-values for Mann-Whitney, Wilcoxon, Kruskal-Wallis and Friedman on small samples, ties included, up to the same sample sizes as Prism, and says in the results whether a p-value is exact.
 - **Presets:** the CCK-8 IC50 curve and the ELISA 4PL standard curve, 0 standards included, agree with Prism to 2e-8, and the 95 % CIs of the IC50 (profile likelihood, Prism's default) to 1e-12. XSTARS reports both the IC50 where the curve crosses 50 % (Prism's absolute IC50) and the curve's midpoint (Prism's usual, relative IC50) ([validation/curves](validation/curves/README.md)). Fold change and ΔΔCt are covered by the test suite.
-- **Two-way ANOVA (from 1.8):** Type III sums of squares, the comparisons within each cluster on the pooled error (Tukey, Dunnett, Holm-Šídák, Bonferroni), the comparison of clusters through estimated marginal means and both sets of letters agree with R on balanced and unbalanced designs ([validation/twoway](validation/twoway/README.md), [validation/letters](validation/letters/README.md)). The comparison with GraphPad Prism is still to be run.
+- **Two-way ANOVA (from 1.8):** Type III sums of squares, the comparisons within each cluster on the pooled error (Tukey, Dunnett, Holm-Šídák, Bonferroni), the comparison of clusters through estimated marginal means and both sets of letters agree with R on balanced and unbalanced designs ([validation/twoway](validation/twoway/README.md), [validation/letters](validation/letters/README.md)). GraphPad Prism 11.2 gives the same ANOVA table, comparisons and row means on the same data sets. One difference in setup, not in numbers: with only two columns XSTARS still treats each cluster as its own family, while Prism by default adjusts across all clusters ([details](validation/twoway/README.md#against-graphpad-prism)).
 - **Check it yourself:** the data, scripts, R and Prism output and the tolerances are in [validation/stats](validation/stats/README.md) and [validation/curves](validation/curves/README.md). The test suite reruns every comparison.
 
 ---

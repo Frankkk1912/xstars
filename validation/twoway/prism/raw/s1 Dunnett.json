@@ -1,0 +1,175 @@
+{
+ "sheet": "s1 Dunnett",
+ "data_table": "s1",
+ "prism_analysis": "2way ANOVA of s1",
+ "prism_version": "11.2.0.337",
+ "settings": {
+  "experimental_design": "ORDINARY_ANOVA",
+  "interaction": true,
+  "what_to_compare": "COMPARE_CELLS_BY_COLUMNS_WITHIN_ROWS_SEPARATE_FAMILIES",
+  "comparisons": "CONTROL_VS_ALL",
+  "correction": "STATISTICAL",
+  "test": "DUNNET"
+ },
+ "anova": {
+  "row": {
+   "ss": 17.70496453900709,
+   "df": 1.0,
+   "ms": 17.70496453900709,
+   "f": 11.757203014184398,
+   "df_denominator": 34.0,
+   "p": 0.001605091720341979
+  },
+  "column": {
+   "ss": 103.26208897485493,
+   "df": 3.0,
+   "ms": 34.42069632495164,
+   "f": 22.857493653288202,
+   "df_denominator": 34.0,
+   "p": 2.774077827993002e-08
+  },
+  "interaction": {
+   "ss": 16.528110896195994,
+   "df": 3.0,
+   "ms": 5.509370298731998,
+   "f": 3.658566214001718,
+   "df_denominator": 34.0,
+   "p": 0.02181949839189856
+  },
+  "residual": {
+   "ss": 51.19999999999999,
+   "df": 34.0,
+   "ms": 1.5058823529411762
+  },
+  "total": {
+   "ss": 182.28571428571428,
+   "df": 41.0
+  }
+ },
+ "balanced": false,
+ "method": "Dunnett",
+ "families": 2,
+ "comparisons_per_family": 3,
+ "comparisons": [
+  {
+   "a": {
+    "col": "Saline",
+    "row": "Day 1"
+   },
+   "b": {
+    "col": "Drug A",
+    "row": "Day 1"
+   },
+   "difference": -0.9000000000000004,
+   "se": 0.7430725824205183,
+   "statistic": 1.2111871993288994,
+   "df": 34.0,
+   "p_individual": 0.4983612474005781,
+   "p_adjusted": 0.4983612474005781,
+   "mean_a": 2.4999999999999996,
+   "n_a": 6,
+   "mean_b": 3.4,
+   "n_b": 5
+  },
+  {
+   "a": {
+    "col": "Saline",
+    "row": "Day 1"
+   },
+   "b": {
+    "col": "Drug B",
+    "row": "Day 1"
+   },
+   "difference": -3.1666666666666665,
+   "se": 0.7084919084320761,
+   "statistic": 4.469587625460169,
+   "df": 34.0,
+   "p_individual": 0.0002417445795774853,
+   "p_adjusted": 0.0002417445795774853,
+   "mean_a": 2.4999999999999996,
+   "n_a": 6,
+   "mean_b": 5.666666666666666,
+   "n_b": 6
+  },
+  {
+   "a": {
+    "col": "Saline",
+    "row": "Day 1"
+   },
+   "b": {
+    "col": "Drug C",
+    "row": "Day 1"
+   },
+   "difference": -1.7499999999999996,
+   "se": 0.7921180343813394,
+   "statistic": 2.209266705266704,
+   "df": 34.0,
+   "p_individual": 0.08805681015734956,
+   "p_adjusted": 0.08805681015734956,
+   "mean_a": 2.4999999999999996,
+   "n_a": 6,
+   "mean_b": 4.249999999999999,
+   "n_b": 4
+  },
+  {
+   "a": {
+    "col": "Saline",
+    "row": "Day 7"
+   },
+   "b": {
+    "col": "Drug A",
+    "row": "Day 7"
+   },
+   "difference": -4.166666666666668,
+   "se": 0.7430725824205183,
+   "statistic": 5.6073481450412,
+   "df": 34.0,
+   "p_individual": 8.189090070054306e-06,
+   "p_adjusted": 8.189090070054306e-06,
+   "mean_a": 1.9999999999999996,
+   "n_a": 5,
+   "mean_b": 6.166666666666667,
+   "n_b": 6
+  },
+  {
+   "a": {
+    "col": "Saline",
+    "row": "Day 7"
+   },
+   "b": {
+    "col": "Drug B",
+    "row": "Day 7"
+   },
+   "difference": -5.749999999999998,
+   "se": 0.8231932086840423,
+   "statistic": 6.984994457366764,
+   "df": 34.0,
+   "p_individual": 1.3835445622500941e-07,
+   "p_adjusted": 1.3835445622500941e-07,
+   "mean_a": 1.9999999999999996,
+   "n_a": 5,
+   "mean_b": 7.749999999999998,
+   "n_b": 4
+  },
+  {
+   "a": {
+    "col": "Saline",
+    "row": "Day 7"
+   },
+   "b": {
+    "col": "Drug C",
+    "row": "Day 7"
+   },
+   "difference": -3.1666666666666665,
+   "se": 0.7430725824205183,
+   "statistic": 4.261584590231311,
+   "df": 34.0,
+   "p_individual": 0.00043657719254874827,
+   "p_adjusted": 0.00043657719254874827,
+   "mean_a": 1.9999999999999996,
+   "n_a": 5,
+   "mean_b": 5.166666666666666,
+   "n_b": 6
+  }
+ ]
+}
