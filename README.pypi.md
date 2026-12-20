@@ -56,6 +56,15 @@ xstars verify figure.png workbook.xlsx    # which sheet and range hold its table
 xstars verify figure.png --search ~/lab   # which workbook it came from
 ```
 
+AI agents can call XSTARS through its MCP server (Python 3.11+):
+
+```bash
+pip install "xstars[mcp]"
+xstars mcp --check     # then add `xstars mcp` to your MCP client
+```
+
+Set-up and tools: https://github.com/Frankkk1912/xstars/blob/main/docs/mcp.md
+
 ## Links
 
 - Source and full documentation: https://github.com/Frankkk1912/xstars

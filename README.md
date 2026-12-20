@@ -276,6 +276,8 @@ From 1.7.0, programs call XSTARS through `xstars.api` (stable within 1.x: `api.a
 
 A saved figure can be traced back to its data without Excel: `xstars verify figure.png workbook.xlsx` reports the sheet and range that hold the figure's table, and `--search FOLDER` finds the workbook ([details](docs/contract/verify.md)).
 
+From the release after 1.7.0, AI agents can call XSTARS as a tool through its MCP server: `pip install "xstars[mcp]"`, then add `xstars mcp` to Claude, Cursor or another MCP client. The agent gets XSTARS's test choice, P values, a Methods paragraph and the figure, instead of doing the maths itself ([set-up and tools](docs/mcp.md)).
+
 ---
 
 ## 📋 Data Format

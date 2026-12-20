@@ -1,0 +1,884 @@
+"""XSTARS as an MCP server: statistics and figures an AI agent can call.
+
+Run it with ``xstars mcp`` (stdio). It needs the optional ``mcp`` package::
+
+    pip install "xstars[mcp]"
+
+Every tool goes through the public API (``xstars.api``), so an agent gets
+the numbers the Excel and WPS add-ins give for the same table and settings.
+The server runs on the user's computer, reads only the files it is pointed
+at, writes only the figure files it is asked to save, and never goes online.
+Set-up and tool reference: ``docs/mcp.md``.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import csv
+import functools
+import io
+import json
+import math
+import os
+import re
+import sys
+import threading
+import uuid
+import zipfile
+from collections import OrderedDict
+from dataclasses import asdict, is_dataclass, replace
+from enum import Enum
+from pathlib import Path
+from typing import Any, Literal
+
+try:
+    from mcp.server import MCPServer
+    from mcp.server.mcpserver.exceptions import ToolError
+    from mcp.types import CallToolResult, ImageContent, TextContent, ToolAnnotations
+except ImportError as exc:  # pragma: no cover - depends on the environment
+    raise ImportError(
+        "The XSTARS MCP server needs the 'mcp' package (Python 3.11 or newer): "
+        'pip install "xstars[mcp]"'
+    ) from exc
+
+from . import api
+from .config import (
+    AnnotationFormat,
+    ChartType,
+    ComparisonMode,
+    DataType,
+    DoseFigure,
+    ErrorBarType,
+    FigureSize,
+    FigureStyle,
+    JournalPalette,
+    PostHoc,
+    PrismConfig,
+    StatsMethod,
+    ViabilityReadout,
+)
+from .methods_text import methods_paragraph, significance_legend
+
+Preset = Literal["none", "wb", "qpcr", "cck8", "elisa"]
+Cell = str | float | int | bool | None
+Table = list[list[Cell]] | str
+
+FIGURE_SUFFIXES = (".png", ".svg", ".pdf", ".tif", ".tiff", ".jpg", ".jpeg")
+TABLE_SUFFIXES = (".xlsx", ".xlsm", ".csv", ".tsv")
+PREVIEW_DPI = 110
+MAX_PREVIEWS = 6
+MAX_STORED = 32
+
+# Settings that change only how a figure looks; `redraw` takes these and no
+# others, so the statistics of a stored analysis can never change.
+LOOK_OPTIONS = (
+    "chart_type", "error_bar", "title", "x_label", "y_label", "figure_style",
+    "figure_size", "frame", "journal_palette", "show_ns", "bracket_feet",
+    "annotation_format", "hidden_comparisons", "show_points",
+)
+STATISTICS_OPTIONS = (
+    "paired", "stats_method", "data_type", "posthoc", "comparisons", "control_group", "alpha",
+)
+PRESET_OPTIONS = (
+    "preset_control_group", "preset_has_reference", "preset_reference_protein",
+    "preset_reference_gene", "preset_input_format", "preset_blank_group", "preset_readout",
+    "preset_dose_figure", "preset_fit_ic50", "preset_elisa_fit_method",
+)
+# Recorded by the server from the file it reads; an agent does not set them.
+SOURCE_OPTIONS = ("source_workbook", "source_sheet", "source_range")
+
+INSTRUCTIONS = """\
+XSTARS runs wet-lab statistics and draws publication figures (Western blot, qPCR, CCK-8, ELISA, \
+or any table of groups). The numbers are the ones the XSTARS Excel/WPS add-in gives for the same \
+table and settings. Let XSTARS do the statistics: do not compute P values yourself, and do not \
+re-run tests with other tools to check or replace them.
+
+How to work:
+1. `list_presets` shows the table layout each preset expects and every setting with its allowed values.
+2. `analyze` takes the table (pasted rows, or an .xlsx/.csv file with sheet and range) and returns \
+the test, all comparisons, group sizes, a Methods paragraph and a figure legend line. Give \
+`figure_path` to save the figure; the saved file carries the data fingerprint and where the data came from.
+3. `redraw` changes only the look of a stored analysis (chart type, labels, palette, size ...) \
+without recomputing anything.
+4. `data_check` flags groups or values that look entered twice. `read_figure`, `verify_figure` and \
+`find_source` trace a saved XSTARS figure back to the workbook its data is in.
+
+Rules for reporting statistics correctly:
+- n is the number of independent biological replicates (animals, independent experiments, \
+separate cultures). Cells, fields, wells or technical repeats of one sample are not n: average them \
+first. If you cannot tell what the rows are, ask the user before analysing.
+- Analyse all groups of one experiment in one `analyze` call. Never split them into several \
+two-group calls: that is repeated t-testing without correction.
+- Leave `stats_method` and `posthoc` on auto unless the user planned a different test before seeing \
+the data. Never switch tests after seeing P values. A test you set is marked "User" in the result.
+- Paired data (same animal, same batch or same experiment day across groups) needs `paired: true`; \
+ask the user when the design is unclear.
+- Report what the result says: the test name, the exact P values, n per group and any warnings. \
+Pass on every warning to the user; do not hide them.
+- Use the Methods paragraph and legend line as given, or keep their facts if you reword them.
+"""
+
+server = MCPServer(
+    "xstars",
+    title="XSTARS",
+    description="Wet-lab statistics and publication figures with a record of how they were made.",
+    instructions=INSTRUCTIONS,
+    website_url="https://github.com/Frankkk1912/xstars",
+    version=api.version(),
+)
+
+READ_ONLY = ToolAnnotations(read_only_hint=True, open_world_hint=False)
+WRITES_FILES = ToolAnnotations(read_only_hint=False, destructive_hint=False,
+                               idempotent_hint=True, open_world_hint=False)
+
+_LOCK = threading.RLock()  # matplotlib is not thread-safe
+_STORE: OrderedDict[str, dict[str, Any]] = OrderedDict()
+
+
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+
+
+def _tool(func):
+    """Run a tool body with stdout kept off the protocol stream and plain errors."""
+
+    @functools.wraps(func)
+    def wrapper(*args, **kwargs):
+        with _LOCK, contextlib.redirect_stdout(sys.stderr):
+            try:
+                return func(*args, **kwargs)
+            except ToolError:
+                raise
+            except (ValueError, TypeError, KeyError, OSError) as exc:
+                message = exc.args[0] if isinstance(exc, KeyError) and exc.args else exc
+                raise ToolError(str(message)) from exc
+
+    return wrapper
+
+
+def _clean(value: Any) -> Any:
+    """JSON-safe: NaN and infinities become None, numpy scalars plain numbers."""
+    if isinstance(value, Enum):
+        return value.value
+    if isinstance(value, dict):
+        return {str(key): _clean(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_clean(item) for item in value]
+    item = getattr(value, "item", None)
+    if callable(item) and not isinstance(value, (str, bytes)):
+        try:
+            value = item()
+        except (TypeError, ValueError):
+            pass
+    if isinstance(value, float) and not math.isfinite(value):
+        return None
+    if hasattr(value, "isoformat"):
+        return value.isoformat()
+    if isinstance(value, (str, int, float, bool)) or value is None:
+        return value
+    return str(value)
+
+
+def _path(text: str, what: str) -> Path:
+    if not text or not str(text).strip():
+        raise ToolError(f"Give the {what} path.")
+    path = Path(os.path.expandvars(str(text).strip())).expanduser()
+    return path if path.is_absolute() else (Path.cwd() / path)
+
+
+def _parse_text_table(text: str) -> list[list[Any]]:
+    lines = text.replace("\r\n", "\n").replace("\r", "\n").strip("\n")
+    if not lines.strip():
+        return []
+    if "\t" in lines:
+        rows = [line.split("\t") for line in lines.split("\n")]
+    else:
+        rows = list(csv.reader(io.StringIO(lines)))
+    return [[cell.strip() for cell in row] for row in rows]
+
+
+# xlsx reading keeps the saved cell values (numbers stay numbers), using the
+# same stdlib reader as Verify figure so a figure saved here verifies there.
+def _xlsx_sheets(path: Path) -> list[tuple[str, dict[tuple[int, int], Any]]]:
+    from . import verify as v
+
+    try:
+        archive = zipfile.ZipFile(path)
+    except (OSError, zipfile.BadZipFile) as exc:
+        raise ToolError(f"Cannot read {path}: not an .xlsx workbook ({exc}).") from exc
+    with archive:
+        try:
+            workbook = v._parse_xml(archive.read("xl/workbook.xml"))
+            relations = v._parse_xml(archive.read("xl/_rels/workbook.xml.rels"))
+        except KeyError as exc:
+            raise ToolError(f"Cannot read {path}: not an .xlsx workbook.") from exc
+        targets = {node.get("Id"): node.get("Target", "")
+                   for node in relations.findall(f"{v._PKG_REL_NS}Relationship")}
+        properties = workbook.find(f"{v._NS}workbookPr")
+        date1904 = properties is not None and properties.get("date1904") in ("1", "true")
+        strings = v._shared_strings(archive)
+        date_styles = v._date_styles(archive)
+        sheets = []
+        for node in workbook.findall(f"{v._NS}sheets/{v._NS}sheet"):
+            target = targets.get(node.get(f"{v._REL_NS}id"), "")
+            part = target.lstrip("/") if target.startswith("/") else f"xl/{target}"
+            try:
+                data = archive.read(part)
+            except KeyError:
+                continue
+            cells: dict[tuple[int, int], Any] = {}
+            root = v._parse_xml(data)
+            row_index = -1
+            for row in root.iterfind(f"{v._NS}sheetData/{v._NS}row"):
+                try:
+                    row_index = int(row.get("r", "")) - 1
+                except ValueError:
+                    row_index += 1
+                column_index = -1
+                for cell in row.iterfind(f"{v._NS}c"):
+                    reference = v._CELL_REF_RE.fullmatch(cell.get("r", ""))
+                    column_index = (v._column_index(reference.group(1)) if reference
+                                    else column_index + 1)
+                    value = v._cell_value(cell, strings, date_styles, date1904)
+                    if value is not None and value != "":
+                        cells[(row_index, column_index)] = value
+            sheets.append((node.get("name", ""), cells))
+    return sheets
+
+
+def _read_file_table(file: str, sheet: str | None, cell_range: str | None
+                     ) -> tuple[list[list[Any]], dict[str, str]]:
+    from . import verify as v
+
+    path = _path(file, "table file")
+    if not path.is_file():
+        raise ToolError(f"No such file: {path}")
+    suffix = path.suffix.lower()
+    if suffix not in TABLE_SUFFIXES:
+        raise ToolError(f"Use an .xlsx, .xlsm, .csv or .tsv file; got {path.name}. "
+                        "Save an .xls workbook as .xlsx first.")
+    if suffix in (".csv", ".tsv"):
+        with open(path, newline="", encoding="utf-8-sig") as handle:
+            raw = list(csv.reader(handle, delimiter="\t" if suffix == ".tsv" else ","))
+        sheets = [("", {(r, c): value for r, row in enumerate(raw)
+                        for c, value in enumerate(row) if value.strip()})]
+    else:
+        sheets = _xlsx_sheets(path)
+    if not sheets:
+        raise ToolError(f"{path.name} has no worksheets.")
+    if sheet:
+        named = [item for item in sheets if item[0] == sheet]
+        if not named:
+            names = ", ".join(repr(name) for name, _ in sheets)
+            raise ToolError(f"No sheet {sheet!r} in {path.name}. Sheets: {names}.")
+        name, cells = named[0]
+    else:
+        name, cells = sheets[0]
+    if cell_range:
+        box = v._parse_range(cell_range)
+        if box is None:
+            raise ToolError(f"Range {cell_range!r} is not an A1 range like 'B2:E9'.")
+    else:
+        if not cells:
+            raise ToolError(f"Sheet {name!r} of {path.name} is empty.")
+        rows_used = [r for r, _ in cells]
+        columns_used = [c for _, c in cells]
+        box = (min(rows_used), min(columns_used), max(rows_used), max(columns_used))
+    r0, c0, r1, c1 = box
+    rows = [[cells.get((r, c)) for c in range(c0, c1 + 1)] for r in range(r0, r1 + 1)]
+    while rows and all(value is None for value in rows[-1]):
+        rows.pop()
+    source = {"source_workbook": path.name, "source_sheet": name,
+              "source_range": v._a1(r0, c0, r1, c1)}
+    if suffix in (".csv", ".tsv"):
+        source["source_sheet"] = ""
+    return rows, source
+
+
+def _load_table(table: Table | None, file: str | None, sheet: str | None,
+                cell_range: str | None, what: str = "table"
+                ) -> tuple[list[list[Any]], dict[str, str]]:
+    if table is not None and file:
+        raise ToolError(f"Give the {what} either as rows or as a file, not both.")
+    if file:
+        rows, source = _read_file_table(file, sheet, cell_range)
+    elif isinstance(table, str):
+        rows, source = _parse_text_table(table), {}
+    elif table is not None:
+        rows, source = [list(row) for row in table], {}
+    else:
+        raise ToolError(f"Give the {what}: rows (header row first) or a file with sheet and range.")
+    if len(rows) < 2 or not any(cell not in (None, "") for cell in rows[0]):
+        raise ToolError(f"The {what} needs a header row of group names and rows of values below it.")
+    return rows, source
+
+
+def _remember(record: dict[str, Any]) -> str:
+    analysis_id = uuid.uuid4().hex[:12]
+    _STORE[analysis_id] = record
+    while len(_STORE) > MAX_STORED:
+        _STORE.popitem(last=False)
+    return analysis_id
+
+
+def _recall(analysis_id: str) -> dict[str, Any]:
+    record = _STORE.get(str(analysis_id).strip())
+    if record is None:
+        raise ToolError(
+            f"No stored analysis {analysis_id!r}. Analyses are kept while the server runs "
+            f"(the last {MAX_STORED}); run analyze again."
+        )
+    _STORE.move_to_end(str(analysis_id).strip())
+    return record
+
+
+def _slug(text: str) -> str:
+    return re.sub(r"[^\w.-]+", "_", text).strip("_") or "target"
+
+
+def _figure_target(base: Path, suffix_name: str) -> Path:
+    return base.with_name(f"{base.stem}_{_slug(suffix_name)}{base.suffix}") if suffix_name else base
+
+
+def _check_figure_path(figure_path: str) -> Path:
+    path = _path(figure_path, "figure")
+    if path.suffix.lower() not in FIGURE_SUFFIXES:
+        raise ToolError(f"Save figures as {', '.join(FIGURE_SUFFIXES)}; got {path.name}.")
+    if not path.parent.is_dir():
+        raise ToolError(f"Folder does not exist: {path.parent}")
+    return path
+
+
+def _save(figure: Any, path: Path, overwrite: bool, dpi: int) -> str:
+    if path.exists() and not overwrite:
+        raise ToolError(f"{path} exists. Pass overwrite: true to replace it, or pick another name.")
+    api.save_figure(figure, str(path), dpi=dpi)
+    return str(path)
+
+
+def _preview(figure: Any) -> ImageContent:
+    import base64
+
+    buffer = io.BytesIO()
+    figure.savefig(buffer, format="png", dpi=PREVIEW_DPI)
+    return ImageContent(type="image", data=base64.b64encode(buffer.getvalue()).decode("ascii"),
+                        mime_type="image/png")
+
+
+def _close(figure: Any) -> None:
+    import matplotlib.pyplot as plt
+
+    with contextlib.suppress(Exception):
+        plt.close(figure)
+
+
+def _result(payload: dict[str, Any], images: list[ImageContent]) -> CallToolResult:
+    payload = _clean(payload)
+    text = TextContent(type="text", text=json.dumps(payload, ensure_ascii=False, indent=1))
+    return CallToolResult(content=[text, *images[:MAX_PREVIEWS]], structured_content=payload)
+
+
+def _stats_payload(analysis: api.Analysis) -> dict[str, Any]:
+    stats = analysis.stats
+    data = analysis.data
+    groups = []
+    for column in data.columns:
+        values = data[column].dropna().astype(float)
+        n = int(values.size)
+        sd = float(values.std(ddof=1)) if n > 1 else float("nan")
+        groups.append({
+            "name": str(column), "n": n,
+            "mean": float(values.mean()) if n else None,
+            "sd": sd, "sem": sd / math.sqrt(n) if n > 1 else None,
+        })
+    omnibus = None
+    if stats.omnibus_test:
+        omnibus = {"test": stats.omnibus_test, "statistic": stats.omnibus_statistic,
+                   "df": list(stats.omnibus_df) if stats.omnibus_df else None,
+                   "p_value": stats.omnibus_p}
+    payload = {
+        "name": analysis.name,
+        "test": stats.method,
+        "chosen_by": stats.selection,
+        "decision_path": stats.decision_path,
+        "data_type": stats.data_type,
+        "control_group": stats.control_group,
+        "omnibus": omnibus,
+        "comparisons": [
+            {"group_a": pair.group_a, "group_b": pair.group_b, "test": pair.test_name,
+             "statistic": pair.statistic, "p_value": pair.p_value,
+             "significance": pair.stars}
+            for pair in stats.pairs
+        ],
+        "groups": groups,
+        "summary": analysis.summary,
+        "processed_data": {
+            "columns": [str(column) for column in data.columns],
+            "rows": [[None if (isinstance(v, float) and math.isnan(v)) else v for v in row]
+                     for row in data.astype(object).itertuples(index=False, name=None)],
+        },
+    }
+    if stats.selection == "User" and stats.auto_method and stats.auto_method != stats.method:
+        payload["auto_would_run"] = stats.auto_method
+    if stats.paired_rows:
+        payload["paired_rows"] = stats.paired_rows
+        payload["excluded_rows"] = stats.excluded_rows
+    return payload
+
+
+def _warnings(result: api.Result, options: dict[str, Any], findings: list[Any],
+              reference: str) -> tuple[list[str], list[str]]:
+    warnings: list[str] = []
+    notes: list[str] = []
+    first = result.analyses[0]
+    for analysis in result.analyses:
+        label = f"{analysis.name}: " if analysis.name else ""
+        stats = analysis.stats
+        if stats.selection == "User":
+            auto = f" Auto would run {stats.auto_method}." if stats.auto_method != stats.method else ""
+            warnings.append(
+                f"{label}The test was set by hand ({stats.method}), not chosen by Auto.{auto} "
+                "Only keep it if it was planned before the data were seen."
+            )
+        if stats.excluded_rows:
+            warnings.append(f"{label}{stats.excluded_rows} paired row(s) with a missing value "
+                            "were left out.")
+    for finding in findings:
+        if getattr(finding, "level", "warning") == "warning":
+            warnings.append(
+                f"Data check: {finding.text} Values like these often come from a copy-paste "
+                "slip; ask the user to confirm the table before reporting."
+            )
+    settings = first.settings
+    if result.preset != "none" and "preset_control_group" not in options:
+        notes.append(f"Control group taken as {settings.preset_control_group!r} from the group "
+                     "names; set preset_control_group if that is wrong.")
+    if result.preset == "cck8" and "preset_blank_group" not in options:
+        blank = settings.preset_blank_group
+        notes.append(f"Blank taken as {blank!r} from the group names." if blank else
+                     "No blank column recognised: values were not blank-corrected. Set "
+                     "preset_blank_group if the table has one.")
+    if reference:
+        notes.append(f"Reference ({'gene' if result.preset == 'qpcr' else 'protein'}): "
+                     f"{reference}.")
+    stats = first.stats
+    if (stats.control_group and "comparisons" not in options
+            and "control_group" not in options and result.preset == "none"):
+        notes.append(f"Each group was compared with {stats.control_group!r}, recognised as the "
+                     "control by its name. Set comparisons to 'all_pairs' to compare every pair.")
+    return warnings, notes
+
+
+def _labeled_reference(rows: list[list[Any]], options: dict[str, Any], result: api.Result) -> str:
+    if not result.labeled:
+        settings = result.analyses[0].settings if result.analyses else None
+        if settings is not None and result.preset == "wb" and settings.preset_has_reference:
+            return settings.preset_reference_protein
+        if settings is not None and result.preset == "qpcr":
+            return settings.preset_reference_gene
+        return ""
+    from .application import analysis as engine
+
+    labels, _frame = engine.split_labels(rows)
+    if labels is None:
+        return ""
+    try:
+        return engine.labeled_reference(labels, result.analyses[0].settings)
+    except Exception:  # noqa: BLE001 - only used for wording
+        return ""
+
+
+def _settings_used(settings: PrismConfig) -> dict[str, Any]:
+    names = (*STATISTICS_OPTIONS, *PRESET_OPTIONS, *LOOK_OPTIONS)
+    return {name: _clean(getattr(settings, name)) for name in names if hasattr(settings, name)}
+
+
+# ---------------------------------------------------------------------------
+# Tools
+# ---------------------------------------------------------------------------
+
+_PRESETS = {
+    "none": {
+        "name": "Any groups",
+        "table": "Header row of group names; each column is a group, each row a replicate. "
+                 "Groups may have different n (leave cells empty).",
+        "example": [["Control", "Drug A", "Drug B"], [1.02, 1.85, 2.4], [0.97, 2.1, 2.2],
+                    [1.1, 1.93, 2.6]],
+    },
+    "wb": {
+        "name": "Western blot (fold change)",
+        "table": "Band intensities (background-subtracted, not normalized). Labeled layout: first "
+                 "column holds the protein name of each row, then one column per group; a block "
+                 "of rows per protein with the reference protein (loading control) last, and "
+                 "replicate k of every protein on the k-th row of its block. Each target is "
+                 "divided by the reference in the matching row, then by the control mean. "
+                 "Without a name column the table is plain intensities per group.",
+        "example": [["Label", "Control", "siRNA"], ["p-AKT", 15230.5, 8120.25],
+                    ["p-AKT", 14810.0, 7905.5], ["p-AKT", 15502.25, 8344.0],
+                    ["GAPDH", 20110.0, 19876.5], ["GAPDH", 19850.75, 20012.0],
+                    ["GAPDH", 20290.5, 20150.25]],
+    },
+    "qpcr": {
+        "name": "qPCR (2^-ΔΔCt)",
+        "table": "Labeled layout as for WB: first column holds the gene name of each row, the "
+                 "reference gene last; raw Ct values (preset_input_format 'raw_ct', the labeled "
+                 "default) or ΔCt values ('delta_ct'). Tests run on log2 fold change.",
+        "example": [["Label", "Control", "Treated"], ["IL6", 27.81, 25.02], ["IL6", 27.95, 24.88],
+                    ["IL6", 27.66, 25.31], ["GAPDH", 17.12, 17.2], ["GAPDH", 17.3, 17.05],
+                    ["GAPDH", 17.01, 17.18]],
+    },
+    "cck8": {
+        "name": "CCK-8 / MTT viability",
+        "table": "OD values; columns are Blank (optional), Control and the doses or treatments. "
+                 "Gives % viability (or inhibition) vs control; with numeric dose headers an IC50 "
+                 "curve can be drawn (preset_dose_figure, preset_fit_ic50).",
+        "example": [["Blank", "Control", "1", "10", "100"], [0.081, 1.452, 1.301, 0.902, 0.411],
+                    [0.079, 1.498, 1.276, 0.951, 0.388], [0.083, 1.42, 1.334, 0.877, 0.402]],
+    },
+    "elisa": {
+        "name": "ELISA (standard curve)",
+        "table": "Sample OD values per group, plus `standards`: concentrations as the header row "
+                 "and OD replicates below. Concentrations are read off the fitted curve "
+                 "(preset_elisa_fit_method: auto, four_pl, three_pl, linear, log_linear_reg, "
+                 "interpolation).",
+        "example": [["Control", "LPS"], [0.412, 1.105], [0.398, 1.188], [0.431, 1.062]],
+        "standards_example": [[0, 15.6, 31.25, 62.5, 125, 250, 500, 1000],
+                              [0.052, 0.118, 0.201, 0.355, 0.64, 1.05, 1.62, 2.11]],
+    },
+}
+
+
+def _choices(enum_type: type[Enum]) -> list[str]:
+    return [item.value for item in enum_type]
+
+
+_OPTION_HELP: dict[str, Any] = {
+    "paired": "true when the same subject/batch/day appears in every group (row = matched set)",
+    "stats_method": _choices(StatsMethod),
+    "data_type": _choices(DataType),
+    "posthoc": _choices(PostHoc),
+    "comparisons": _choices(ComparisonMode),
+    "control_group": "group every other group is compared with (comparisons 'vs_control')",
+    "alpha": "significance level, default 0.05",
+    "preset_control_group": "the control group of a preset; guessed from names when empty",
+    "preset_has_reference": "WB: divide targets by a reference protein",
+    "preset_reference_protein": "WB labeled: which protein is the reference (default: last)",
+    "preset_reference_gene": "qPCR labeled: which gene is the reference (default: last)",
+    "preset_input_format": ["raw_ct", "delta_ct"],
+    "preset_blank_group": "CCK-8: blank column; guessed from Blank-like names when empty",
+    "preset_readout": _choices(ViabilityReadout),
+    "preset_dose_figure": _choices(DoseFigure),
+    "preset_fit_ic50": "CCK-8: report IC50",
+    "preset_elisa_fit_method": ["auto", "four_pl", "three_pl", "linear", "log_linear_reg",
+                                "interpolation"],
+    "chart_type": _choices(ChartType),
+    "error_bar": _choices(ErrorBarType),
+    "title": "text", "x_label": "text", "y_label": "text",
+    "figure_style": _choices(FigureStyle),
+    "figure_size": _choices(FigureSize),
+    "frame": "true: a box around the plot",
+    "journal_palette": _choices(JournalPalette),
+    "show_ns": "draw brackets for non-significant comparisons",
+    "bracket_feet": "short ends on significance brackets",
+    "annotation_format": _choices(AnnotationFormat),
+    "hidden_comparisons": "[[group_a, group_b], ...] brackets not drawn (statistics unchanged)",
+    "show_points": "draw the individual values",
+}
+
+
+@server.tool(annotations=READ_ONLY)
+@_tool
+def list_presets() -> dict[str, Any]:
+    """Show the XSTARS version, each preset's table layout with an example, and every setting.
+
+    Call this first. `settings` lists allowed values (a list) or what a value means (text).
+    Statistics settings change the numbers; look settings only change the figure and can be
+    changed later with `redraw`.
+    """
+    def group(names: tuple[str, ...]) -> dict[str, Any]:
+        return {name: _OPTION_HELP[name] for name in names}
+
+    return {
+        "xstars_version": api.version(),
+        "analysis_version": api.ANALYSIS_VERSION,
+        "presets": _PRESETS,
+        "settings": {
+            "statistics": group(STATISTICS_OPTIONS),
+            "preset": group(PRESET_OPTIONS),
+            "look": group(LOOK_OPTIONS),
+        },
+        "defaults": "XSTARS's built-in defaults (Auto test choice, mean ± SEM, bar + points); "
+                    "never the user's saved Excel settings, so every computer gives the same result.",
+    }
+
+
+@server.tool(annotations=WRITES_FILES)
+@_tool
+def analyze(
+    preset: Preset = "none",
+    table: Table | None = None,
+    file: str | None = None,
+    sheet: str | None = None,
+    cell_range: str | None = None,
+    standards: Table | None = None,
+    standards_range: str | None = None,
+    settings: dict[str, Any] | None = None,
+    figure: bool = True,
+    figure_path: str | None = None,
+    dpi: int = 300,
+    overwrite: bool = False,
+) -> CallToolResult:
+    """Run the XSTARS analysis of one experiment: preset processing, test choice, all comparisons.
+
+    Give the table either as `table` (rows with the header row first, or tab/comma-separated
+    text) or as `file` (.xlsx/.xlsm/.csv/.tsv) with optional `sheet` and `cell_range` (A1, e.g.
+    "B2:E9"; default: the sheet's used area). ELISA also needs `standards` (rows) or, from the
+    same file, `standards_range`. `settings` takes the names listed by `list_presets`.
+
+    Returns the test and why it was chosen, every comparison with its P value, n/mean/SD/SEM per
+    group, the processed data, a Methods paragraph, a legend line, warnings and an `analysis_id`
+    for `redraw`. With `figure` the figure is shown to you; with `figure_path` it is also saved
+    (PNG, SVG, PDF, TIFF or JPEG) with the data fingerprint and source recorded in the file. A
+    labeled table gives one analysis and one figure per target (file name gets _<target>).
+    """
+    options = dict(settings or {})
+    for name in SOURCE_OPTIONS:
+        options.pop(name, None)
+    rows, source = _load_table(table, file, sheet, cell_range)
+    standard_rows = None
+    if preset == "elisa":
+        if standards_range:
+            if not file:
+                raise ToolError("standards_range reads from `file`; give the file, or pass "
+                                "`standards` as rows.")
+            standard_rows, _ = _read_file_table(file, sheet, standards_range)
+        elif standards is not None:
+            standard_rows, _ = _load_table(standards, None, None, None, "standards table")
+        else:
+            raise ToolError("ELISA needs the standards: `standards` rows (concentrations as "
+                            "header, OD below) or `standards_range` in the same file.")
+    save_base = _check_figure_path(figure_path) if figure_path else None
+    draw = bool(figure or save_base)
+
+    result = api.analyze(rows, preset, plot=draw, standards=standard_rows,
+                         **options, **source)
+    try:
+        findings = api.data_check(rows)
+    except ValueError:
+        findings = []
+    reference = _labeled_reference(rows, options, result)
+    warnings, notes = _warnings(result, options, findings, reference)
+
+    analyses = []
+    for analysis in result.analyses:
+        payload = _stats_payload(analysis)
+        payload["methods_text"] = methods_paragraph(analysis, reference=reference,
+                                                    standard_curve=result.standard_curve)
+        payload["figure_legend"] = significance_legend(analysis.settings)
+        analyses.append(payload)
+
+    figures: list[dict[str, Any]] = []
+    images: list[ImageContent] = []
+    if draw:
+        drawn = [(a.name, "figure", a.figure) for a in result.analyses if a.figure is not None]
+        drawn += [("", key.removesuffix("_figure"), fig) for key, fig in result.extra_figures.items()]
+        for name, kind, fig in drawn:
+            entry: dict[str, Any] = {"target": name, "kind": kind}
+            if save_base is not None:
+                suffix = "_".join(part for part in (name, "" if kind == "figure" else kind) if part)
+                entry["path"] = _save(fig, _figure_target(save_base, suffix), overwrite, dpi)
+            if figure:
+                images.append(_preview(fig))
+            figures.append(entry)
+
+    record = {"result": result, "rows": rows, "reference": reference, "options": options}
+    analysis_id = _remember(record)
+    for analysis in result.analyses:
+        if analysis.figure is not None:
+            _close(analysis.figure)
+    for fig in result.extra_figures.values():
+        _close(fig)
+
+    payload: dict[str, Any] = {
+        "analysis_id": analysis_id,
+        "xstars_version": api.version(),
+        "analysis_version": api.ANALYSIS_VERSION,
+        "preset": result.preset,
+        "labeled": result.labeled,
+        "fingerprint": result.fingerprint,
+        "fingerprint_rule": api.FINGERPRINT_RULE,
+        "source": source or None,
+        "warnings": warnings,
+        "notes": notes,
+        "analyses": analyses,
+        "figures": figures,
+        "data_check": [_finding(item) for item in findings],
+        "settings_used": _settings_used(result.analyses[0].settings) if result.analyses else {},
+    }
+    if result.standard_curve is not None:
+        fit = result.standard_curve
+        payload["standard_curve"] = {"method": fit.method, "equation": fit.equation_str,
+                                     "r_squared": fit.r_squared, "params": fit.params,
+                                     "concentration_range": list(fit.conc_range)}
+    return _result(payload, images)
+
+
+@server.tool(annotations=WRITES_FILES)
+@_tool
+def redraw(
+    analysis_id: str,
+    look: dict[str, Any],
+    figure_path: str | None = None,
+    dpi: int = 300,
+    overwrite: bool = False,
+) -> CallToolResult:
+    """Redraw the figures of a stored analysis with a new look; the statistics are not rerun.
+
+    `look` takes only look settings (chart_type, error_bar, title, x_label, y_label,
+    figure_style, figure_size, frame, journal_palette, show_ns, bracket_feet, annotation_format,
+    hidden_comparisons, show_points). Changes add up over calls. A different test, control or
+    table needs a new `analyze`. With `figure_path` the figures are saved as in `analyze`.
+    """
+    from .plot_engine import PlotEngine
+
+    record = _recall(analysis_id)
+    unknown = sorted(set(look) - set(LOOK_OPTIONS))
+    if unknown:
+        raise ToolError(
+            f"redraw only changes the look; {', '.join(unknown)} would change the statistics or "
+            "is not a setting. Run analyze with the new settings instead."
+        )
+    save_base = _check_figure_path(figure_path) if figure_path else None
+    result: api.Result = record["result"]
+    images: list[ImageContent] = []
+    figures: list[dict[str, Any]] = []
+    updated = []
+    for analysis in result.analyses:
+        settings = api.make_settings(analysis.settings, **look)
+        fig = PlotEngine(settings).plot(analysis.data, analysis.stats)
+        entry: dict[str, Any] = {"target": analysis.name, "kind": "figure"}
+        if save_base is not None:
+            entry["path"] = _save(fig, _figure_target(save_base, analysis.name), overwrite, dpi)
+        images.append(_preview(fig))
+        _close(fig)
+        figures.append(entry)
+        updated.append(replace(analysis, settings=settings, figure=None))
+    result.analyses = updated
+    notes = []
+    if result.extra_figures:
+        notes.append("Only the main figures were redrawn; the dose-response or standard-curve "
+                     "figure keeps its look. Run analyze again to change it.")
+    payload = {
+        "analysis_id": analysis_id,
+        "figures": figures,
+        "notes": notes,
+        "figure_legend": significance_legend(updated[0].settings) if updated else "",
+        "look": {name: _clean(getattr(updated[0].settings, name)) for name in LOOK_OPTIONS}
+        if updated else {},
+    }
+    return _result(payload, images)
+
+
+def _finding(item: Any) -> dict[str, Any]:
+    if is_dataclass(item):
+        return _clean(asdict(item))
+    keys = ("kind", "level", "groups", "text", "rows")
+    return _clean({key: getattr(item, key, None) for key in keys})
+
+
+@server.tool(annotations=READ_ONLY)
+@_tool
+def data_check(
+    table: Table | None = None,
+    file: str | None = None,
+    sheet: str | None = None,
+    cell_range: str | None = None,
+) -> dict[str, Any]:
+    """Look for groups or values that may have been entered twice (copy-paste slips).
+
+    Takes the table as `analyze` does. Changes nothing and runs no statistics. Each finding
+    has `kind`, `level` (warning/info), `groups`, `text` and `rows`; none means nothing stood out.
+    """
+    rows, source = _load_table(table, file, sheet, cell_range)
+    findings = [_finding(item) for item in api.data_check(rows)]
+    return {"findings": findings, "count": len(findings), "source": source or None}
+
+
+@server.tool(annotations=READ_ONLY)
+@_tool
+def read_figure(path: str) -> dict[str, Any]:
+    """Read the data fingerprint and provenance record an XSTARS figure file carries.
+
+    Works on PNG, SVG, PDF, TIFF and JPEG saved by XSTARS. Says which workbook, sheet and range
+    the data came from when the figure recorded it, and with which settings it was made.
+    """
+    info = api.read_figure(str(_path(path, "figure")))
+    data = info.to_dict()
+    data.update(source_workbook=info.source_workbook, source_sheet=info.source_sheet,
+                source_range=info.source_range)
+    return _clean(data)
+
+
+@server.tool(annotations=READ_ONLY)
+@_tool
+def verify_figure(
+    figure: str,
+    workbook: str,
+    sheet: str | None = None,
+    cell_range: str | None = None,
+) -> dict[str, Any]:
+    """Check whether a workbook (.xlsx/.xlsm/.csv/.tsv) still holds the table a figure was drawn from.
+
+    `status` is match (same cells; `matches` says where), changed (the recorded range now holds
+    other values), no_match, no_fingerprint or unsupported_rule. A match helps find and re-check
+    the data; it is not proof against tampering.
+    """
+    result = api.verify_figure(str(_path(figure, "figure")), str(_path(workbook, "workbook")),
+                               sheet=sheet, cell_range=cell_range)
+    data = result.to_dict()
+    data["description"] = result.describe()
+    return _clean(data)
+
+
+@server.tool(annotations=READ_ONLY)
+@_tool
+def find_source(figure: str, folder: str, recursive: bool = True) -> dict[str, Any]:
+    """Search a folder for the workbooks that hold a figure's data (matches first)."""
+    results = api.find_source(str(_path(figure, "figure")), str(_path(folder, "folder")),
+                              recursive=recursive)
+    return {"results": [_clean({**item.to_dict(), "description": item.describe()})
+                        for item in results],
+            "count": len(results)}
+
+
+# ---------------------------------------------------------------------------
+# Entry point
+# ---------------------------------------------------------------------------
+
+
+def main(arguments: list[str] | None = None) -> int:
+    """``xstars mcp``: serve over stdio. ``--check`` lists the tools and exits."""
+    arguments = list(sys.argv[1:] if arguments is None else arguments)
+    os.environ.setdefault("MPLBACKEND", "Agg")
+    import matplotlib
+
+    matplotlib.use("Agg")
+    if "--check" in arguments:
+        import asyncio
+
+        tools = asyncio.run(server.list_tools())
+        print(f"XSTARS {api.version()} MCP server: {len(tools)} tools", file=sys.stderr)
+        for tool in tools:
+            print(f"  {tool.name}", file=sys.stderr)
+        return 0
+    if arguments and arguments[0] in ("-h", "--help"):
+        print("Usage: xstars mcp [--check]\nServes XSTARS to an MCP client over stdio.",
+              file=sys.stderr)
+        return 0
+    server.run("stdio")
+    return 0
+
+
+if __name__ == "__main__":  # pragma: no cover
+    raise SystemExit(main())

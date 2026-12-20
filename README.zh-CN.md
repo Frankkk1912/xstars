@@ -277,6 +277,8 @@ pip install "xstars[excel]"
 
 保存的图可以追溯回数据，不需要打开 Excel：`xstars verify 图.png 工作簿.xlsx` 会给出这张图的数据所在的工作表和区域，`--search 文件夹` 可以找出是哪个工作簿（[说明](docs/contract/verify.md)）。
 
+从 1.7.0 之后的下一个版本起，AI agent 可以通过 MCP 服务把 XSTARS 当作工具直接调用：`pip install "xstars[mcp]"`，再在 Claude、Cursor 等 MCP 客户端里加上 `xstars mcp`。agent 拿到的是 XSTARS 选的检验、P 值、Methods 段落和图，而不是自己算出来的数（[配置与工具说明](docs/mcp.md)）。
+
 ---
 
 ## 📋 数据格式
