@@ -1,8 +1,9 @@
 """XSTARS agrees with R and GraphPad Prism on the validation data sets.
 
-Reruns validation/stats/compare.py and compare_prism.py, and
-validation/curves/compare_prism.py, against the reference output kept in git
-(r_ref.csv, prism/raw). Each script exits non-zero when any check fails.
+Reruns validation/stats/compare.py and compare_prism.py,
+validation/curves/compare_prism.py and validation/letters/compare.py against
+the reference output kept in git (r_ref.csv, prism/raw). Each script exits
+non-zero when any check fails.
 """
 from __future__ import annotations
 
@@ -16,6 +17,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 STATS = ROOT / "validation" / "stats"
 CURVES = ROOT / "validation" / "curves"
+LETTERS = ROOT / "validation" / "letters"
 
 
 def _run(args: list[str]) -> subprocess.CompletedProcess:
@@ -47,4 +49,12 @@ def test_curve_fits_match_prism(tmp_path: Path) -> None:
     result = _run([str(CURVES / "compare_prism.py"), str(CURVES),
                    str(CURVES / "prism" / "raw"), str(tmp_path / "comparison.csv")])
     assert result.returncode == 0, result.stdout + result.stderr
+    assert " 0 failed" in result.stdout
+
+
+def test_letters_match_multcompview() -> None:
+    result = _run([str(LETTERS / "compare.py"), str(LETTERS / "patterns.csv"),
+                   str(LETTERS / "r_ref.csv")])
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "312 patterns checked" in result.stdout
     assert " 0 failed" in result.stdout

@@ -395,11 +395,15 @@ class SettingsDialog:
         annot_row.pack(fill="x")
         ttk.Radiobutton(
             annot_row, text="Stars (***)", variable=self._annot_var,
-            value=AnnotationFormat.STARS.value,
+            value=AnnotationFormat.STARS.value, command=self._sync_annotation,
         ).pack(side="left", padx=8)
         ttk.Radiobutton(
             annot_row, text="Scientific (p=1.2e-4)", variable=self._annot_var,
-            value=AnnotationFormat.SCIENTIFIC.value,
+            value=AnnotationFormat.SCIENTIFIC.value, command=self._sync_annotation,
+        ).pack(side="left", padx=8)
+        ttk.Radiobutton(
+            annot_row, text="Letters (a, b, ab)", variable=self._annot_var,
+            value=AnnotationFormat.LETTERS.value, command=self._sync_annotation,
         ).pack(side="left", padx=8)
         self._ns_var = tk.BooleanVar(value=self.config.show_ns)
         self._ns_check = ttk.Checkbutton(
@@ -477,9 +481,10 @@ class SettingsDialog:
             self._control_combo.set(find_control_group(self.group_names) or "All pairwise")
         bracket_row = ttk.Frame(comp_frame)
         bracket_row.pack(fill="x", padx=8, pady=(0, 4))
-        ttk.Button(
+        self._bracket_button = ttk.Button(
             bracket_row, text="Choose brackets…", command=self._open_bracket_picker,
-        ).pack(side="left")
+        )
+        self._bracket_button.pack(side="left")
         self._bracket_summary = tk.StringVar()
         ttk.Label(bracket_row, textvariable=self._bracket_summary).pack(side="left", padx=8)
         self._control_combo.bind(
@@ -487,6 +492,7 @@ class SettingsDialog:
         )
         self._update_bracket_summary()
         self._sync_test_choices()
+        self._sync_annotation()
 
         # -- Title --
         title_frame = ttk.Labelframe(general_frame, text="Chart Title (optional)", padding=6)
@@ -997,6 +1003,9 @@ class SettingsDialog:
     def _update_bracket_summary(self) -> None:
         if not hasattr(self, "_bracket_summary"):
             return  # widgets not built yet
+        if self._letters():
+            self._bracket_summary.set("Letters replace brackets")
+            return
         pairs = self._comparison_pairs()
         hidden = sum(frozenset(pair) in self._hidden_pairs for pair in pairs)
         self._bracket_summary.set(
@@ -1099,8 +1108,30 @@ class SettingsDialog:
         return find_control_group(self.group_names) or "All pairwise"
 
     def _sync_comparison(self) -> None:
-        if getattr(self, "_comparison_auto", False):
+        if getattr(self, "_comparison_auto", False) and not self._letters():
             self._control_combo.set(self._auto_comparison())
+        self._update_bracket_summary()
+        self._sync_posthoc()
+
+    def _letters(self) -> bool:
+        variable = getattr(self, "_annot_var", None)  # None: widgets not built yet
+        return variable is not None and variable.get() == AnnotationFormat.LETTERS.value
+
+    def _sync_annotation(self) -> None:
+        """Letters compare every pair and draw no brackets: lock those choices."""
+        if not hasattr(self, "_bracket_button"):
+            return  # widgets not built yet
+        letters = self._letters()
+        if letters:
+            self._control_combo.set("All pairwise")
+        elif str(self._control_combo.cget("state")) == "disabled":
+            # Back from letters: follow the control again until the user picks.
+            self._comparison_auto = True
+            self._control_combo.set(self._auto_comparison())
+        state = "disabled" if letters else "readonly"
+        self._control_combo.configure(state=state)
+        self._ns_check.configure(state="disabled" if letters else "normal")
+        self._bracket_button.configure(state="disabled" if letters else "normal")
         self._update_bracket_summary()
         self._sync_posthoc()
 
@@ -1365,6 +1396,7 @@ class SettingsDialog:
         self._posthoc_picked = False
         self._ns_var.set(defaults.show_ns)
         self._annot_var.set(defaults.annotation_format.value)
+        self._sync_annotation()
         self._theme.reset(defaults)
         self._title_var.set(defaults.title)
         self._ylabel_var.set(defaults.y_label)

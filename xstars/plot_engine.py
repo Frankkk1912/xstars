@@ -736,11 +736,12 @@ class PlotEngine:
         x_per_pt = (n + 2 * look.x_pad) / (width * 72)
         data_top, data_low = max(tops), min(lows)
         bottom, top, step = nice_axis(data_low, data_top + 0.02 * (data_top - data_low))
-        brackets = (
-            ann.plan_over_groups(groups, stats_result, cfg, look)
-            if stats_result is not None
-            else []
-        )
+        if ann.uses_letters(stats_result, cfg):
+            brackets = ann.plan_letters(groups, cast(StatsResult, stats_result), look)
+        elif stats_result is not None:
+            brackets = ann.plan_over_groups(groups, stats_result, cfg, look)
+        else:
+            brackets = []
 
         def place(top: float) -> float:
             return ann.stack_over_groups(

@@ -13,6 +13,7 @@ from unittest.mock import MagicMock, call, patch
 import pytest
 
 from xstars.config import (
+    AnnotationFormat,
     BarWidth,
     BaseTheme,
     CanvasMode,
@@ -754,3 +755,34 @@ def test_unlabeled_rows_hide_the_reference_choice(selection_dialog):
     result = submit(dialog)
     assert result.preset_reference_gene == ""
     assert load_last_run().labeled is False
+
+
+def test_letters_lock_the_comparisons_to_all_pairs(selection_dialog):
+    dialog = selection_dialog
+    dialog._on_select_data()
+    assert dialog._control_combo.get() == "Control"  # a recognised control
+    dialog._annot_var.set(AnnotationFormat.LETTERS.value)
+    dialog._sync_annotation()
+    assert dialog._control_combo.get() == "All pairwise"
+    assert str(dialog._control_combo.cget("state")) == "disabled"
+    assert str(dialog._ns_check.cget("state")) == "disabled"
+    assert str(dialog._bracket_button.cget("state")) == "disabled"
+    assert dialog._bracket_summary.get() == "Letters replace brackets"
+    with patch("xstars.ui_dialog.PrismConfig.save"):
+        dialog._on_ok()
+    assert dialog.result.annotation_format is AnnotationFormat.LETTERS
+    assert dialog.result.comparisons is ComparisonMode.ALL_PAIRS
+    assert dialog.result.control_group is None
+
+
+def test_leaving_letters_brings_the_control_comparison_back(selection_dialog):
+    dialog = selection_dialog
+    dialog._on_select_data()
+    dialog._annot_var.set(AnnotationFormat.LETTERS.value)
+    dialog._sync_annotation()
+    dialog._annot_var.set(AnnotationFormat.STARS.value)
+    dialog._sync_annotation()
+    assert dialog._control_combo.get() == "Control"
+    assert str(dialog._control_combo.cget("state")) == "readonly"
+    assert str(dialog._ns_check.cget("state")) == "normal"
+    assert dialog._bracket_summary.get() == "All brackets shown"

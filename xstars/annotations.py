@@ -273,6 +273,7 @@ class GroupBracket:
     width_pt: float  # label width
     ink_top_pt: float  # top of the label's glyphs above the line
     y: float = 0.0  # line height, data units
+    line: bool = True  # False: a group's letters, drawn without a line
 
 
 def selected_comparisons(
@@ -320,6 +321,38 @@ def plan_over_groups(
             float(glyphs.x1 - min(glyphs.x0, 0.0)), baseline + float(glyphs.y1),
         ))
     return brackets
+
+
+def uses_letters(stats_result: StatsResult | None, cfg: PrismConfig) -> bool:
+    """Whether the comparisons are drawn as letters over each group."""
+    return (
+        cfg.annotation_format is AnnotationFormat.LETTERS
+        and stats_result is not None
+        and bool(stats_result.letters)
+    )
+
+
+def plan_letters(
+    groups: list[str], stats_result: StatsResult, look: Look
+) -> list[GroupBracket]:
+    """Measure each group's letters, centered over the group (from 1.8).
+
+    Each is a label without a line: its baseline sits ``bracket_gap``
+    above the group's highest value, where a bracket's line would be.
+    """
+    size = float(rcParams["font.size"]) * look.p_value_font_scale
+    prop = FontProperties(family=rcParams["font.family"])
+    marks = []
+    for i, group in enumerate(groups):
+        text = stats_result.letters.get(group, "")
+        if not text:
+            continue
+        glyphs = TextPath((0, 0), text, size=size, prop=prop).get_extents()
+        marks.append(GroupBracket(
+            i, i, text, size, False, 0.0,
+            float(glyphs.x1 - min(glyphs.x0, 0.0)), float(glyphs.y1), line=False,
+        ))
+    return marks
 
 
 def stack_over_groups(
@@ -374,6 +407,13 @@ def draw_over_groups(
     color = rcParams["text.color"]
     foot = look.bracket_foot * data_per_pt if feet else 0.0
     for bracket in brackets:
+        if not bracket.line:
+            label = ax.text(
+                bracket.left, bracket.y, bracket.text, ha="center", va="baseline",
+                fontsize=bracket.font_size, color=color, clip_on=False,
+            )
+            label.set_gid("significance_letters")
+            continue
         x0 = bracket.left + look.bracket_inset
         x1 = bracket.right - look.bracket_inset
         xs, ys = (

@@ -701,6 +701,7 @@ def _stats_to_dict(stats_result: StatsResult | None) -> dict[str, Any] | None:
         "ordinal": stats_result.ordinal,
         "data_type": stats_result.data_type,
         "auto_reason": stats_result.auto_reason,
+        "letters": dict(stats_result.letters),
     }
 
 
@@ -771,6 +772,7 @@ def _stats_from_dict(snapshot: Any) -> StatsResult | None:
             ordinal=bool(snapshot.get("ordinal", False)),
             data_type=snapshot.get("data_type", ""),
             auto_reason=snapshot.get("auto_reason", ""),
+            letters=dict(snapshot.get("letters", {})),  # added in 1.8
         )
     except (KeyError, TypeError, ValueError) as exc:
         raise CorruptArtifactError(

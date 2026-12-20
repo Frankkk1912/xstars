@@ -90,6 +90,7 @@ class JournalPalette(Enum):
 class AnnotationFormat(Enum):
     STARS = "stars"  # "***"
     SCIENTIFIC = "scientific"  # "p=1.2e-4"
+    LETTERS = "letters"  # a, b, ab over each group (from 1.8), all pairs compared
 
 
 class StatsMethod(Enum):
