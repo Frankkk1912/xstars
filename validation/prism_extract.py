@@ -3,6 +3,7 @@
     python validation/prism_extract.py "validation/stats/prism/validation_data (Autosaved).prism" validation/stats/prism/raw
     python validation/prism_extract.py "validation/curves/prism/curves (Autosaved).prism" validation/curves/prism/raw
     python validation/prism_extract.py "twoway (Autosaved).prism" validation/twoway/prism/raw
+    python validation/prism_extract.py "wbratio (Autosaved).prism" validation/wbratio/prism/raw
 
 A .prism file is a zip of JSON files. It records the computer's login name,
 so it stays out of git. This writes one file per analysis, named after its row
@@ -26,6 +27,7 @@ TWO_GROUPS = {
     "MANN_WHITNEY_TEST": "Mann-Whitney",
     "PAIRED_T_TEST": "Paired t",
     "WILCOXON_TEST": "Wilcoxon",
+    "RATIO_PAIRED_T_TEST": "ratio t",
 }
 ONE_WAY = {"KRUSKAL_WALLIS_TEST": ("KW", "kruskalWallisTestModel"),
            "FRIEDMAN_TEST": ("Friedman", "friedmanTestModel")}
@@ -92,11 +94,53 @@ def two_groups(sheet: dict, par: dict, results: dict) -> tuple[str, dict]:
 
 def one_way(sheet: dict, par: dict, results: dict) -> tuple[str, dict]:
     design = par["experimentalDesign"]
+    if design == "REPEATED_MEASURES_ANOVA":
+        return repeated_measures(sheet, par, results)
     if design not in ONE_WAY or par["postTests"]["type"] != "NO_TESTS":
         raise ValueError(f"{sheet['title']}: only Kruskal-Wallis and Friedman without multiple comparisons")
     suffix, key = ONE_WAY[design]
     settings = {"experimental_design": design, "multiple_comparisons": par["postTests"]["type"]}
     return suffix, {"settings": settings, "results": results[key]}
+
+
+def repeated_measures(sheet: dict, par: dict, results: dict) -> tuple[str, dict]:
+    """RM one-way ANOVA (Geisser-Greenhouse), each column vs the control, Bonferroni."""
+    tests = par["postTests"]["pairwiseTests"]
+    correction = tests["multipleComparisons"]
+    key = (par["repeatedMeasures"]["assumeSphericity"], par["postTests"]["type"],
+           tests["pairwiseDesign"]["type"], correction["type"], correction["statistical"]["test"])
+    if key != (False, "PAIRWISE_TESTS", "CONTROL_VS_ALL", "STATISTICAL", "BONFERRONI_DUNN"):
+        raise ValueError(f"{sheet['title']}: repeated-measures settings {key} are not handled")
+    model = results["repeatedMeasuresGlmAnovaModel"]
+    if results["status"]["error"] != "VALID" or model["status"] != "VALID":
+        raise ValueError(f"{sheet['title']}: Prism did not finish this analysis")
+    column = model["anovaTable"]["colFactor"]
+    test = column["fTest"]
+    comparisons = []
+    found = model["multipleComparisons"]
+    for first in found["tests"].values():
+        for second in first["value"].values():
+            value = second["value"]
+            if value["status"] != "VALID":
+                raise ValueError(f"{sheet['title']}: a comparison is {value['status']}")
+            comparisons.append({
+                "a": first["id"]["col"]["title"], "b": second["id"]["col"]["title"],
+                "difference": value["meansDifference"], "se": value["meansDifferenceSE"],
+                "statistic": value["statistic"], "df": value["df"],
+                "p_adjusted": value["pValueAdjusted"]["value"],
+            })
+    body = {
+        "settings": {"experimental_design": "REPEATED_MEASURES_ANOVA", "assume_sphericity": False,
+                     "comparisons": "CONTROL_VS_ALL", "test": "BONFERRONI_DUNN"},
+        "anova": {"ss": column["ss"], "df": column["df"], "f": test["f"],
+                  "gg_epsilon": column["ggEpsilon"], "df_numerator": test["dfNumerator"],
+                  "df_denominator": test["dfDenominator"], "p": test["pValue"]["value"],
+                  "residual_ss": model["anovaTable"]["residual"]["ss"]},
+        "rows": model["dataSummary"]["matchedCount"],
+        "method": found["method"],
+        "comparisons": comparisons,
+    }
+    return "RM Bonferroni ctrl", body
 
 
 def two_way(sheet: dict, par: dict, results: dict) -> tuple[str, dict]:

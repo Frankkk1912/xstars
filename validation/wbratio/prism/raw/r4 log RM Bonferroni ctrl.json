@@ -1,0 +1,44 @@
+{
+ "sheet": "r4 log RM Bonferroni ctrl",
+ "data_table": "r4 log",
+ "prism_analysis": "RM one-way ANOVA of r4 log",
+ "prism_version": "11.2.0.337",
+ "settings": {
+  "experimental_design": "REPEATED_MEASURES_ANOVA",
+  "assume_sphericity": false,
+  "comparisons": "CONTROL_VS_ALL",
+  "test": "BONFERRONI_DUNN"
+ },
+ "anova": {
+  "ss": 0.7339574662289513,
+  "df": 2.0,
+  "f": 6.011903969426027,
+  "gg_epsilon": 0.5375508091920446,
+  "df_numerator": 1.0751016183840891,
+  "df_denominator": 2.1502032367681783,
+  "p": 0.12591627751525078,
+  "residual_ss": 0.24416806055504053
+ },
+ "rows": 3,
+ "method": "Bonferroni-Dunn",
+ "comparisons": [
+  {
+   "a": "Con",
+   "b": "A",
+   "difference": -0.5729758270978438,
+   "se": 0.19427630638898782,
+   "statistic": 2.9492830996622335,
+   "df": 2.0,
+   "p_adjusted": 0.19660996975560535
+  },
+  {
+   "a": "Con",
+   "b": "B",
+   "difference": 0.06100706380417886,
+   "se": 0.09788920091119385,
+   "statistic": 0.6232256800167889,
+   "df": 2.0,
+   "p_adjusted": 1.0
+  }
+ ]
+}

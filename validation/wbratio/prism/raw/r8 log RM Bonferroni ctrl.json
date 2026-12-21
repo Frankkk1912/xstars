@@ -1,0 +1,44 @@
+{
+ "sheet": "r8 log RM Bonferroni ctrl",
+ "data_table": "r8 log",
+ "prism_analysis": "RM one-way ANOVA of r8 log",
+ "prism_version": "11.2.0.337",
+ "settings": {
+  "experimental_design": "REPEATED_MEASURES_ANOVA",
+  "assume_sphericity": false,
+  "comparisons": "CONTROL_VS_ALL",
+  "test": "BONFERRONI_DUNN"
+ },
+ "anova": {
+  "ss": 0.00543488015659401,
+  "df": 2.0,
+  "f": 0.028459647959697944,
+  "gg_epsilon": 0.8781849923297008,
+  "df_numerator": 1.7563699846594016,
+  "df_denominator": 8.781849923297008,
+  "p": 0.960003438501553,
+  "residual_ss": 0.954839667077121
+ },
+ "rows": 6,
+ "method": "Bonferroni-Dunn",
+ "comparisons": [
+  {
+   "a": "Con",
+   "b": "Low",
+   "difference": -0.009678367917286601,
+   "se": 0.19486961688370946,
+   "statistic": 0.04966586414064883,
+   "df": 5.0,
+   "p_adjusted": 1.0
+  },
+  {
+   "a": "Con",
+   "b": "High",
+   "difference": 0.0310560376591672,
+   "se": 0.14133887878870546,
+   "statistic": 0.21972749412845152,
+   "df": 5.0,
+   "p_adjusted": 1.0
+  }
+ ]
+}

@@ -1,0 +1,52 @@
+{
+ "sheet": "r3 ratio t",
+ "data_table": "r3",
+ "prism_analysis": "Ratio paired t test of r3",
+ "prism_version": "11.2.0.337",
+ "settings": {
+  "experimental_design": "RATIO_PAIRED_T_TEST",
+  "use_pratt_method": false,
+  "tails": "P_VALUE_TWO_TAILED"
+ },
+ "results": {
+  "status": "VALID",
+  "ratioPairedTTest": {
+   "status": "VALID",
+   "t": 1.3090237749312907,
+   "df": 5.0,
+   "pValue": {
+    "value": 0.2474555274172049,
+    "level": 0.05,
+    "isSignificant": false,
+    "state": "P_VALUE_EQUAL"
+   }
+  },
+  "ratioOfPairs": {
+   "geometricMeanOfRatios": 0.9438834458239463,
+   "stdDeviationOfLogRatios": 0.046933599076790226,
+   "stdErrorOfLogRatios": 0.01916056158841595,
+   "confidenceIntervalOfGeometricMean": {
+    "lower": 0.8426836695360166,
+    "upper": 1.0572365307506515,
+    "level": 95.0
+   },
+   "rSquared": 0.2552367924398828
+  },
+  "pearsonTest": {
+   "status": "VALID",
+   "r": 0.8708887312012239,
+   "pValue": {
+    "value": 0.011964227631880433,
+    "level": 0.05,
+    "isSignificant": true,
+    "state": "P_VALUE_EQUAL"
+   },
+   "pValueOneTailed": {
+    "value": 0.011964227631880433,
+    "level": 0.05,
+    "isSignificant": true,
+    "state": "P_VALUE_EQUAL"
+   }
+  }
+ }
+}

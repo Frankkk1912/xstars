@@ -2,7 +2,8 @@
 
 Reruns validation/stats/compare.py and compare_prism.py,
 validation/curves/compare_prism.py, validation/letters/compare.py and
-validation/twoway/compare.py and validation/wbratio/compare.py against
+validation/twoway/compare.py and validation/wbratio/compare.py and
+compare_prism.py against
 the reference output kept in git (r_ref.csv, prism/raw). Each script exits
 non-zero when any check fails.
 """
@@ -82,3 +83,10 @@ def test_wb_ratio_tests_match_r(tmp_path: Path) -> None:
                    str(WBRATIO / "r_ref.csv"), str(tmp_path / "comparison.csv")])
     assert result.returncode == 0, result.stdout + result.stderr
     assert "82/82 agree" in result.stdout
+
+
+def test_wb_ratio_tests_match_prism(tmp_path: Path) -> None:
+    result = _run([str(WBRATIO / "compare_prism.py"), str(WBRATIO / "data.csv"),
+                   str(WBRATIO / "prism" / "raw"), str(tmp_path / "comparison.csv")])
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "98 results compared, 0 failed" in result.stdout
