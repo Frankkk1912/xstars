@@ -102,6 +102,20 @@ class LoadingProtocol:
             out.append("match_lowest must be true or false")
         for name in ("buffer_name", "additive_name", "diluent_name"):
             text(name)
+        if not out:
+            # The reagents name columns of the table: they must not be empty
+            # (buffer, diluent), clash with each other or with the fixed ones.
+            fixed = {"sample", "total", "protein", "assay", "stock", "note"}
+            seen: set[str] = set()
+            for name in ("buffer_name", "additive_name", "diluent_name"):
+                key = getattr(self, name).strip().casefold()
+                if not key:
+                    if name != "additive_name":
+                        out.append(f"{name} must not be empty")
+                    continue
+                if key in fixed or key in seen:
+                    out.append(f"{name} '{getattr(self, name).strip()}' would repeat a column name")
+                seen.add(key)
         if not out and self.target == "mass" and self.mass_per_lane / self.lane_volume > 100:
             out.append("mass_per_lane / lane_volume must be at most 100 µg/µL")
         if not out and self._fixed_fraction() >= 1:
@@ -255,7 +269,7 @@ def loading_table(
         if not best:
             raise ValueError("No sample has a concentration inside the standards.")
         # Round down, so the most dilute sample still fits.
-        target = min(target, _floor2(min(best)))
+        target = min(target, _floor_sig(min(best)))
         if target <= 0:
             raise ValueError("The most dilute sample is too dilute to load.")
         notes.append(f"All samples at {target:g} µg/µL, the highest the most dilute sample allows.")
@@ -281,7 +295,7 @@ def loading_table(
             reasons.append("no concentration: dilute less or more and measure again")
         elif target * volume / record["stock"] > room + 10 ** -(decimals + 1):
             reasons.append(
-                f"too dilute: at most {_floor2(record['best']):g} {unit}"
+                f"too dilute: at most {_floor_sig(record['best']):g} {unit}"
             )
         else:
             sample_ul = _round(target * volume / record["stock"], decimals)
@@ -305,9 +319,13 @@ def loading_table(
     return LoadingTable(frame, target, volume, notes)
 
 
-def _floor2(value: float) -> float:
-    """Round down to 2 decimals, ignoring float noise (0.39999999 -> 0.4)."""
-    return math.floor(round(value * 100, 6)) / 100
+def _floor_sig(value: float, digits: int = 3) -> float:
+    """Round down to *digits* significant figures, ignoring float noise
+    (0.39999999 -> 0.4), so a target from it is always reachable."""
+    if value <= 0 or not math.isfinite(value):
+        return 0.0
+    step = 10 ** (math.floor(math.log10(value)) - digits + 1)
+    return float(f"{math.floor(round(value / step, 6)) * step:.{digits}g}")
 
 
 def _finite(value: float, digits: int) -> float | None:

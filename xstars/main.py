@@ -2240,6 +2240,7 @@ def _run_standard_curve_impl(book: Any, *, bca: bool = False) -> None:
     if config is None or config.fit_result is None:
         return
     loading = getattr(config, "loading", None) if bca else None
+    table_made = False
 
     fit = config.fit_result
 
@@ -2313,9 +2314,10 @@ def _run_standard_curve_impl(book: Any, *, bca: bool = False) -> None:
                         [*line, *[None] * (width - len(line))] for line in block
                     ]
                     out_row += len(block) + 1
+                table_made = True
 
     r2_str = f", R²={fit.r_squared:.4f}" if fit.r_squared else ""
-    tool = "BCA loading table made" if loading is not None else "Standard curve fitted"
+    tool = "BCA loading table made" if table_made else "Standard curve fitted"
     book.app.status_bar = f"XSTARS: {tool} ({fit.method}{r2_str})" + (
         f" | {range_note}" if range_note else ""
     )

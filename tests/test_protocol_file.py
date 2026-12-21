@@ -142,3 +142,17 @@ def test_api_loading_table():
         api.loading_table(standards, samples, {"plate": 96})
     with pytest.raises(ValueError):
         api.loading_table(standards, samples, {"dilution_factor": 0})
+
+
+def test_names_that_make_the_same_file_name_keep_their_own_files(tmp_path):
+    for name in ("Lab 3", "Lab-3", "lab 3"):
+        protocol_file.keep(
+            protocol_file.ProtocolFile("bca-loading", name, LoadingProtocol()), tmp_path
+        )
+    assert sorted(p.name for p in protocol_file.saved(folder=tmp_path)) == ["Lab 3", "Lab-3", "lab 3"]
+    # the same name replaces its own file
+    protocol_file.keep(
+        protocol_file.ProtocolFile("bca-loading", "Lab-3", LoadingProtocol(lanes=2)), tmp_path
+    )
+    saved = {p.name: p for p in protocol_file.saved(folder=tmp_path)}
+    assert len(saved) == 3 and saved["Lab-3"].settings.lanes == 2

@@ -80,3 +80,30 @@ def test_choosing_another_protocol_and_keeping_one(dialog):
     dialog._keep(mine)
     assert dialog._protocol_var.get() == "Mine"
     assert dialog._form.read_settings().diluent_name == "RIPA"
+
+
+def test_precise_numbers_open_unchanged(dialog):
+    precise = protocol_file.ProtocolFile(
+        "bca-loading", "Precise", LoadingProtocol(dilution_factor=5.123456789),
+        license="CC-BY-4.0",
+    )
+    dialog._keep(precise)
+    assert dialog.current() is dialog._selected()  # nothing counts as changed
+
+
+def test_changed_protocol_keeps_license_and_suffix_on_long_names(dialog):
+    long_one = protocol_file.ProtocolFile(
+        "bca-loading", "L" * 80, LoadingProtocol(), license="CC-BY-4.0",
+    )
+    dialog._keep(long_one)
+    dialog._form._vars["total_volume"].set("50")
+    changed = dialog.current()
+    assert changed.name.endswith(" (changed)") and len(changed.name) <= 80
+    assert changed.license == "CC-BY-4.0"
+
+
+def test_settings_scroll_on_a_short_screen(dialog, monkeypatch):
+    monkeypatch.setattr(dialog._root, "winfo_screenheight", lambda: 500)
+    dialog._fit_settings()
+    assert int(dialog._canvas.cget("height")) < dialog._form.frame.winfo_reqheight()
+    assert dialog._scroll.winfo_manager() == "pack"

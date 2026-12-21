@@ -66,7 +66,10 @@ class BCADialog:
             self._root.title(TITLE)
         self._build_ui()
         self._root.update_idletasks()
-        self._root.minsize(self._root.winfo_reqwidth(), self._root.winfo_reqheight())
+        self._root.minsize(
+            self._root.winfo_reqwidth(),
+            min(self._root.winfo_reqheight(), self._root.winfo_screenheight() - 80),
+        )
         self._root.grab_set()
         self._root.mainloop()
         return self.result
@@ -138,8 +141,15 @@ class BCADialog:
         # Settings
         settings = ttk.Labelframe(right, text="Settings", padding=8)
         settings.pack(fill="both", expand=True, pady=(8, 0))
-        self._form = ProtocolForm(settings, LoadingProtocol(), on_change=self._on_settings)
-        self._form.frame.pack(fill="both", expand=True)
+        # The settings scroll when the screen is too short for all of them.
+        self._canvas = tk.Canvas(settings, highlightthickness=0, borderwidth=0)
+        scroll = ttk.Scrollbar(settings, orient="vertical", command=self._canvas.yview)
+        self._canvas.configure(yscrollcommand=scroll.set)
+        self._canvas.pack(side="left", fill="both", expand=True)
+        self._scroll = scroll
+        self._form = ProtocolForm(self._canvas, LoadingProtocol(), on_change=self._on_settings)
+        self._canvas.create_window(0, 0, window=self._form.frame, anchor="nw")
+        self._form.frame.bind("<Configure>", lambda _e: self._fit_settings())
 
         # OK / Cancel
         bottom = ttk.Frame(root, padding=10)
@@ -149,6 +159,22 @@ class BCADialog:
 
         last_name, _on = protocol_file.last()
         self._load_protocols(last_name)
+        self._fit_settings()
+
+    def _fit_settings(self) -> None:
+        """Show all settings, or as many as the screen allows with a scrollbar."""
+        form = self._form.frame
+        form.update_idletasks()
+        width, height = form.winfo_reqwidth(), form.winfo_reqheight()
+        root = self._root
+        others = root.winfo_reqheight() - int(self._canvas.cget("height") or 0)
+        room = root.winfo_screenheight() - 120 - max(others, 0)
+        shown = max(min(height, room), 160)
+        self._canvas.configure(width=width, height=shown, scrollregion=(0, 0, width, height))
+        if shown < height:
+            self._scroll.pack(side="right", fill="y")
+        else:
+            self._scroll.pack_forget()
 
     # -- protocols -------------------------------------------------------------
 
@@ -179,8 +205,10 @@ class BCADialog:
         chosen = self._selected()
         if settings.to_settings() == chosen.settings.to_settings():
             return chosen
+        suffix = " (changed)"
         return protocol_file.ProtocolFile(
-            "bca-loading", f"{chosen.name} (changed)"[:80], settings,
+            "bca-loading", chosen.name[: 80 - len(suffix)] + suffix, settings,
+            author=chosen.author, license=chosen.license,
             description="Settings changed in the BCA window",
         )
 
@@ -223,6 +251,7 @@ class BCADialog:
             name="My lab's BCA protocol" if builtin else chosen.name,
             author="" if builtin else chosen.author,
             description="" if builtin else chosen.description,
+            license=chosen.license,
             on_save=self._keep,
         )
 

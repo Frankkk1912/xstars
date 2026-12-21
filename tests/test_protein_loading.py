@@ -150,3 +150,26 @@ def test_settings_round_trip_and_number_types():
     again, unknown = LoadingProtocol.from_settings({**settings, "future": 1})
     assert again.to_settings() == settings
     assert unknown == ["future"]
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"diluent_name": "Sample"},
+        {"buffer_name": "PBS"},  # same as the diluent
+        {"additive_name": " total "},
+        {"buffer_name": "  "},
+        {"diluent_name": ""},
+    ],
+)
+def test_reagent_names_that_would_repeat_a_column_are_refused(changes):
+    assert LoadingProtocol(**changes).problems()
+
+
+def test_match_lowest_reaches_very_dilute_samples(fit):
+    # stock 0.005 µg/µL: best 0.004 µg/µL, below 2 decimals
+    table = loading_table(
+        fit, samples(A=[0.6], B=[0.001]), LoadingProtocol(match_lowest=True)
+    )
+    assert 0 < table.target <= 0.004
+    assert not pd.isna(row(table, "B")["Sample (µL)"])

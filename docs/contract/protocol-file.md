@@ -75,7 +75,10 @@ protocol's name.
 | `diluent_name` | `"PBS"` | text, at most 40 characters |
 | `decimals` | `1` | whole number 0–3: decimals of the volumes |
 
-Buffer and additive together must leave room for the sample.
+Buffer and additive together must leave room for the sample. The reagent
+names become column names, so the buffer and diluent names must not be empty,
+and no two reagents may share a name or use one of the table's own column
+words (Sample, Total, Protein, Assay, Stock, Note).
 
 ### What the table computes
 
@@ -92,7 +95,7 @@ lanes`) and target *c*:
 
 A sample whose stock cannot reach *c* gets no volumes and a note with the
 highest concentration it allows. With `match_lowest`, *c* is the lowest of
-those highest concentrations, rounded down to 2 decimals. Volumes are rounded
+those highest concentrations, rounded down to 3 significant figures. Volumes are rounded
 to `decimals`; the protein column is computed from the rounded sample volume.
 
 ## Checked by

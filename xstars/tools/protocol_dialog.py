@@ -57,6 +57,14 @@ _FOR_TARGET = {
 }
 
 
+def _number_text(value: object) -> str:
+    """A number as short text that reads back to exactly the same value."""
+    if isinstance(value, float):
+        short = f"{value:g}"
+        return short if float(short) == value else repr(value)
+    return str(value)
+
+
 class ProtocolForm:
     """The settings of a loading protocol as fields in *parent*.
 
@@ -104,7 +112,7 @@ class ProtocolForm:
                 if isinstance(kind, dict):
                     self._vars[name].set(kind[value])
                 else:
-                    self._vars[name].set(f"{value:g}" if isinstance(value, float) else str(value))
+                    self._vars[name].set(_number_text(value))
             self._lowest_var.set(bool(settings.match_lowest))
         finally:
             self._quiet = False
@@ -132,10 +140,11 @@ class ProtocolForm:
             if isinstance(kind, dict):
                 values[name] = self._choice(name)
                 continue
-            text = self._vars[name].get().strip()
+            raw = self._vars[name].get()
             if kind == "text":
-                values[name] = text
+                values[name] = raw  # as typed: it is part of the protocol
                 continue
+            text = raw.strip()
             try:
                 number = float(text)
             except ValueError:
@@ -159,12 +168,15 @@ class SaveProtocolDialog:
 
     def __init__(
         self, parent: tk.Misc, settings: LoadingProtocol, *, name: str = "",
-        author: str = "", description: str = "",
+        author: str = "", description: str = "", license: str = "CC0-1.0",
         on_save: Callable[[ProtocolFile], None],
     ) -> None:
         self.settings = settings
+        self.license = license
         self.on_save = on_save
+        self.parent = parent
         self.window = tk.Toplevel(parent)
+        self.window.protocol("WM_DELETE_WINDOW", self._close)
         self.window.title("Save protocol")
         self.window.transient(parent.winfo_toplevel())
         frame = ttk.Frame(self.window, padding=10)
@@ -185,10 +197,19 @@ class SaveProtocolDialog:
         ).grid(row=3, column=0, columnspan=2, sticky="w", pady=(6, 0))
         buttons = ttk.Frame(frame)
         buttons.grid(row=4, column=0, columnspan=2, sticky="e", pady=(10, 0))
-        ttk.Button(buttons, text="Cancel", command=self.window.destroy).pack(side="right", padx=4)
+        ttk.Button(buttons, text="Cancel", command=self._close).pack(side="right", padx=4)
         ttk.Button(buttons, text="Save", command=self._on_save).pack(side="right", padx=4)
         frame.columnconfigure(1, weight=1)
         self.window.grab_set()
+
+    def _close(self) -> None:
+        """Close and give the grab back, so the BCA window stays modal."""
+        self.window.grab_release()
+        self.window.destroy()
+        try:
+            self.parent.winfo_toplevel().grab_set()
+        except tk.TclError:
+            pass
 
     def read(self) -> ProtocolFile:
         name = self._vars["name"].get().strip()
@@ -198,6 +219,7 @@ class SaveProtocolDialog:
             "bca-loading", name[:80], self.settings,
             author=self._vars["author"].get().strip()[:80],
             description=self._vars["description"].get().strip()[:1000],
+            license=self.license,
         )
 
     def _on_save(self) -> None:
@@ -206,5 +228,5 @@ class SaveProtocolDialog:
         except ValueError as exc:
             messagebox.showerror("Save protocol", str(exc), parent=self.window)
             return
+        self._close()
         self.on_save(protocol)
-        self.window.destroy()

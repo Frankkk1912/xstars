@@ -184,10 +184,29 @@ def saved(kind: str = "bca-loading", folder: Path | None = None) -> list[Protoco
 
 
 def keep(protocol: ProtocolFile, folder: Path | None = None) -> Path:
-    """Save *protocol* among this computer's protocols (replacing one of the same name)."""
+    """Save *protocol* among this computer's protocols.
+
+    A protocol with the same name is replaced. Different names that make
+    the same file name ("Lab 3" and "Lab-3", or names that differ only in
+    case on a case-insensitive disk) get files of their own.
+    """
     folder = folder or PROTOCOL_DIR
     folder.mkdir(parents=True, exist_ok=True)
-    return write(protocol, folder / file_name(protocol.name))
+    taken: dict[str, Path] = {}  # file name, casefolded -> path
+    for path in folder.glob("*" + SUFFIX):
+        taken[path.name.casefold()] = path
+    stem = file_name(protocol.name)[: -len(SUFFIX)]
+    for number in range(1, 1000):
+        name = stem + (f"-{number}" if number > 1 else "") + SUFFIX
+        existing = taken.get(name.casefold())
+        if existing is None:
+            return write(protocol, folder / name)
+        try:
+            if read(existing).name == protocol.name:
+                return write(protocol, existing)
+        except (OSError, ValueError):
+            return write(protocol, existing)  # an unreadable file is replaced
+    raise ValueError("Too many protocols with similar names.")
 
 
 def available(kind: str = "bca-loading", folder: Path | None = None) -> list[ProtocolFile]:
