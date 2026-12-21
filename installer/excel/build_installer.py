@@ -90,7 +90,7 @@ def build_pyinstaller() -> None:
 
 # ── Step 2: Build .xlam ─────────────────────────────────────────────────
 
-def build_xlam_win() -> None:
+def build_xlam_win(xlam_path: Path = XLAM_PATH, callbacks_path: Path | None = None) -> None:
     """Create XSTARS.xlam on Windows via Excel COM.
 
     The generated .xlam is a build artifact (gitignored): it embeds the
@@ -104,12 +104,12 @@ def build_xlam_win() -> None:
 
     import xlwings as xw
 
-    if XLAM_PATH.exists():
+    if xlam_path.exists():
         try:
-            XLAM_PATH.unlink()
+            xlam_path.unlink()
         except PermissionError:
             print(
-                f"ERROR: Cannot overwrite {XLAM_PATH} — close it in Excel first.",
+                f"ERROR: Cannot overwrite {xlam_path} — close it in Excel first.",
                 file=sys.stderr,
             )
             sys.exit(1)
@@ -121,7 +121,7 @@ def build_xlam_win() -> None:
         proj = wb.api.VBProject
 
         # Import RibbonCallbacks module (uses Shell, no xlwings.bas dependency)
-        callbacks_path = RIBBON_DIR / "ribbon_callbacks_installed.bas"
+        callbacks_path = callbacks_path or RIBBON_DIR / "ribbon_callbacks_installed.bas"
         for comp in list(proj.VBComponents):
             if comp.Name == "RibbonCallbacks":
                 proj.VBComponents.Remove(comp)
@@ -129,7 +129,7 @@ def build_xlam_win() -> None:
         proj.VBComponents.Import(str(callbacks_path))
 
         # Save as .xlam (FileFormat 55 = xlOpenXMLAddIn)
-        wb.api.SaveAs(str(XLAM_PATH), 55)
+        wb.api.SaveAs(str(xlam_path), 55)
         wb.close()
     except Exception as exc:
         print(f"ERROR creating xlam: {exc}", file=sys.stderr)
@@ -145,8 +145,8 @@ def build_xlam_win() -> None:
     finally:
         app.quit()
 
-    _inject_ribbon_xml(XLAM_PATH)
-    print(f"OK: {XLAM_PATH}")
+    _inject_ribbon_xml(xlam_path)
+    print(f"OK: {xlam_path}")
 
 
 def _inject_ribbon_xml(xlam_path: Path) -> None:

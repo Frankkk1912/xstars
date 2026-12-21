@@ -104,6 +104,7 @@ a = Analysis(
         "xstars.ui_dialog",
         "xstars.artifacts",
         "xstars.error_log",
+        "xstars.store_setup",
         "xstars.wps_service",
         "xstars.application",
         "xstars.application.analysis",
