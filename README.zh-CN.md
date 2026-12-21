@@ -85,11 +85,14 @@
 | GraphPad Prism 11.2，双因素 ANOVA（1.8 起） | 624 项平方和、F、t、P 值和行均值 | 全部一致 |
 | R 4.3（car、emmeans、multcompView），双因素 ANOVA | 765 项平方和、F、p 值和字母 | 全部一致 |
 | R 4.3（multcompView），字母标记 | 312 种显著性组合 | 全部一致 |
+| GraphPad Prism 11.2，配对 Western blot 比值（1.8 起） | 98 项 t、F、epsilon 和 P 值（49 项，两种归一化各核一次） | 全部一致 |
+| R 4.3（car），配对 Western blot 比值 | 82 项 t、F、epsilon、P 值和 Friedman 统计量（41 项，两种归一化各核一次） | 全部一致 |
 
 - **对照范围：** Welch t 检验、Student t 检验和配对 t 检验；Mann-Whitney 和 Wilcoxon；Welch ANOVA 加 Games-Howell 或 Dunnett T3；单因素 ANOVA 加 Tukey、Dunnett、Holm-Šídák 或 Bonferroni；Kruskal-Wallis 加 Dunn；重复测量 ANOVA（Geisser-Greenhouse）加配对 t 检验；Friedman 加 Dunn。
 - **精确 p 值：** 与 Prism 一样，小样本的 Mann-Whitney、Wilcoxon、Kruskal-Wallis 和 Friedman 计算精确 p 值（有结也算），样本量上限与 Prism 相同，结果中注明 p 值是精确的还是近似的。
 - **实验预设：** CCK-8 的 IC50 曲线和 ELISA 的 4PL 标准曲线（含 0 标准品）与 Prism 的差别在 2e-8 以内，IC50 的 95% CI（profile likelihood，Prism 的默认区间）在 1e-12 以内。XSTARS 同时给出曲线穿过 50 % 的浓度（Prism 的 absolute IC50）和曲线中点（Prism 常用的 relative IC50）（[validation/curves](validation/curves/README.md)）。倍数变化和 ΔΔCt 有测试覆盖。
 - **双因素 ANOVA（1.8 起）：** Type III 平方和、每簇内用合并误差做的比较（Tukey、Dunnett、Holm-Šídák、Bonferroni）、按估计边际均值做的簇间比较，以及两套字母，在平衡和不平衡设计上都与 R 一致（[validation/twoway](validation/twoway/README.md)、[validation/letters](validation/letters/README.md)）。GraphPad Prism 11.2 在同样的数据上给出相同的方差分析表、比较结果和行均值。只有两列时每簇只有一个比较，XSTARS 把所有簇的比较当作一个族一起校正（Šídák），与 Prism 的做法相同（[详见](validation/twoway/README.md#against-graphpad-prism)）。
+- **配对 Western blot（1.8 起）：** 一张膜一个实验时，比值配对 t 检验、对数比值上的重复测量 ANOVA 以及与对照的比较，无论每行除以本行对照还是除以对照均值，都与 Prism 和 R 一致。包括 a b c d 跑在 3 张膜上（膜数少于组数）的情况：R 的 car 给不出 Geisser-Greenhouse 校正，Prism 能给，结果相同（[validation/wbratio](validation/wbratio/README.md)）。
 - **自行复核：** 数据、脚本、R 和 Prism 的输出以及容差见 [validation/stats](validation/stats/README.md) 和 [validation/curves](validation/curves/README.md)；测试套件会重新运行全部对照。
 
 ---
