@@ -1144,6 +1144,24 @@ def plot_standard_curve(
     return fit, figure
 
 
+def loading_blocks(protocol: Any, table: Any) -> list[list[list[Any]]]:
+    """The protein loading table as blocks of rows, written one under another.
+
+    *protocol* is a ``xstars.protocol_file.ProtocolFile``, *table* the
+    ``LoadingTable`` computed with its settings.
+    """
+    settings = protocol.settings
+    head = [
+        ["Protein Loading"],
+        ["Protocol", protocol.name],
+        ["Protocol code", protocol.code()],
+        ["Aim", settings.describe()],
+        ["Each sample", f"{table.target:g} µg/µL in {table.volume:g} µL"],
+    ]
+    head += [["Note", note] for note in table.notes]
+    return [head, table.values()]
+
+
 def standard_curve_selection(
     payload: SelectionPayload,
     config: PrismConfig,
@@ -1152,6 +1170,7 @@ def standard_curve_selection(
     image_name: str = "XSTARS_StdCurve_1",
     fit_result: CurveFitResult | None = None,
     sample_payload: SelectionPayload | None = None,
+    loading: Any = None,
 ) -> StandardCurveResult:
     """Fit a standard curve and optionally back-calculate a sample selection."""
     frame = DataHandler.from_selection_payload(payload)
@@ -1188,6 +1207,17 @@ def standard_curve_selection(
             ]
         )
         current_row += len(calculated) + 3
+        if loading is not None:
+            from ..tools.protein_loading import loading_table
+
+            table = loading_table(fit, samples, loading.settings)
+            for block in loading_blocks(loading, table):
+                width = max(len(line) for line in block)
+                block = [[*line, *[None] * (width - len(line))] for line in block]
+                tables.append(
+                    TableWriteback(start_cell=cell_to_a1(current_row, column), values=block)
+                )
+                current_row += len(block) + 1
     plan = WritebackPlan(
         tables=tables,
         images=[
@@ -1201,6 +1231,7 @@ def standard_curve_selection(
         status_message=(
             f"XSTARS: Standard curve fitted ({fit.method})"
             + ("; samples back-calculated" if sample_payload is not None else "")
+            + ("; loading table made" if sample_payload is not None and loading is not None else "")
             + (f" | {calculation.note(statistics=False)}" if calculation and calculation.outside else "")
         ),
     )

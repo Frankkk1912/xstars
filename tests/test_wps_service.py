@@ -846,6 +846,70 @@ def test_worker_standard_curve_stages_dialog_before_optional_sample(tmp_path):
     ]
 
 
+def test_worker_standard_curve_carries_loading_protocol_to_execute(tmp_path):
+    worker = import_module("xstars.application.worker")
+    curve = import_module("xstars.tools.standard_curve")
+    protocol_file = import_module("xstars.protocol_file")
+    np = import_module("numpy")
+    standard = {
+        "version": SCHEMA_VERSION,
+        "values": [[0, 0.5, 1], [0.1, 0.5, 0.9], [0.1, 0.5, 0.9]],
+        "address": "A1:C3",
+        "sheet": "BCA",
+    }
+    fit = curve.fit_standard_curve(
+        np.array([0, 0.5, 1], dtype=float), np.array([0.1, 0.5, 0.9]), "linear"
+    )
+    protocol = protocol_file.builtin()[0]
+    configure = {
+        "version": SCHEMA_VERSION,
+        "command": "run_standard_curve",
+        "selection": standard,
+        "stage": "configure",
+        "config": {},
+        "cancelPath": str((tmp_path / "cancel").resolve()),
+    }
+    with mock.patch.object(worker.PrismConfig, "load", return_value=PrismConfig()):
+        configured = worker.execute_request(
+            configure,
+            tmp_path,
+            standard_dialog=lambda _selection, _config: (fit, True, protocol),
+        )
+    assert configured["continuation"]["loadingProtocol"] == protocol.payload()
+    # The continuation goes through JSON on its way back from WPS.
+    continuation = json.loads(json.dumps(configured["continuation"]))
+
+    execute = dict(configure)
+    execute.update(
+        {
+            "stage": "execute",
+            "curveOptions": continuation,
+            "sampleSelection": {
+                "version": SCHEMA_VERSION,
+                "values": [["Ctrl", "KO"], [0.58, 0.18], [0.58, 0.18]],
+                "address": "E1:F3",
+                "sheet": "BCA",
+            },
+        }
+    )
+    fake_export = SimpleNamespace(
+        new_picture_id=lambda: "XSTARS_20261221_abcdef123456",
+        persist_render_payload=mock.Mock(),
+    )
+    with (
+        mock.patch.object(worker.PrismConfig, "load", return_value=PrismConfig()),
+        mock.patch.object(worker, "import_module", return_value=fake_export),
+    ):
+        executed = worker.execute_request(
+            execute,
+            tmp_path,
+            standard_dialog=mock.Mock(side_effect=AssertionError("dialog reopened")),
+        )
+    tables = executed["writebackPlan"]["tables"]
+    assert tables[4]["values"][0][0] == "Protein Loading"
+    assert tables[5]["values"][1][0] == "Ctrl"
+
+
 def test_worker_standard_curve_dialog_choice_controls_back_calculation(tmp_path):
     worker = import_module("xstars.application.worker")
     curve = import_module("xstars.tools.standard_curve")

@@ -193,6 +193,13 @@ Built-in workflows for common lab assays — no manual calculation needed:
 - Sample concentration back-calculation. Samples outside the standards are shown as `<low` or `>high` instead of being extrapolated, and are left out of the statistics
 - Supports manual parameter input for existing curves
 
+🧪 **BCA protein loading** (Standard Curve tool, from 1.8)
+
+- After back-calculating a BCA or Bradford plate, the Standard Curve tool can also write a loading table: how many µL of each sample, loading buffer, an optional reducing agent and diluent to mix so that every sample carries the same protein
+- Load to a final concentration in a set volume (for example 2 µg/µL in 100 µL) or a mass per lane (for example 30 µg in 15 µL); standards in mg/mL or µg/mL; any buffer strength (5×, 4×, 6×) and diluent (PBS, RIPA, water)
+- Samples too dilute to reach the target are flagged with the highest concentration they allow; one switch brings every sample to what the most dilute one allows
+- A lab's habits are a **protocol file** (`.xstars-protocol.json`, settings only, no data): edit, export, import and share it. Results name the protocol and its short code so others can repeat the calculation ([format](docs/contract/protocol-file.md))
+
 ### 🔬 Western Blot — Band quantification to fold change
 
 ![Western Blot Demo](assets/wb.gif)

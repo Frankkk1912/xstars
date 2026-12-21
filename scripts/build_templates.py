@@ -436,6 +436,33 @@ def _sheets() -> list[Sheet]:
     )
     sheets.append(Sheet("Standard Curve", "Any standard curve, without "
                         "comparing groups.", [curve, samples]))
+
+    # BCA protein loading (1.8). Synthetic plate: BSA standards in mg/mL,
+    # samples diluted 5x and read in duplicate; Sample_6 is too dilute for
+    # 2 µg/µL in 100 µL, so its row shows what it can reach instead.
+    bca_std = Block(
+        "BSA standards (mg/mL)",
+        ["1. Select the standards → Tools → Standard Curve.",
+         "2. Tick back-calculation and 'Make a loading table'.",
+         "3. Pick a protocol (built-in: 2 µg/µL in 100 µL, 5× buffer, PBS).",
+         "4. When asked, select the sample OD table on the right."],
+        [0, 0.125, 0.25, 0.5, 0.75, 1, 1.5, 2],
+        [[0.095, 0.188, 0.276, 0.441, 0.594, 0.732, 0.975, 1.180],
+         [0.101, 0.182, 0.284, 0.452, 0.587, 0.741, 0.962, 1.195]],
+        new=True,
+    )
+    bca_samples = Block(
+        "Sample OD (diluted 5x, 2 wells each)",
+        ["The loading table says how many µL of sample,",
+         "loading buffer and PBS to mix for each sample.",
+         "Edit… / Export… keep and share your lab's protocol."],
+        ["Sample_1", "Sample_2", "Sample_3", "Sample_4", "Sample_5", "Sample_6"],
+        [[0.612, 0.655, 0.580, 0.701, 0.534, 0.241],
+         [0.598, 0.671, 0.592, 0.688, 0.546, 0.236]],
+        new=True,
+    )
+    sheets.append(Sheet("BCA", "BCA protein assay: equal protein for every "
+                        "Western blot lane.", [bca_std, bca_samples], new=True))
     return sheets
 
 
@@ -454,9 +481,10 @@ RIBBON = [
     ("Tools", "Transform Only", False,
      "Writes the processed values without a figure.",
      "只写出处理后的数值，不画图。"),
-    ("Tools", "Standard Curve", False,
-     "Fits a 4PL or linear curve and back-calculates samples.",
-     "拟合 4PL 或线性标准曲线并反算样本浓度。"),
+    ("Tools", "Standard Curve", True,
+     ("Fits a 4PL or linear curve and back-calculates samples; for a BCA plate "
+      "it also writes the loading table."),
+     "拟合 4PL 或线性标准曲线并反算样本浓度；BCA 板还能接着出上样表。"),
     ("Tools", "Data Check", True,
      "Lists groups or rows that may be the same numbers entered twice.",
      "查找可能录了两次的组或行（数据查重）。"),
@@ -502,6 +530,8 @@ SHEET_GUIDE = {
                   "只要 WB、qPCR 的处理结果，不画图。"),
     "Standard Curve": ("Any standard curve and back-calculation.",
                        "任意标准曲线与反算。"),
+    "BCA": ("Protein assay to a loading table: equal protein in every lane.",
+            "BCA 蛋白定量到上样表：每个泳道的蛋白量一致。"),
 }
 
 STATISTICS = [

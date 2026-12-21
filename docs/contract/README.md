@@ -12,6 +12,7 @@ breaking the link silently.
 | Figure back to its workbook (`xstars verify`) | [verify.md](verify.md) | `tests/test_verify.py` |
 | Public API `xstars.api` (stable in 1.x) | [public-api.md](public-api.md) | `xstars/contract/analysis_cases.json` |
 | Data check (rule `xstars-check-1`) | [data-check.md](data-check.md) | `tests/data/integrity_cases.json` |
+| Protocol file (`xstars-protocol` 1) | [protocol-file.md](protocol-file.md) | `tests/test_protocol_file.py` |
 | Style file (internal draft, no promise) | [style-file-draft.md](style-file-draft.md) | `tests/test_style_file.py` |
 
 ## Checking

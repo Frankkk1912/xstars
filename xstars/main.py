@@ -2278,6 +2278,16 @@ def _run_standard_curve_impl(book: Any) -> None:
                 "Back-Calculated Concentrations",
             )
             range_note = calculation.note(statistics=False)
+            if getattr(config, "loading", None) is not None:
+                from .tools.protein_loading import loading_table
+
+                table = loading_table(fit, sample_df, config.loading.settings)
+                for block in _application_analysis.loading_blocks(config.loading, table):
+                    width = max(len(line) for line in block)
+                    sheet.range((out_row, out_col)).value = [
+                        [*line, *[None] * (width - len(line))] for line in block
+                    ]
+                    out_row += len(block) + 1
 
     r2_str = f", R²={fit.r_squared:.4f}" if fit.r_squared else ""
     book.app.status_bar = f"XSTARS: Standard curve fitted ({fit.method}{r2_str})" + (

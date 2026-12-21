@@ -357,7 +357,7 @@ def _standard_curve_dialog(
     ).show()
     if chosen is None or chosen.fit_result is None:
         raise WorkerCancelled("standard curve dialog cancelled")
-    return chosen.fit_result, bool(chosen.back_calculate)
+    return chosen.fit_result, bool(chosen.back_calculate), chosen.loading
 
 
 _EXPORT_FILETYPES: dict[str, list[tuple[str, str]]] = {
@@ -668,7 +668,7 @@ def execute_request(
         [SelectionPayload, PrismConfig], tuple[PrismConfig, TransformOptions]
     ] = _transform_dialog,
     standard_dialog: Callable[
-        [SelectionPayload, PrismConfig], tuple[Any, bool]
+        [SelectionPayload, PrismConfig], tuple[Any, ...]
     ] = _standard_curve_dialog,
     elisa_dialog: Callable[
         [SelectionPayload, PrismConfig], tuple[PrismConfig, Any, bool]
@@ -805,6 +805,7 @@ def execute_request(
     transform_options = TransformOptions()
     selected_fit = None
     back_calculate_samples = False
+    loading = None  # a protein loading protocol (standard curve tool, from 1.8)
     show_fit_curve = False
     stage = request.get("stage")
     if command in _DIALOG_COMMANDS:
@@ -827,11 +828,13 @@ def execute_request(
     elif command is Command.STANDARD_CURVE and stage == "configure":
         if selection is None:
             raise WorkerCancelled("no data selection")
-        selected_fit, back_calculate_samples = standard_dialog(selection, config)
+        selected_fit, back_calculate_samples, *chosen = standard_dialog(selection, config)
         _check_cancelled(cancel_path)
+        loading = chosen[0] if chosen else None
         continuation = StandardCurveOptions(
             fit_method=selected_fit.method,
             back_calculate=back_calculate_samples,
+            loading_protocol=loading.payload() if loading is not None else None,
         )
         return _success(
             command,
@@ -847,10 +850,12 @@ def execute_request(
         curve_options = StandardCurveOptions.from_dict(raw_options)
         config.preset_elisa_fit_method = curve_options.fit_method
         back_calculate_samples = curve_options.back_calculate
+        loading = curve_options.loading()
     elif command is Command.STANDARD_CURVE:
         if selection is None:
             raise WorkerCancelled("no data selection")
-        selected_fit, back_calculate_samples = standard_dialog(selection, config)
+        selected_fit, back_calculate_samples, *chosen = standard_dialog(selection, config)
+        loading = chosen[0] if chosen else None
     elif command is Command.ELISA:
         if selection is None:
             raise WorkerCancelled("no data selection")
@@ -901,6 +906,7 @@ def execute_request(
             output_start_cell=output_start,
             fit_result=selected_fit,
             sample_payload=sample,
+            loading=loading,
         )
         return _finalize_analysis(
             command, result, config, artifact_path, renderer="standard_curve"
