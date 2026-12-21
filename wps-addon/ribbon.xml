@@ -20,6 +20,7 @@
                 <group id="xstarsToolsGroup" label="Tools">
                     <button id="xstarsTransform" label="Transform Only" screentip="只做数据转换，不出图" onAction="OnAction" getImage="GetImage" size="large"/>
                     <button id="xstarsStandardCurve" label="Standard Curve" screentip="拟合标准曲线并反算" onAction="OnAction" getImage="GetImage" size="large"/>
+                    <button id="xstarsBCA" label="&#8203;&#160;&#160;&#160;&#160;&#160;BCA&#160;&#160;&#160;&#160;&#160;&#8203;" screentip="BCA 蛋白定量 → 样本浓度与上样表（每个样本取多少 µL）" onAction="OnAction" getImage="GetImage" size="large"/>
                     <button id="xstarsDataCheck" label="Data Check" screentip="检查选中的数据里有没有重复录入的组或数值（不改数据）" onAction="OnAction" getImage="GetImage" size="large"/>
                     <button id="xstarsExport" label="Export Image" screentip="重渲染 XSTARS 图或导出选中图片" onAction="OnAction" getImage="GetImage" size="large"/>
                 </group>

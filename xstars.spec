@@ -122,6 +122,7 @@ a = Analysis(
         "xstars.tools.standard_curve_dialog",
         "xstars.tools.protein_loading",
         "xstars.tools.protocol_dialog",
+        "xstars.tools.bca_dialog",
         "xstars.protocol_file",
     ],
     hookspath=[],

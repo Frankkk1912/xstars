@@ -371,6 +371,55 @@ test("Standard Curve uses two Type=8 selections and sends samples for optional b
   });
 });
 
+test("BCA runs the staged curve flow and passes the loading protocol through", async () => {
+  const host = makeHost();
+  const ranges = [
+    {
+      Address: () => "$A$1:$C$3",
+      Rows: { Count: 3 },
+      Columns: { Count: 3 },
+      Value2: [[0, 0.5, 1], [0.1, 0.5, 0.9], [0.1, 0.5, 0.9]],
+      Worksheet: host.application.ActiveSheet,
+    },
+    {
+      Address: () => "$E$1:$F$3",
+      Rows: { Count: 3 },
+      Columns: { Count: 2 },
+      Value2: [["Ctrl", "KO"], [0.58, 0.18], [0.58, 0.18]],
+      Worksheet: host.application.ActiveSheet,
+    },
+  ];
+  host.application.InputBox = () => ranges.shift();
+  const protocol = { format: "xstars-protocol", version: 1, kind: "bca-loading", name: "X", settings: {} };
+  const commandBodies = [];
+  const { context } = loadAddin((url, init) => {
+    if (url.endsWith("/health")) {
+      return jsonResponse({ ok: true, service: "xstars-wps-service", port: 3892 });
+    }
+    const body = JSON.parse(init.body);
+    commandBodies.push(body);
+    if (body.stage === "configure") {
+      return jsonResponse({
+        ok: true,
+        continuation: { fitMethod: "four_pl", backCalculate: true, loadingProtocol: protocol },
+        writebackPlan: { version: "1.0", tables: [], images: [], statusMessage: "configured" },
+      });
+    }
+    return jsonResponse({
+      ok: true,
+      writebackPlan: { version: "1.0", tables: [], images: [], statusMessage: "done" },
+    });
+  }, host.application);
+
+  const result = await context.window.XstarsWpsAddin.runStandardCurve("run_bca");
+
+  assert.equal(result.response.ok, true);
+  assert.deepEqual(commandBodies.map((body) => body.command), ["run_bca", "run_bca"]);
+  assert.deepEqual(commandBodies.map((body) => body.stage), ["configure", "execute"]);
+  assert.deepEqual(JSON.parse(JSON.stringify(commandBodies[1].curveOptions.loadingProtocol)), protocol);
+  assert.equal(commandBodies[1].sampleSelection.address, "$E$1:$F$3");
+});
+
 test("Standard Curve sample-selection cancellation sends no execute-stage request", async () => {
   const host = makeHost();
   let prompts = 0;

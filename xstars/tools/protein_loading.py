@@ -1,7 +1,7 @@
 """Protein loading table from a BCA (or Bradford) assay, from 1.8.
 
-The standard curve tool fits the standards and back-calculates the sample
-wells. This module turns those concentrations into what to pipette so that
+The BCA tool (ribbon: Tools → BCA) fits the standards and back-calculates
+the sample wells. This module turns those concentrations into what to pipette so that
 every sample is loaded at the same protein concentration: sample, loading
 buffer, an optional additive (a reducing agent) and diluent.
 

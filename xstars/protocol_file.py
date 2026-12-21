@@ -198,13 +198,13 @@ def available(kind: str = "bca-loading", folder: Path | None = None) -> list[Pro
     return list(by_name.values())
 
 
-# -- what the standard curve tool used last ------------------------------------
+# -- what the BCA tool used last ------------------------------------------------
 
 LAST_PATH = Path.home() / ".xstars" / "last_loading.json"
 
 
 def remember(name: str, enabled: bool, path: Path | None = None) -> None:
-    """Remember the protocol last chosen in the standard curve tool."""
+    """Remember the protocol last chosen in the BCA tool."""
     path = path or LAST_PATH
     try:
         path.parent.mkdir(parents=True, exist_ok=True)

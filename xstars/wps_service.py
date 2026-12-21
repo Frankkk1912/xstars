@@ -44,8 +44,10 @@ _SELECTION_COMMANDS = {
     Command.ELISA,
     Command.TRANSFORM_ONLY,
     Command.STANDARD_CURVE,
+    Command.BCA,
     Command.DATA_CHECK,
 }
+_CURVE_COMMANDS = {Command.STANDARD_CURVE, Command.BCA}
 
 
 class WorkerFailure(RuntimeError):
@@ -673,12 +675,12 @@ class WPSRequestHandler(BaseHTTPRequestHandler):
             ("selection" in payload and command not in _SELECTION_COMMANDS)
             or (
                 "sampleSelection" in payload
-                and command not in {Command.ELISA, Command.STANDARD_CURVE}
+                and command not in {Command.ELISA, *_CURVE_COMMANDS}
             )
             or ("export" in payload and command is not Command.EXPORT)
             or (
                 ("stage" in payload or "curveOptions" in payload)
-                and command is not Command.STANDARD_CURVE
+                and command not in _CURVE_COMMANDS
             )
         ):
             self._send_error(
@@ -715,7 +717,7 @@ class WPSRequestHandler(BaseHTTPRequestHandler):
             except ContractError as exc:
                 self._send_error(400, exc.code, str(exc))
                 return None
-        if command is Command.STANDARD_CURVE and "stage" in payload:
+        if command in _CURVE_COMMANDS and "stage" in payload:
             stage = payload.get("stage")
             if stage not in {"configure", "execute"}:
                 self._send_error(
@@ -754,7 +756,7 @@ class WPSRequestHandler(BaseHTTPRequestHandler):
             )
             return None
         if (
-            command in {Command.ELISA, Command.STANDARD_CURVE}
+            command in {Command.ELISA, *_CURVE_COMMANDS}
             and "sampleSelection" in payload
         ):
             sample_data = payload.get("sampleSelection")

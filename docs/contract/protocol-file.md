@@ -6,7 +6,7 @@ and used again. It holds **settings only**: no data, no formulas, no code.
 Opening one never runs anything.
 
 The first kind is `bca-loading`: how a BCA (or Bradford) plate becomes a
-protein loading table in the Standard Curve tool. Later presets, and the 2.0
+protein loading table in the BCA tool (ribbon: Tools → BCA). Later presets, and the 2.0
 style files, are meant to use the same envelope with their own `kind`.
 
 ## File
@@ -97,4 +97,5 @@ to `decimals`; the protein column is computed from the rounded sample volume.
 
 ## Checked by
 
-`tests/test_protocol_file.py` and `tests/test_protein_loading.py`.
+`tests/test_protocol_file.py`, `tests/test_protein_loading.py` and
+`tests/test_bca_dialog.py`.

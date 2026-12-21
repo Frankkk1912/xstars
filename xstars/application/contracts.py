@@ -36,6 +36,7 @@ class Command(str, Enum):
     ELISA = "run_elisa"
     TRANSFORM_ONLY = "run_transform_only"
     STANDARD_CURVE = "run_standard_curve"
+    BCA = "run_bca"  # from 1.8: standard curve + protein loading table
     EXPORT = "run_export"
     RESET_SETTINGS = "run_reset_settings"
     ABOUT = "run_about"

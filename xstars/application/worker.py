@@ -340,6 +340,22 @@ def _transform_dialog(
     return chosen, TransformOptions(bool(getattr(chosen, "_include_stats", False)))
 
 
+def _bca_dialog(selection: SelectionPayload, _config: PrismConfig) -> tuple[Any, bool, Any]:
+    """The BCA tool's window: (fit, True, loading protocol)."""
+    _require_main_thread_dialog()
+    from ..tools.bca_dialog import BCADialog
+    from ..tools.standard_curve import wide_to_conc_od
+
+    frame = DataHandler.from_selection_payload(selection)
+    conc, od = wide_to_conc_od(frame)
+    chosen = BCADialog(
+        conc, od, DataHandler.group_names(frame), DataHandler.group_sizes(frame)
+    ).show()
+    if chosen is None or chosen.fit_result is None:
+        raise WorkerCancelled("BCA dialog cancelled")
+    return chosen.fit_result, True, chosen.loading
+
+
 def _standard_curve_dialog(
     selection: SelectionPayload, _config: PrismConfig
 ) -> tuple[Any, bool]:
@@ -357,7 +373,7 @@ def _standard_curve_dialog(
     ).show()
     if chosen is None or chosen.fit_result is None:
         raise WorkerCancelled("standard curve dialog cancelled")
-    return chosen.fit_result, bool(chosen.back_calculate), chosen.loading
+    return chosen.fit_result, bool(chosen.back_calculate)
 
 
 _EXPORT_FILETYPES: dict[str, list[tuple[str, str]]] = {
@@ -455,8 +471,10 @@ _SELECTION_COMMANDS = {
     Command.CCK8,
     Command.TRANSFORM_ONLY,
     Command.STANDARD_CURVE,
+    Command.BCA,
     Command.ELISA,
 }
+_CURVE_COMMANDS = {Command.STANDARD_CURVE, Command.BCA}
 _DIALOG_COMMANDS = {
     Command.RUN,
     Command.WB,
@@ -670,6 +688,9 @@ def execute_request(
     standard_dialog: Callable[
         [SelectionPayload, PrismConfig], tuple[Any, ...]
     ] = _standard_curve_dialog,
+    bca_dialog: Callable[
+        [SelectionPayload, PrismConfig], tuple[Any, ...]
+    ] = _bca_dialog,
     elisa_dialog: Callable[
         [SelectionPayload, PrismConfig], tuple[PrismConfig, Any, bool]
     ] = _elisa_dialog,
@@ -825,10 +846,11 @@ def execute_request(
         if selection is None:
             raise WorkerCancelled("no data selection")
         config, transform_options = transform_dialog(selection, config)
-    elif command is Command.STANDARD_CURVE and stage == "configure":
+    elif command in _CURVE_COMMANDS and stage == "configure":
         if selection is None:
             raise WorkerCancelled("no data selection")
-        selected_fit, back_calculate_samples, *chosen = standard_dialog(selection, config)
+        curve_dialog = bca_dialog if command is Command.BCA else standard_dialog
+        selected_fit, back_calculate_samples, *chosen = curve_dialog(selection, config)
         _check_cancelled(cancel_path)
         loading = chosen[0] if chosen else None
         continuation = StandardCurveOptions(
@@ -838,10 +860,12 @@ def execute_request(
         )
         return _success(
             command,
-            WritebackPlan(status_message="XSTARS: Standard Curve 设置已确认"),
+            WritebackPlan(
+                status_message=f"XSTARS: {'BCA' if command is Command.BCA else 'Standard Curve'} 设置已确认"
+            ),
             continuation=continuation.to_dict(),
         )
-    elif command is Command.STANDARD_CURVE and stage == "execute":
+    elif command in _CURVE_COMMANDS and stage == "execute":
         raw_options = request.get("curveOptions")
         if not isinstance(raw_options, Mapping):
             raise ContractError(
@@ -851,10 +875,11 @@ def execute_request(
         config.preset_elisa_fit_method = curve_options.fit_method
         back_calculate_samples = curve_options.back_calculate
         loading = curve_options.loading()
-    elif command is Command.STANDARD_CURVE:
+    elif command in _CURVE_COMMANDS:
         if selection is None:
             raise WorkerCancelled("no data selection")
-        selected_fit, back_calculate_samples, *chosen = standard_dialog(selection, config)
+        curve_dialog = bca_dialog if command is Command.BCA else standard_dialog
+        selected_fit, back_calculate_samples, *chosen = curve_dialog(selection, config)
         loading = chosen[0] if chosen else None
     elif command is Command.ELISA:
         if selection is None:
@@ -889,7 +914,14 @@ def execute_request(
             "；高分辨率图片请使用 Ribbon 的 Export 按钮"
         )
         return _success(command, transformed.writeback_plan)
-    if command is Command.STANDARD_CURVE:
+    if command is Command.BCA:
+        if loading is None or not back_calculate_samples:
+            raise ContractError(
+                ErrorCode.INVALID_REQUEST, "BCA needs a loading protocol and the samples"
+            )
+    else:
+        loading = None  # only the BCA tool makes a loading table
+    if command in _CURVE_COMMANDS:
         config.export_path = ""
         sample = None
         if back_calculate_samples:

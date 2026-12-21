@@ -55,6 +55,12 @@
                   imageMso="GroupChartAnalysis"
                   screentip="Fit standard curve and back-calculate sample concentrations"
                   onAction="RibbonCallbacks.RunStandardCurve"/>
+          <button id="run_bca"
+                  label="BCA"
+                  size="large"
+                  imageMso="FunctionWizard"
+                  screentip="BCA protein assay: standard curve, sample concentrations and a loading table (µL of sample, buffer and diluent for equal protein)"
+                  onAction="RibbonCallbacks.SetFigure"/>
           <!-- Runs the command named by its id through the generic SetFigure
                callback, so the add-ins' VBA does not change. -->
           <button id="run_data_check"
