@@ -27,6 +27,30 @@ class WBOptions(PresetOptions):
     """Options specific to Western Blot analysis."""
     has_reference: bool = False
     reference_protein: str = ""  # for labeled mode: which protein is the reference
+    # Paired data (each row one experiment, from 1.8): divide each row by its
+    # own control, so the control is 1 in every experiment. Otherwise every
+    # row is divided by the mean of the control column.
+    each_row: bool = False
+
+
+def _fold_change(frame: pd.DataFrame, control: str, each_row: bool, what: str = "") -> pd.DataFrame:
+    """*frame* divided by its control: row by row, or by the control's mean."""
+    of = f" for target '{what}'" if what else ""
+    if each_row:
+        base = pd.to_numeric(frame[control], errors="coerce").astype(float)
+        bad = base[base <= 0]
+        if not bad.empty:
+            row = int(bad.index[0]) + 1
+            raise ValueError(
+                f"Control '{control}' is {bad.iloc[0]:g} in row {row}{of}; each row is "
+                "divided by its own control, so it must be greater than 0."
+            )
+        # a row without a control has nothing to be compared with: left out
+        return frame.div(base, axis=0)
+    control_mean = frame[control].dropna().mean()
+    if control_mean == 0:
+        raise ValueError(f"Control group mean is zero{of}; cannot normalize.")
+    return frame / control_mean
 
 
 @register_preset(ExperimentPreset.WB)
@@ -70,14 +94,9 @@ class WBPreset(BasePreset):
                     new_data[col].append(np.nan)
             result = pd.DataFrame(new_data)
 
-        # Step 2: Normalize to control group mean → fold change
+        # Step 2: fold change over the control (each row's own, or the mean)
         control = opts.control_group or result.columns[0]
-        control_mean = result[control].dropna().mean()
-        if control_mean == 0:
-            raise ValueError("Control group mean is zero; cannot normalize.")
-        result = result / control_mean
-
-        return result
+        return _fold_change(result, control, opts.each_row)
 
     def transform_labeled(
         self,
@@ -147,14 +166,7 @@ class WBPreset(BasePreset):
             # Row-wise ratio: target / reference
             ratio_df = t_rows / ref_rows.values
 
-            # Normalize to control mean → fold change
-            ctrl_mean = ratio_df[control].dropna().mean()
-            if ctrl_mean == 0:
-                raise ValueError(
-                    f"Control group mean is zero for target '{target}'; "
-                    f"cannot normalize."
-                )
-            fold_df = ratio_df / ctrl_mean
-            results.append((target, fold_df))
+            # Fold change over the control (each row's own, or the mean)
+            results.append((target, _fold_change(ratio_df, control, opts.each_row, target)))
 
         return results

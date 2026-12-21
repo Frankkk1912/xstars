@@ -57,6 +57,7 @@ from .config import (
     PrismConfig,
     StatsMethod,
     ViabilityReadout,
+    WBNormalize,
 )
 from .methods_text import methods_paragraph, significance_legend
 
@@ -84,7 +85,7 @@ STATISTICS_OPTIONS = (
 PRESET_OPTIONS = (
     "preset_control_group", "preset_has_reference", "preset_reference_protein",
     "preset_reference_gene", "preset_input_format", "preset_blank_group", "preset_readout",
-    "preset_dose_figure", "preset_fit_ic50", "preset_elisa_fit_method",
+    "preset_dose_figure", "preset_fit_ic50", "preset_elisa_fit_method", "preset_wb_normalize",
 )
 # Recorded by the server from the file it reads; an agent does not set them.
 SOURCE_OPTIONS = ("source_workbook", "source_sheet", "source_range")
@@ -573,6 +574,10 @@ _PRESETS = {
                  "of rows per protein with the reference protein (loading control) last, and "
                  "replicate k of every protein on the k-th row of its block. Each target is "
                  "divided by the reference in the matching row, then by the control mean. "
+                 "With paired true (each row one experiment, e.g. one membrane each) every row "
+                 "is divided by its own control instead (preset_wb_normalize each_row, or "
+                 "control_mean) and the tests run on log ratios paired by row (ratio paired "
+                 "t-test, repeated-measures ANOVA on logs). "
                  "Without a name column the table is plain intensities per group.",
         "example": [["Label", "Control", "siRNA"], ["p-AKT", 15230.5, 8120.25],
                     ["p-AKT", 14810.0, 7905.5], ["p-AKT", 15502.25, 8344.0],
@@ -629,6 +634,7 @@ _OPTION_HELP: dict[str, Any] = {
     "preset_control_group": "the control group of a preset; guessed from names when empty",
     "preset_has_reference": "WB: divide targets by a reference protein",
     "preset_reference_protein": "WB labeled: which protein is the reference (default: last)",
+    "preset_wb_normalize": _choices(WBNormalize),
     "preset_reference_gene": "qPCR labeled: which gene is the reference (default: last)",
     "preset_input_format": ["raw_ct", "delta_ct"],
     "preset_blank_group": "CCK-8: blank column; guessed from Blank-like names when empty",

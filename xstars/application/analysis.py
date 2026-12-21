@@ -23,7 +23,9 @@ from ..config import (
     ExperimentPreset,
     PrismConfig,
     ViabilityReadout,
+    WBNormalize,
     keeps_zero_standards,
+    ratio_tests,
 )
 from ..control import is_control_name
 from ..data_handler import DataHandler
@@ -292,6 +294,19 @@ def guess_blank(groups: list[str]) -> str:
     return ""
 
 
+def wb_each_row(config: PrismConfig) -> bool:
+    """Whether WB fold changes divide each row by its own control.
+
+    From 1.8, for paired data (each row one experiment) unless the user
+    chose the mean of the controls.
+    """
+    return (
+        config.paired
+        and ratio_tests(config.analysis_version)
+        and config.preset_wb_normalize is WBNormalize.EACH_ROW
+    )
+
+
 def build_preset_options(
     config: PrismConfig,
 ) -> WBOptions | QPCROptions | CCK8Options | ELISAOptions | None:
@@ -302,6 +317,7 @@ def build_preset_options(
             control_group=config.preset_control_group,
             has_reference=config.preset_has_reference,
             reference_protein=config.preset_reference_protein,
+            each_row=wb_each_row(config),
         )
     if preset_type == ExperimentPreset.QPCR:
         return QPCROptions(

@@ -53,6 +53,7 @@ from .config import (
     PostHoc,
     PrismConfig,
     QPCRErrorSpace,
+    WBNormalize,
     StatsMethod,
     ViabilityReadout,
     posthoc_choices,
@@ -69,16 +70,20 @@ _POSTHOC_BY_LABEL = {label: posthoc for posthoc, label in POSTHOC_LABELS.items()
 _GROUPED_STATS_BY_LABEL = {label: mode for mode, label in GROUPED_STATS_LABELS.items()}
 
 
-def method_labels(paired: bool, groups: int, ordinal: bool) -> dict[StatsMethod, str]:
+def method_labels(
+    paired: bool, groups: int, ordinal: bool, log_ratios: bool = False,
+) -> dict[StatsMethod, str]:
     """Test choices named by the test they run; Auto names the one it picks.
 
     Paired tests work on the differences, so one parametric choice is enough
-    (stored as WELCH). *ordinal*: Auto runs the rank test.
+    (stored as WELCH). *ordinal*: Auto runs the rank test. *log_ratios*:
+    paired WB data, tested as log ratios (the ratio paired t-test).
     """
     many = groups != 2
     if paired:
+        two = "Ratio paired t-test" if log_ratios else "Paired t-test"
         parametric = {
-            StatsMethod.WELCH: "Repeated-measures ANOVA" if many else "Paired t-test",
+            StatsMethod.WELCH: "Repeated-measures ANOVA" if many else two,
         }
         rank = "Friedman" if many else "Wilcoxon"
         auto = rank if ordinal else parametric[StatsMethod.WELCH]
@@ -511,7 +516,7 @@ class SettingsDialog:
         self._control_combo.grid(row=3, column=1, sticky="ew", padx=(8, 0), pady=2)
         self._paired_check = ttk.Checkbutton(
             stats_grid, text="Paired", variable=self._paired_var,
-            command=self._sync_test_choices,
+            command=self._on_paired_toggle,
         )
         self._paired_check.grid(row=4, column=0, columnspan=2, sticky="w", pady=2)
         # One line, shown only while Auto runs the rank tests on detected scores
@@ -623,6 +628,19 @@ class SettingsDialog:
         self._wb_reference_row, self._wb_reference_var, self._wb_reference_combo = (
             self._reference_row(ttk, self._wb_frame, self.config.preset_reference_protein)
         )
+        # Paired (each row one experiment): what each row is divided by
+        self._wb_normalize_frame = ttk.Frame(self._wb_frame)
+        ttk.Label(self._wb_normalize_frame, text="Divide each row by:").pack(anchor="w", padx=8)
+        self._wb_normalize_var = tk.StringVar(value=self.config.preset_wb_normalize.value)
+        ttk.Radiobutton(
+            self._wb_normalize_frame, text="Its own control (control = 1)",
+            variable=self._wb_normalize_var, value=WBNormalize.EACH_ROW.value,
+        ).pack(anchor="w", padx=16)
+        ttk.Radiobutton(
+            self._wb_normalize_frame,
+            text="The mean of the controls",
+            variable=self._wb_normalize_var, value=WBNormalize.CONTROL_MEAN.value,
+        ).pack(anchor="w", padx=16)
 
         # -- qPCR sub-frame --
         self._qpcr_frame = ttk.Frame(exp_frame)
@@ -1027,12 +1045,17 @@ class SettingsDialog:
         self._on_preset_change()
         self._sync_test_choices()
 
+    def _on_paired_toggle(self) -> None:
+        self._sync_wb_normalize()
+        self._sync_test_choices()
+
     def _sync_paired_check(self) -> None:
         if len(self.group_names) >= 2:
             self._paired_check.grid()
         else:
             self._paired_check.grid_remove()
             self._paired_var.set(False)
+        self._sync_wb_normalize()
 
     def _apply_data(self, summary: SelectionSummary) -> None:
         had_data = bool(self.group_names)
@@ -1156,6 +1179,21 @@ class SettingsDialog:
                 return g
         return ""
 
+    def _preset_value(self) -> str:
+        exp_var = getattr(self, "_exp_var", None)
+        if exp_var is None:
+            return "none"
+        return getattr(self, "_exp_value_map", {}).get(exp_var.get(), "none")
+
+    def _sync_wb_normalize(self) -> None:
+        """The WB "divide by" choice shows only for paired data."""
+        if not hasattr(self, "_wb_normalize_frame"):
+            return
+        if self._paired_var.get():
+            self._wb_normalize_frame.pack(fill="x", pady=(4, 0))
+        else:
+            self._wb_normalize_frame.pack_forget()
+
     def _on_preset_change(self) -> None:
         label = self._exp_var.get()
         val = self._exp_value_map.get(label, "none")
@@ -1169,6 +1207,8 @@ class SettingsDialog:
             self._cck8_frame.pack(fill="x", pady=4)
         elif val == "elisa":
             self._elisa_frame.pack(fill="x", pady=4)
+        self._sync_wb_normalize()
+        self._sync_test_choices()
         self._sync_error_space(val)
         self._sync_cck8()
         self._sync_comparison()
@@ -1242,6 +1282,7 @@ class SettingsDialog:
         if two_way:
             self._paired_var.set(False)
         self._paired_check.configure(state="disabled" if two_way else "normal")
+        self._sync_wb_normalize()
         choices = ["All pairwise", *self._series_names()]
         self._control_combo.configure(values=choices)
         if self._control_combo.get() not in choices:
@@ -1289,8 +1330,10 @@ class SettingsDialog:
     def _current_method_labels(self) -> dict[StatsMethod, str]:
         if self._grouped() and self._grouped_mode() is GroupedStats.TWO_WAY:
             return {StatsMethod.AUTO: "Two-way ANOVA"}  # the only test of this design
+        paired = bool(self._paired_var.get())
         return method_labels(
-            bool(self._paired_var.get()), len(self.group_names), self._auto_ordinal(),
+            paired, len(self.group_names), self._auto_ordinal(),
+            log_ratios=paired and self._preset_value() == "wb",
         )
 
     def _label_for(self, method: StatsMethod) -> str:
@@ -1541,6 +1584,8 @@ class SettingsDialog:
         self._update_bracket_summary()
         self._eb_var.set(defaults.error_bar.value)
         self._paired_var.set(defaults.paired)
+        self._wb_normalize_var.set(defaults.preset_wb_normalize.value)
+        self._sync_wb_normalize()
         self._data_type_var.set(DATA_TYPE_LABELS[defaults.data_type])
         self._method_var.set(self._method_labels[StatsMethod.AUTO])
         self._posthoc_picked = False
@@ -1589,7 +1634,9 @@ class SettingsDialog:
         preset_fit_ic50 = False
         preset_dose_box = False
         preset_qpcr_error_space = QPCRErrorSpace.LINEAR
+        preset_wb_normalize = WBNormalize.EACH_ROW
         if exp_val == "wb":
+            preset_wb_normalize = WBNormalize(self._wb_normalize_var.get())
             preset_control = self._wb_control_var.get()
             preset_has_ref = self._wb_ref_var.get()
             preset_reference_protein = self._reference_choice(
@@ -1674,6 +1721,7 @@ class SettingsDialog:
             preset_reference_gene=preset_reference_gene,
             preset_input_format=preset_input_fmt,
             preset_qpcr_error_space=preset_qpcr_error_space,
+            preset_wb_normalize=preset_wb_normalize,
             preset_blank_group=preset_blank,
             preset_readout=preset_readout,
             preset_dose_figure=preset_dose_figure,

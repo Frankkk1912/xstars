@@ -112,6 +112,7 @@ No more guessing which test to use. By default (Auto) XSTARS starts where GraphP
 | --- | --- | --- |
 | Unpaired | Unpaired t-test | One-way ANOVA + Tukey (all pairs) or Dunnett (vs control) |
 | Paired | Paired t-test | Repeated-measures ANOVA (Geisser-Greenhouse) + paired t-tests with Holm |
+| Paired, WB preset | Ratio paired t-test | Repeated-measures ANOVA on the logs + ratio paired t-tests with Holm |
 
 With three values per group, Welch's tests, which do not assume equal SDs, find a real difference far less often: in simulations, 21 % of true pairwise differences instead of 36 %. When the SDs clearly differ, choose **Parametric, unequal SD**. Shapiro-Wilk and Brown-Forsythe are reported in the results but do not pick the test: with a few values per group they are unreliable, and switching tests on their outcome distorts the error rate.
 
@@ -167,6 +168,7 @@ Built-in workflows for common lab assays — no manual calculation needed:
 - Normalize band intensities → fold change
 - Reference protein correction (e.g., GAPDH) per lane
 - Multi-target labeled mode: one figure per protein, automatic reference normalization. The reference protein (GAPDH, β-actin, tubulin, …) is recognised by name and can be changed in the settings window
+- One membrane per experiment: tick **Paired**, so each row is one experiment (membrane). Each row is divided by its own control (the control is 1 in every experiment) and the tests run on the log of the ratios, paired by row: GraphPad Prism's ratio paired t-test, or repeated-measures ANOVA on the logs. To show the control with error bars, choose **Divide each row by: The mean of the controls**; the P values stay the same. Across membranes those error bars also hold the differences between membranes (transfer, exposure)
 
 🧬 **qPCR**
 

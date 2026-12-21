@@ -2,7 +2,7 @@
 
 Reruns validation/stats/compare.py and compare_prism.py,
 validation/curves/compare_prism.py, validation/letters/compare.py and
-validation/twoway/compare.py against
+validation/twoway/compare.py and validation/wbratio/compare.py against
 the reference output kept in git (r_ref.csv, prism/raw). Each script exits
 non-zero when any check fails.
 """
@@ -20,6 +20,7 @@ STATS = ROOT / "validation" / "stats"
 CURVES = ROOT / "validation" / "curves"
 LETTERS = ROOT / "validation" / "letters"
 TWOWAY = ROOT / "validation" / "twoway"
+WBRATIO = ROOT / "validation" / "wbratio"
 
 
 def _run(args: list[str]) -> subprocess.CompletedProcess:
@@ -74,3 +75,10 @@ def test_two_way_anova_matches_prism(tmp_path: Path) -> None:
                    str(TWOWAY / "prism" / "raw"), str(tmp_path / "comparison.csv")])
     assert result.returncode == 0, result.stdout + result.stderr
     assert "624 results compared, 0 failed" in result.stdout
+
+
+def test_wb_ratio_tests_match_r(tmp_path: Path) -> None:
+    result = _run([str(WBRATIO / "compare.py"), str(WBRATIO / "data.csv"),
+                   str(WBRATIO / "r_ref.csv"), str(tmp_path / "comparison.csv")])
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "82/82 agree" in result.stdout

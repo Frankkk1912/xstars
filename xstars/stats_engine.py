@@ -20,6 +20,12 @@ not for every pair.
 The rank tests (Mann-Whitney, Wilcoxon, Kruskal-Wallis, Friedman) give an
 exact P value where GraphPad Prism does, ties included (see exact.py), and
 the summary says whether the P value is exact.
+
+From 1.8 paired Western blot data (each row one experiment) are tested as
+log ratios, paired by row: GraphPad Prism's ratio paired t-test for two
+groups, repeated-measures ANOVA on the logs for more. Dividing a row by its
+own control, or every row by the mean of the controls, then gives the same
+P values (see config.ratio_tests).
 """
 
 from __future__ import annotations
@@ -39,6 +45,7 @@ from .config import (
     POSTHOC_LABELS,
     ComparisonMode,
     DataType,
+    ExperimentPreset,
     PostHoc,
     PrismConfig,
     StatsMethod,
@@ -46,6 +53,7 @@ from .config import (
     detects_ordinal,
     exact_rank_tests,
     posthoc_choices,
+    ratio_tests,
 )
 from .control import find_control_group
 from .letters import compact_letters, means_order
@@ -129,6 +137,8 @@ class StatsResult:
     # Added in 1.8: a grouped chart's statistics (xstars.two_way.GroupedResult).
     # Its comparisons belong to clusters, so ``pairs`` is empty then.
     grouped: Any = None
+    # Added in 1.8: paired WB data tested as log ratios (ratio paired t-test)
+    log_ratios: bool = False
 
     def to_dataframe(self) -> pd.DataFrame:
         """Return a summary DataFrame of pairwise results.
@@ -351,6 +361,9 @@ class StatsEngine:
             cfg.data_type is DataType.AUTO and levels is not None
         )
         auto = StatsMethod.NONPARAMETRIC if ordinal else auto_method(cfg.analysis_version)
+        log_ratios = self._log_ratios(paired)
+        if log_ratios:
+            arrays = _logs(names, arrays)
         # What runs: Auto stands for the method of the figure's rules
         method = auto if cfg.stats_method is StatsMethod.AUTO else cfg.stats_method
         parametric = method is not StatsMethod.NONPARAMETRIC
@@ -372,6 +385,7 @@ class StatsEngine:
             paired_rows=len(arrays[0]) if paired else None,
             excluded_rows=excluded,
             ordinal=ordinal and not parametric,
+            log_ratios=log_ratios,
         )
         notes: list[str] = []
         if detect or cfg.data_type is not DataType.AUTO:
@@ -387,8 +401,11 @@ class StatsEngine:
         if k == 2:
             test_name = self._two_groups(data, paired, method, control, result, notes)
             result.method = test_name
-            result.auto_method = _two_group_name(paired, auto)
-            path = f"2 groups{', paired' if paired else ''}{_ordinal_tag(ordinal)} → {test_name}"
+            result.auto_method = _two_group_name(paired, auto, log_ratios)
+            path = (
+                f"2 groups{', paired' if paired else ''}{_ordinal_tag(ordinal)}"
+                f"{_log_tag(log_ratios)} → {test_name}"
+            )
         else:
             assert posthoc is not None
             comparisons = _comparison_set(names, control)
@@ -404,7 +421,7 @@ class StatsEngine:
             target = f" vs {control}" if control is not None else ""
             path = (
                 f"{k} groups{', paired' if paired else ''}{_ordinal_tag(ordinal)}"
-                f" → {omnibus} → {label}{target}"
+                f"{_log_tag(log_ratios)} → {omnibus} → {label}{target}"
             )
 
         user = cfg.stats_method is not StatsMethod.AUTO or cfg.posthoc is not PostHoc.AUTO
@@ -424,6 +441,14 @@ class StatsEngine:
             result.letters = {name: letters[name] for name in names}
         result.summary = self._summary(result, k, notes)
         return result
+
+    def _log_ratios(self, paired: bool) -> bool:
+        cfg = self.config
+        return (
+            paired
+            and cfg.experiment_preset is ExperimentPreset.WB
+            and ratio_tests(cfg.analysis_version)
+        )
 
     # ------------------------------------------------------------------
     # Choices
@@ -498,7 +523,7 @@ class StatsEngine:
             first, second = second, first
         a = data.arrays[data.index(first)]
         b = data.arrays[data.index(second)]
-        test_name = _two_group_name(paired, method)
+        test_name = _two_group_name(paired, method, self._log_ratios(paired))
         with warnings.catch_warnings():
             warnings.simplefilter("ignore", RuntimeWarning)
             if paired and method is StatsMethod.NONPARAMETRIC:
@@ -628,7 +653,8 @@ class StatsEngine:
                 raw = [stats.ttest_rel(arrays[i], arrays[j]) for i, j in idx]
                 stats_ = [float(r.statistic) for r in raw]
                 ps = _adjust([float(r.pvalue) for r in raw], posthoc)
-                label = f"Paired t-test, {label}"
+                kind = "Ratio paired" if self._log_ratios(paired) else "Paired"
+                label = f"{kind} t-test, {label}"
             elif posthoc in (PostHoc.GAMES_HOWELL, PostHoc.DUNNETT_T3):
                 stats_, ps = [], []
                 for i, j in idx:
@@ -700,6 +726,8 @@ class StatsEngine:
             rows.append([result.omnibus_test, _omnibus_text(result)])
         if result.p_exact is not None:
             rows.append(["P value", _P_KIND[(k > 2, result.p_exact)]])
+        if result.log_ratios:
+            rows.append(["Scale", "Log of the ratios, paired by row (each row one experiment)"])
         if result.paired_rows is not None:
             used = f"{result.paired_rows} used"
             if result.excluded_rows:
@@ -755,16 +783,33 @@ def _ordinal_tag(ordinal: bool) -> str:
     return ", ordinal" if ordinal else ""
 
 
+def _log_tag(log_ratios: bool) -> str:
+    return ", log ratios" if log_ratios else ""
+
+
+def _logs(names: Sequence[str], arrays: list[np.ndarray]) -> list[np.ndarray]:
+    """Natural logs of ratios, which must all be above 0."""
+    for name, values in zip(names, arrays):
+        bad = values[~(values > 0)]
+        if bad.size:
+            raise ValueError(
+                f"{name} has a value of {bad[0]:g}. Paired Western blot data are tested "
+                "as log ratios, so every value must be greater than 0."
+            )
+    return [np.log(values) for values in arrays]
+
+
 def _exact_or(exact: float | None, approximate: float, result: StatsResult) -> float:
     """The exact P when it was computed, else the approximation; records which."""
     result.p_exact = exact is not None
     return approximate if exact is None else exact
 
 
-def _two_group_name(paired: bool, method: StatsMethod) -> str:
+def _two_group_name(paired: bool, method: StatsMethod, log_ratios: bool = False) -> str:
     if paired:
         return (
             "Wilcoxon signed-rank" if method is StatsMethod.NONPARAMETRIC
+            else "Ratio paired t-test" if log_ratios
             else "Paired t-test"
         )
     if method is StatsMethod.NONPARAMETRIC:
