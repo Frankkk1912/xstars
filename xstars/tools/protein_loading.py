@@ -322,8 +322,8 @@ def loading_table(
 def _floor_sig(value: float, digits: int = 3) -> float:
     """Round down to *digits* significant figures, ignoring float noise
     (0.39999999 -> 0.4), so a target from it is always reachable."""
-    if value <= 0 or not math.isfinite(value):
-        return 0.0
+    if not math.isfinite(value) or value < 1e-9:
+        return 0.0  # nothing measurable to load
     step = 10 ** (math.floor(math.log10(value)) - digits + 1)
     return float(f"{math.floor(round(value / step, 6)) * step:.{digits}g}")
 

@@ -156,3 +156,15 @@ def test_names_that_make_the_same_file_name_keep_their_own_files(tmp_path):
     )
     saved = {p.name: p for p in protocol_file.saved(folder=tmp_path)}
     assert len(saved) == 3 and saved["Lab-3"].settings.lanes == 2
+
+
+def test_saving_again_updates_the_numbered_file(tmp_path):
+    protocol_file.keep(protocol_file.ProtocolFile("bca-loading", "Lab 3", LoadingProtocol()), tmp_path)
+    protocol_file.keep(protocol_file.ProtocolFile("bca-loading", "Lab-3", LoadingProtocol()), tmp_path)
+    (tmp_path / ("Lab-3" + protocol_file.SUFFIX)).unlink()  # the first file goes away
+    protocol_file.keep(
+        protocol_file.ProtocolFile("bca-loading", "Lab-3", LoadingProtocol(lanes=3)), tmp_path
+    )
+    files = sorted(p.name for p in tmp_path.glob("*" + protocol_file.SUFFIX))
+    assert files == ["Lab-3-2" + protocol_file.SUFFIX]  # updated in place, no stale copy
+    assert protocol_file.saved(folder=tmp_path)[0].settings.lanes == 3

@@ -173,3 +173,10 @@ def test_match_lowest_reaches_very_dilute_samples(fit):
     )
     assert 0 < table.target <= 0.004
     assert not pd.isna(row(table, "B")["Sample (µL)"])
+
+
+def test_no_measurable_protein_is_reported_not_crashed():
+    from xstars.tools.protein_loading import _floor_sig
+
+    assert _floor_sig(1e-322) == 0.0
+    assert _floor_sig(0.0123456) == 0.0123

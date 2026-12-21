@@ -192,20 +192,20 @@ def keep(protocol: ProtocolFile, folder: Path | None = None) -> Path:
     """
     folder = folder or PROTOCOL_DIR
     folder.mkdir(parents=True, exist_ok=True)
-    taken: dict[str, Path] = {}  # file name, casefolded -> path
-    for path in folder.glob("*" + SUFFIX):
-        taken[path.name.casefold()] = path
+    taken: set[str] = set()  # file names, casefolded
+    for path in sorted(folder.glob("*" + SUFFIX)):
+        taken.add(path.name.casefold())
+        try:
+            same = read(path).name == protocol.name
+        except (OSError, ValueError):
+            continue  # someone else's broken file: leave it alone
+        if same:
+            return write(protocol, path)
     stem = file_name(protocol.name)[: -len(SUFFIX)]
     for number in range(1, 1000):
         name = stem + (f"-{number}" if number > 1 else "") + SUFFIX
-        existing = taken.get(name.casefold())
-        if existing is None:
+        if name.casefold() not in taken:
             return write(protocol, folder / name)
-        try:
-            if read(existing).name == protocol.name:
-                return write(protocol, existing)
-        except (OSError, ValueError):
-            return write(protocol, existing)  # an unreadable file is replaced
     raise ValueError("Too many protocols with similar names.")
 
 
