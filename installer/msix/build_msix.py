@@ -13,25 +13,17 @@ Usage: .venv/Scripts/python.exe installer/msix/build_msix.py [--skip-xlam]
 from __future__ import annotations
 
 import argparse
-import base64
-import hashlib
 import re
 import sys
-import urllib.parse
-import zipfile
 from pathlib import Path
-from xml.sax.saxutils import escape, quoteattr
+from xml.sax.saxutils import escape
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 MSIX_DIR = ROOT / "installer" / "msix"
 XLAM_NAME = "XSTARS-Store.xlam"
-BLOCK = 65536
 # Windows accepts an unsigned package only with this marker in its publisher.
 UNSIGNED = "OID.2.25.311729368913984317654407730594956997722=1"
-CONTENT_TYPES = {
-    "png": "image/png", "exe": "application/x-msdownload", "dll": "application/x-msdownload",
-    "xml": "application/vnd.ms-appx.manifest+xml",
-}
+CONTENT_TYPES = {".png": "image/png", ".exe": "application/x-msdownload", ".dll": "application/x-msdownload"}
 
 
 def store_macros() -> str:
@@ -75,60 +67,54 @@ def package_files(program: Path, xlam: Path, assets: Path) -> list[tuple[str, Pa
     return files
 
 
-def write_package(target: Path, manifest: str, files: list[tuple[str, Path]]) -> None:
-    """Write an MSIX: a zip with a hash list of every file, in 64 KB blocks.
+def write_package(target: Path, manifest: Path, files: list[tuple[str, Path]]) -> None:
+    """Write the MSIX with the packaging API built into Windows (no SDK needed)."""
+    import ctypes
+    from ctypes import POINTER, byref, c_int, c_void_p, c_wchar_p
+    from uuid import UUID
 
-    Done here so that the build does not need the Windows SDK. Files are stored
-    uncompressed, which keeps the hash list simple; the Store recompresses.
-    """
-    blocks: list[str] = []
-    extensions: set[str] = set()
-    plain: list[str] = []
-    with zipfile.ZipFile(target, "w", zipfile.ZIP_STORED, allowZip64=True) as package:
+    import pythoncom
 
-        def add(name: str, data: bytes, listed: bool = True) -> None:
-            encoded = urllib.parse.quote(name, safe="/!$&'()+,;=@-._~")
-            info = zipfile.ZipInfo(encoded, (2026, 1, 1, 0, 0, 0))
-            package.writestr(info, data)
-            if not listed:
-                return
-            hashes = "".join(
-                f'<Block Hash="{base64.b64encode(hashlib.sha256(data[i:i + BLOCK]).digest()).decode()}"/>'
-                for i in range(0, len(data), BLOCK)
-            )
-            header = 30 + len(info.filename.encode("utf-8"))
-            path = quoteattr(name.replace("/", "\\"))
-            blocks.append(f'<File Name={path} Size="{len(data)}" LfhSize="{header}">{hashes}</File>')
+    pythoncom.CoInitialize()
+    ole32, shlwapi, urlmon = ctypes.oledll.ole32, ctypes.oledll.shlwapi, ctypes.oledll.urlmon
 
-        for name, path in files:
-            add(name, path.read_bytes())
-            stem, dot, extension = name.rpartition("/")[2].rpartition(".")
-            if dot and stem and re.fullmatch(r"[A-Za-z0-9_-]+", extension):
-                extensions.add(extension.lower())
-            else:
-                plain.append(name)
-        add("AppxManifest.xml", manifest.encode("utf-8"))
-        block_map = (
-            '<?xml version="1.0" encoding="UTF-8" standalone="no"?>'
-            '<BlockMap xmlns="http://schemas.microsoft.com/appx/2010/blockmap"'
-            ' HashMethod="http://www.w3.org/2001/04/xmlenc#sha256">' + "".join(blocks) + "</BlockMap>"
-        )
-        add("AppxBlockMap.xml", block_map.encode("utf-8"), listed=False)
-        types = "".join(
-            f'<Default Extension="{e}" ContentType="{CONTENT_TYPES.get(e, "application/octet-stream")}"/>'
-            for e in sorted(extensions - {"xml"})
-        )
-        # Plain .xml data files are not manifests: only the package's own are.
-        types += '<Default Extension="xml" ContentType="application/vnd.ms-appx.manifest+xml"/>'
-        types += "".join(
-            f'<Override PartName={quoteattr("/" + urllib.parse.quote(n))} ContentType="application/octet-stream"/>'
-            for n in plain
-        )
-        types += '<Override PartName="/AppxBlockMap.xml" ContentType="application/vnd.ms-appx.blockmap+xml"/>'
-        add("[Content_Types].xml", (
-            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-            '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' + types + "</Types>"
-        ).encode("utf-8"), listed=False)
+    class Settings(ctypes.Structure):
+        _fields_ = [("force_zip32", c_int), ("hash_method", c_void_p)]
+
+    def guid(text: str) -> ctypes.Array:
+        return (ctypes.c_ubyte * 16).from_buffer_copy(UUID(text).bytes_le)
+
+    def call(obj: c_void_p, slot: int, types: tuple, *values: object) -> int:
+        table = ctypes.cast(obj, POINTER(POINTER(c_void_p))).contents
+        return ctypes.WINFUNCTYPE(ctypes.HRESULT, c_void_p, *types)(table[slot])(obj, *values)
+
+    def release(obj: c_void_p) -> None:
+        table = ctypes.cast(obj, POINTER(POINTER(c_void_p))).contents
+        ctypes.WINFUNCTYPE(ctypes.c_ulong, c_void_p)(table[2])(obj)
+
+    def stream(path: Path, mode: int = 0x20) -> c_void_p:  # read, share deny write
+        out = c_void_p()
+        shlwapi.SHCreateStreamOnFileEx(c_wchar_p(str(path)), mode, 0x80, bool(mode & 0x1000), None, byref(out))
+        return out
+
+    factory, writer, method = c_void_p(), c_void_p(), c_void_p()
+    ole32.CoCreateInstance(
+        guid("5842a140-ff9f-4166-8f5c-62f5b7b0c781"), None, 1,
+        guid("beb94909-e451-438b-b5a7-d79e767b75d8"), byref(factory),
+    )
+    urlmon.CreateUri(c_wchar_p("http://www.w3.org/2001/04/xmlenc#sha256"), 1, None, byref(method))
+    output = stream(target, 0x1000 | 0x1 | 0x10)  # create, write, share exclusive
+    call(factory, 3, (c_void_p, POINTER(Settings), POINTER(c_void_p)),
+         output, byref(Settings(0, method)), byref(writer))
+    for name, path in files:
+        source = stream(path)
+        kind = CONTENT_TYPES.get(path.suffix.lower(), "application/octet-stream")
+        call(writer, 3, (c_wchar_p, c_wchar_p, c_int, c_void_p), name.replace("/", "\\"), kind, 1, source)
+        release(source)
+    source = stream(manifest)
+    call(writer, 4, (c_void_p,), source)
+    for obj in (source, writer, output, method, factory):
+        release(obj)
 
 
 def render_manifest(name: str, publisher: str, publisher_name: str, version: str) -> str:
@@ -159,8 +145,10 @@ def main() -> None:
         build_xlam(xlam)
     write_logos(output / "Assets")
     target = output / f"XSTARS_v{version}_Store.msix"
-    write_package(target, render_manifest(args.name, args.publisher, args.publisher_name, version),
-                  package_files(program, xlam, output / "Assets"))
+    manifest = output / "AppxManifest.xml"
+    manifest.write_text(render_manifest(args.name, args.publisher, args.publisher_name, version), encoding="utf-8")
+    target.unlink(missing_ok=True)
+    write_package(target, manifest, package_files(program, xlam, output / "Assets"))
     print(f"OK: {target} ({target.stat().st_size / 1048576:.1f} MB)")
 
 
