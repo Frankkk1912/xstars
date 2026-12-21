@@ -40,6 +40,9 @@ api.save_figure(result.figure, "viability.pdf")
   Excel. A mostly non-numeric first column makes WB and qPCR tables
   *labeled*: one analysis per target against the reference (the last
   protein or gene, or `preset_reference_protein` / `preset_reference_gene`).
+  From 1.8, `grouped_chart=True` reads the same layout as two factors (the
+  first column is the row factor, rows with the same label are replicates)
+  and returns one analysis for the whole table, drawn as a grouped chart.
 - `preset`: `"none"`, `"wb"`, `"qpcr"`, `"cck8"`, `"elisa"`.
 - `standards` (ELISA only): concentrations as the header row, OD rows below.
 - `plot=False`: no figures are drawn; every number is the same.
@@ -59,7 +62,13 @@ Option names promised in 1.x:
 - Figure: `chart_type`, `error_bar`, `title`, `x_label`, `y_label`,
   `figure_style`, `figure_size`, `frame`, `journal_palette`, `show_ns`,
   `bracket_feet`, `annotation_format`, `hidden_comparisons`
+- Grouped chart (from 1.8): `grouped_chart`, `grouped_stats` (`"auto"`,
+  `"two_way"`, `"per_cluster"`; Auto is per cluster for WB and qPCR, two-way
+  otherwise), `swap_factors`, `cluster_letters`
 - Source record: `source_workbook`, `source_sheet`, `source_range`
+
+`annotation_format` takes `"stars"`, `"scientific"` and, from 1.8,
+`"letters"`.
 
 Other `PrismConfig` fields are accepted but may change.
 
@@ -83,6 +92,17 @@ what a redraw needs), `provenance`.
 `omnibus_p`, `pairs` (each `group_a`, `group_b`, `test_name`, `statistic`,
 `p_value`, `stars`), `control_group`, `summary`, `to_dataframe()`.
 
+From 1.8, `letters` (group name to letter, `{}` unless the letters format
+is chosen) and `grouped` (`None` unless the table was analysed as a grouped
+chart). `grouped` has `mode` (`"two_way"` or `"per_cluster"`),
+`cluster_factor`, `series_factor`, `clusters`, `series`, `within` (per
+cluster: `name`, `pairs`, `letters`), `effects` and `residual` (two-way
+only; each `source`, `ss`, `df`, `ms`, `f`, `p`, `partial_eta2`), `between`
+(pairs of clusters, when `cluster_letters` is on), `between_letters`,
+`anova_table()`, `within_table()` and `between_table()`. For a grouped
+chart `pairs` is empty: the comparisons are in `grouped.within`, and
+`to_dataframe()` lists them with the cluster in the first column.
+
 ## What may change in 1.x
 
 - Numbers, only with a new `ANALYSIS_VERSION`, announced in the release
@@ -93,7 +113,10 @@ what a redraw needs), `provenance`.
 ## Checked by
 
 `xstars/contract/analysis_cases.json`: fixed tables for every preset and the
-numbers `analyze` must return. Closed-form statistics must agree within 1e-9
+numbers `analyze` must return. From analysis rules 1.8 an analysis in a
+case may also carry `letters` and `grouped` (ANOVA table, comparisons and
+letters per cluster and between clusters); a checker that does not know
+these keys can skip them. Closed-form statistics must agree within 1e-9
 (relative); cases built on an iterative curve fit (ELISA) carry their own
 tolerance of 1e-6, as fits differ slightly between platforms. `python -m xstars.contract` runs them against
 the installed package.

@@ -41,6 +41,7 @@ from .config import (
     FigureSize,
     FigureStyle,
     FitMethod,
+    GroupedStats,
     JournalPalette,
     LEGACY_ANALYSIS_VERSION,
     JournalPreset,
@@ -590,6 +591,7 @@ def _config_from_dict(snapshot: Any) -> PrismConfig:
         "data_sha256",
         "source_workbook", "source_sheet", "source_range",
         "check_updates",
+        "grouped_chart", "grouped_stats", "swap_factors", "cluster_letters",
     })
     missing = sorted(expected_fields - snapshot.keys() - optional_fields)
     if missing:
@@ -618,6 +620,7 @@ def _config_from_dict(snapshot: Any) -> PrismConfig:
         "data_type": DataType,
         "posthoc": PostHoc,
         "comparisons": ComparisonMode,
+        "grouped_stats": GroupedStats,
         "look_version": LookVersion,
         "figure_style": FigureStyle,
         "figure_size": FigureSize,
@@ -701,7 +704,19 @@ def _stats_to_dict(stats_result: StatsResult | None) -> dict[str, Any] | None:
         "ordinal": stats_result.ordinal,
         "data_type": stats_result.data_type,
         "auto_reason": stats_result.auto_reason,
+        "letters": dict(stats_result.letters),
+        "grouped": None if stats_result.grouped is None else stats_result.grouped.to_dict(),
     }
+
+
+def _grouped_from_dict(snapshot: Any) -> Any:
+    if snapshot is None:
+        return None
+    from .two_way import GroupedResult
+
+    if not isinstance(snapshot, dict):
+        raise TypeError("grouped statistics must be an object")
+    return GroupedResult.from_dict(snapshot)
 
 
 def _stats_from_dict(snapshot: Any) -> StatsResult | None:
@@ -771,6 +786,9 @@ def _stats_from_dict(snapshot: Any) -> StatsResult | None:
             ordinal=bool(snapshot.get("ordinal", False)),
             data_type=snapshot.get("data_type", ""),
             auto_reason=snapshot.get("auto_reason", ""),
+            # Added in 1.8
+            letters=dict(snapshot.get("letters", {})),
+            grouped=_grouped_from_dict(snapshot.get("grouped")),
         )
     except (KeyError, TypeError, ValueError) as exc:
         raise CorruptArtifactError(

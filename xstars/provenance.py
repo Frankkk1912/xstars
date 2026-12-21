@@ -108,6 +108,12 @@ def analysis_provenance(config: Any, stats_result: Any = None) -> dict[str, Any]
         if control:
             info["control_group"] = str(control)
         info["alpha"] = float(getattr(config, "alpha", 0.05))
+        grouped = getattr(stats_result, "grouped", None)
+        if grouped is not None:
+            # A grouped chart: clusters of series from a labeled table (1.8)
+            info["layout"] = "grouped"
+            info["grouped_stats"] = str(grouped.mode)
+            info["cluster_factor"] = str(grouped.cluster_factor)
     return info
 
 

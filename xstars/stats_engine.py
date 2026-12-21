@@ -28,12 +28,14 @@ import warnings
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from itertools import combinations
+from typing import Any
 
 import numpy as np
 import pandas as pd
 from scipy import integrate, stats
 
 from .config import (
+    AnnotationFormat,
     POSTHOC_LABELS,
     ComparisonMode,
     DataType,
@@ -46,6 +48,7 @@ from .config import (
     posthoc_choices,
 )
 from .control import find_control_group
+from .letters import compact_letters, means_order
 from .data_type import Levels, ordinal_levels
 from .exact import (
     friedman_exact_p,
@@ -121,9 +124,20 @@ class StatsResult:
     ordinal: bool = False
     data_type: str = ""
     auto_reason: str = ""  # why Auto ran what it ran, e.g. "ordinal data detected"
+    # Added in 1.8: compact letter display, group -> letters ({} when off)
+    letters: dict[str, str] = field(default_factory=dict)
+    # Added in 1.8: a grouped chart's statistics (xstars.two_way.GroupedResult).
+    # Its comparisons belong to clusters, so ``pairs`` is empty then.
+    grouped: Any = None
 
     def to_dataframe(self) -> pd.DataFrame:
-        """Return a summary DataFrame of pairwise results."""
+        """Return a summary DataFrame of pairwise results.
+
+        For a grouped chart: the comparisons within each cluster, with the
+        cluster in the first column.
+        """
+        if self.grouped is not None:
+            return self.grouped.within_table()
         rows = []
         for p in self.pairs:
             rows.append({
@@ -154,6 +168,14 @@ class StatsResult:
 def resolve_control(config: PrismConfig, groups: Sequence[str]) -> str | None:
     """The group every other group is compared with, or None for all pairs."""
     mode = config.comparisons
+    if config.annotation_format is AnnotationFormat.LETTERS:
+        # Letters summarise every pair; a control-only set has too few.
+        if mode is ComparisonMode.VS_CONTROL:
+            raise ValueError(
+                "Letters need every pair compared; choose All pairs (or Auto) "
+                "under Comparisons, or stars instead of letters."
+            )
+        return None
     if mode is ComparisonMode.ALL_PAIRS:
         return None
     if mode is ComparisonMode.VS_CONTROL:
@@ -393,6 +415,13 @@ class StatsEngine:
             else "ordinal data detected"
         )
         result.decision_path = f"{result.selection}: {path}"
+        if cfg.annotation_format is AnnotationFormat.LETTERS:
+            means = dict(zip(names, _letter_ranking(arrays, paired, parametric), strict=True))
+            letters = compact_letters(means_order(means), (
+                (pair.group_a, pair.group_b) for pair in result.pairs
+                if np.isfinite(pair.p_value) and pair.p_value < cfg.alpha
+            ))
+            result.letters = {name: letters[name] for name in names}
         result.summary = self._summary(result, k, notes)
         return result
 
@@ -687,6 +716,14 @@ class StatsEngine:
         ])
         if result.variance_test is not None:
             rows.append([f"Equal variances ({result.variance_test})", _fmt_p(result.variance_p)])
+        if result.letters:
+            rows.append([
+                "Letters", "; ".join(f"{g} {s}" for g, s in result.letters.items())
+            ])
+            notes.append(
+                "Groups that share a letter are not significantly different "
+                f"({_letters_basis(result)}, P < {_fmt_alpha(self.config.alpha)})."
+            )
         rows.extend(["Note", note] for note in notes)
         return rows
 
@@ -762,6 +799,29 @@ def _omnibus_text(result: StatsResult) -> str:
     else:
         head = f"F({_fmt_df(dfs[0])}, {_fmt_df(dfs[1])}) = {stat:.2f}"
     return f"{head}, {_fmt_p(p)}"
+
+
+def _fmt_alpha(alpha: float) -> str:
+    return f"{alpha:g}"
+
+
+def _letter_ranking(arrays: list[np.ndarray], paired: bool, parametric: bool) -> list[float]:
+    """What ranks the groups for letters: means, or mean ranks for rank tests."""
+    if parametric:
+        return [float(np.mean(a)) for a in arrays]
+    if paired:
+        ranks = stats.rankdata(np.column_stack(arrays), axis=1)
+        return [float(v) for v in ranks.mean(axis=0)]
+    ranks = stats.rankdata(np.concatenate(arrays))
+    ends = np.cumsum([len(a) for a in arrays])
+    return [float(np.mean(part)) for part in np.split(ranks, ends[:-1])]
+
+
+def _letters_basis(result: StatsResult) -> str:
+    """The comparisons the letters come from, for the note under the table."""
+    if result.pairs and result.omnibus_test is None:
+        return result.pairs[0].test_name  # two groups: the test itself
+    return result.method.split(" + ")[-1] if result.method else "pairwise comparisons"
 
 
 def _comparison_set(names: list[str], control: str | None) -> list[tuple[str, str]]:

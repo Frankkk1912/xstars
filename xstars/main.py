@@ -21,7 +21,7 @@ from . import artifacts, integrity
 from .annotations import layout_notice
 from .config import ExperimentPreset, PrismConfig
 from .error_log import log_error
-from .last_run import clear_last_run, quick_run_config, quick_status
+from .last_run import clear_last_run, quick_run_config, quick_status, repeats_grouped_chart
 from .data_handler import DataHandler
 from .data_type import frame_looks_ordinal
 from .fingerprint import data_fingerprint
@@ -972,13 +972,24 @@ def _analysis_settings(book: Any, preset_type: ExperimentPreset | None = None):
         labels, frame = _read_selection_auto(handler, book, selection=sel,
                                              raw=raw_frames.pop(id(sel), None))
         handler.validate(frame)
-        groups = handler.group_names(frame)
-        label = f"{sel.sheet.name}!{sel.address}"
-        return SelectionSummary(groups, handler.group_sizes(frame), label,
-                                labels is not None,
-                                (labels, frame, sel.sheet, sel, handler.data_sha256),
-                                row_labels=[] if labels is None else list(labels),
-                                looks_ordinal=frame_looks_ordinal(frame))
+        # What the run reads; a grouped chart takes its cluster names from a
+        # first column of numbers itself (see ``_run_labeled``).
+        payload = (labels, frame, sel.sheet, sel, handler.data_sha256)
+
+        def view(names, values, has_label_column):
+            return SelectionSummary(handler.group_names(values),
+                                    handler.group_sizes(values),
+                                    f"{sel.sheet.name}!{sel.address}",
+                                    has_label_column, payload,
+                                    row_labels=[] if names is None else list(names),
+                                    looks_ordinal=frame_looks_ordinal(values))
+
+        shown = view(labels, frame, labels is not None)
+        if labels is None:
+            names, values = _application_analysis.first_column_as_labels(frame)
+            if names is not None:
+                shown.numeric_clusters = view(names, values, False)
+        return shown
 
     initial = read_summary(selection) if selection is not None else None
     if initial is not None:
@@ -1012,6 +1023,7 @@ def _analysis_settings(book: Any, preset_type: ExperimentPreset | None = None):
         base_config=base_config, selection_label=initial.label if initial else None,
         request_selection=provider, row_labels=initial.row_labels if initial else None,
         looks_ordinal=initial.looks_ordinal if initial else False,
+        numeric_clusters=initial.numeric_clusters if initial else None,
     )
     dialog.selected_payload = initial.payload if initial else None
     config = dialog.show()
@@ -1051,7 +1063,15 @@ def _run_preset_impl(book: Any, preset_type: ExperimentPreset) -> None:
 def _run_labeled(
     book: Any, sheet, handler: DataHandler, labels, df_wide, config, quick: str = ""
 ) -> bool:
-    """Run the per-target WB/qPCR analysis when it applies; True if it ran."""
+    """Run the analysis of a labeled table when one applies; True if it ran.
+
+    A grouped chart (one figure, the labels as clusters) when chosen, else
+    the per-target WB/qPCR analysis.
+    """
+    labels, df_wide = _application_analysis.grouped_labels(labels, df_wide, config)
+    if _application_analysis.uses_grouped_chart(labels, config):
+        _run_grouped(book, sheet, handler, labels, df_wide, config, quick=quick)
+        return True
     if not _application_analysis.uses_labeled_rows(labels, config):
         return False
     if config.experiment_preset is ExperimentPreset.WB:
@@ -1059,6 +1079,27 @@ def _run_labeled(
     else:
         _run_qpcr_labeled(book, sheet, handler, labels, df_wide, config, quick=quick)
     return True
+
+
+def _run_grouped(
+    book: Any, sheet, handler: DataHandler, labels, df_wide, config, quick: str = ""
+) -> None:
+    """One grouped chart with its statistics, written under the selection."""
+    sel = handler._selection_ref
+    result = _application_analysis.analyze_grouped_frame(labels, df_wide, config)
+    config = result.render_config
+    _application_analysis.build_analysis_writeback_plan(
+        result,
+        start_row=_selection_output_row(sel, len(df_wide)),
+        start_column=sel.column,
+        image_name=_next_plot_name(sheet, book=book),
+        include_processed_data=result.preset is not None,
+    )
+    result.writeback_plan.status_message = quick_status(
+        result.writeback_plan.status_message, quick
+    )
+    inserted_pictures = _execute_analysis_writeback(book, sheet, result)
+    _register_writeback_artifacts(book, sheet, result, inserted_pictures, config)
 
 
 def _run_wb_labeled(
@@ -1332,6 +1373,8 @@ def _run_quick_impl(book: Any) -> None:
     labels, df_wide = _read_selection_auto(handler, book, selection=sel,
                                           raw=raw_frames.pop(id(sel), None))
     handler.validate(df_wide)
+    if labels is None and repeats_grouped_chart():
+        labels, df_wide = _application_analysis.first_column_as_labels(df_wide)
     config, repeated = quick_run_config(handler.group_names(df_wide), labels)
     config.data_sha256 = handler.data_sha256
     _set_source(config, sel)

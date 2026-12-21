@@ -90,6 +90,7 @@ class JournalPalette(Enum):
 class AnnotationFormat(Enum):
     STARS = "stars"  # "***"
     SCIENTIFIC = "scientific"  # "p=1.2e-4"
+    LETTERS = "letters"  # a, b, ab over each group (from 1.8), all pairs compared
 
 
 class StatsMethod(Enum):
@@ -130,6 +131,21 @@ class PostHoc(Enum):
     DUNN = "dunn"
 
 
+class GroupedStats(Enum):
+    """How a grouped chart (label column + data columns) is analysed (from 1.8)."""
+
+    AUTO = "auto"  # two-way ANOVA; each cluster separately for WB and qPCR targets
+    TWO_WAY = "two_way"  # two-way ANOVA with interaction, pooled error
+    PER_CLUSTER = "per_cluster"  # the one-way analysis in each cluster
+
+
+GROUPED_STATS_LABELS: dict[GroupedStats, str] = {
+    GroupedStats.AUTO: "Auto",
+    GroupedStats.TWO_WAY: "Two-way ANOVA",
+    GroupedStats.PER_CLUSTER: "Each cluster separately",
+}
+
+
 class ComparisonMode(Enum):
     """Which pairs of groups are compared."""
 
@@ -152,7 +168,9 @@ POSTHOC_LABELS: dict[PostHoc, str] = {
 
 # The analysis rules a figure was made with. Figures keep their rules when
 # they are rebuilt or exported again; new analyses use the current ones.
-ANALYSIS_VERSION = "1.6"
+# 1.8 adds letter marks, the grouped chart and two-way ANOVA. Every number a
+# 1.6 analysis gives is unchanged.
+ANALYSIS_VERSION = "1.8"
 # Figures that do not record a version were made before 1.5.1.
 LEGACY_ANALYSIS_VERSION = "1.5.0"
 # Rules before 1.6, when Auto ran the same tests on scores as on measurements.
@@ -343,6 +361,15 @@ class PrismConfig:
     # Comparisons whose brackets are not drawn, as [group_a, group_b] pairs.
     # Display only: statistics and the stats table keep every comparison.
     hidden_comparisons: list[list[str]] = field(default_factory=list)
+    # From 1.8, a table with a label column drawn as one grouped chart: each
+    # label is a cluster, each data column a series. Describes one data set,
+    # so it is not saved as a default for the next analysis.
+    grouped_chart: bool = False
+    grouped_stats: GroupedStats = GroupedStats.AUTO
+    swap_factors: bool = False  # clusters from the data columns instead
+    # Uppercase letters over each cluster, comparing the clusters (two-way
+    # ANOVA, estimated marginal means). Display only.
+    cluster_letters: bool = False
     # Rules the analysis follows (see ANALYSIS_VERSION). Not a setting: a
     # figure restored without it was made by 1.5.0 or earlier.
     analysis_version: str = ANALYSIS_VERSION
@@ -469,6 +496,10 @@ class PrismConfig:
             "comparisons",
             "control_group",
             "hidden_comparisons",
+            "grouped_chart",
+            "grouped_stats",
+            "swap_factors",
+            "cluster_letters",
             "analysis_version",
             "preset_control_group",
             "preset_has_reference",
@@ -542,6 +573,10 @@ class PrismConfig:
                 "comparisons",
                 "control_group",
                 "hidden_comparisons",
+                "grouped_chart",
+                "grouped_stats",
+                "swap_factors",
+                "cluster_letters",
                 "analysis_version",
                 "preset_control_group",
                 "preset_has_reference",

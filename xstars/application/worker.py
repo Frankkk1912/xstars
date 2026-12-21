@@ -35,7 +35,7 @@ from .. import integrity
 from ..data_type import frame_looks_ordinal
 from ..error_log import log_error
 from ..figure_settings import FIGURE_COMMANDS, apply_figure_setting
-from ..last_run import clear_last_run, quick_run_config, quick_status
+from ..last_run import clear_last_run, quick_run_config, quick_status, repeats_grouped_chart
 from ..plot_engine import export_figure
 from ..styles import get_palette
 from .analysis import (
@@ -44,6 +44,7 @@ from .analysis import (
     StandardCurveResult,
     analyze_selection,
     elisa_selections,
+    first_column_as_labels,
     guess_blank,
     guess_control,
     prepare_elisa_standard,
@@ -270,12 +271,22 @@ def _dialog_config(
     def summary(payload):
         labels, frame = split_selection_labels(payload)
         DataHandler().validate(frame)
-        return SelectionSummary(DataHandler.group_names(frame),
-                                DataHandler.group_sizes(frame),
-                                f"{payload.sheet}!{payload.address}",
-                                labels is not None, payload,
-                                row_labels=[] if labels is None else list(labels),
-                                looks_ordinal=frame_looks_ordinal(frame))
+
+        def view(names, values, has_label_column):
+            return SelectionSummary(DataHandler.group_names(values),
+                                    DataHandler.group_sizes(values),
+                                    f"{payload.sheet}!{payload.address}",
+                                    has_label_column, payload,
+                                    row_labels=[] if names is None else list(names),
+                                    looks_ordinal=frame_looks_ordinal(values))
+
+        shown = view(labels, frame, labels is not None)
+        if labels is None:
+            # Numbers in the first column can name the clusters of a grouped chart.
+            names, values = first_column_as_labels(frame)
+            if names is not None:
+                shown.numeric_clusters = view(names, values, False)
+        return shown
 
     initial = summary(selection) if selection is not None else None
 
@@ -297,6 +308,7 @@ def _dialog_config(
         request_selection=provider if interaction_enabled or selection is None else None,
         row_labels=initial.row_labels if initial else None,
         looks_ordinal=initial.looks_ordinal if initial else False,
+        numeric_clusters=initial.numeric_clusters if initial else None,
     )
     dialog.selected_payload = selection
     chosen = dialog.show()
@@ -786,6 +798,8 @@ def execute_request(
         _configure_preset(command, selection, config)
         if command is Command.QUICK:
             labels, frame = split_selection_labels(selection)
+            if labels is None and repeats_grouped_chart():
+                labels, frame = first_column_as_labels(frame)
             config, quick_summary = quick_run_config(DataHandler.group_names(frame), labels)
             config = _apply_config_overrides(config, request.get("config"))
     transform_options = TransformOptions()

@@ -1,0 +1,5 @@
+R version 4.3.3 (2024-02-29)
+car 3.1.2
+emmeans 1.10.0
+multcompView 0.1.9
+mvtnorm 1.2.4

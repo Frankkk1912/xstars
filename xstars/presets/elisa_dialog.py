@@ -168,6 +168,10 @@ class ELISADialog:
             annot_row, text="Scientific (p=1.2e-4)", variable=self._annot_var,
             value=AnnotationFormat.SCIENTIFIC.value,
         ).pack(side="left", padx=8)
+        ttk.Radiobutton(
+            annot_row, text="Letters (a, b, ab)", variable=self._annot_var,
+            value=AnnotationFormat.LETTERS.value,
+        ).pack(side="left", padx=8)
 
         # -- Title --
         title_frame = ttk.Labelframe(general_frame, text="Chart Title (optional)", padding=6)

@@ -13,6 +13,7 @@ from unittest.mock import MagicMock, call, patch
 import pytest
 
 from xstars.config import (
+    AnnotationFormat,
     BarWidth,
     BaseTheme,
     CanvasMode,
@@ -22,6 +23,7 @@ from xstars.config import (
     ExperimentPreset,
     FigureSize,
     FigureStyle,
+    GroupedStats,
     JournalPalette,
     JournalPreset,
     PalettePreset,
@@ -754,3 +756,229 @@ def test_unlabeled_rows_hide_the_reference_choice(selection_dialog):
     result = submit(dialog)
     assert result.preset_reference_gene == ""
     assert load_last_run().labeled is False
+
+
+def test_letters_lock_the_comparisons_to_all_pairs(selection_dialog):
+    dialog = selection_dialog
+    dialog._on_select_data()
+    assert dialog._control_combo.get() == "Control"  # a recognised control
+    dialog._annot_var.set(AnnotationFormat.LETTERS.value)
+    dialog._sync_annotation()
+    assert dialog._control_combo.get() == "All pairwise"
+    assert str(dialog._control_combo.cget("state")) == "disabled"
+    assert str(dialog._ns_check.cget("state")) == "disabled"
+    assert str(dialog._bracket_button.cget("state")) == "disabled"
+    assert dialog._bracket_summary.get() == "Letters replace brackets"
+    with patch("xstars.ui_dialog.PrismConfig.save"):
+        dialog._on_ok()
+    assert dialog.result.annotation_format is AnnotationFormat.LETTERS
+    assert dialog.result.comparisons is ComparisonMode.ALL_PAIRS
+    assert dialog.result.control_group is None
+
+
+def test_leaving_letters_brings_the_control_comparison_back(selection_dialog):
+    dialog = selection_dialog
+    dialog._on_select_data()
+    dialog._annot_var.set(AnnotationFormat.LETTERS.value)
+    dialog._sync_annotation()
+    dialog._annot_var.set(AnnotationFormat.STARS.value)
+    dialog._sync_annotation()
+    assert dialog._control_combo.get() == "Control"
+    assert str(dialog._control_combo.cget("state")) == "readonly"
+    assert str(dialog._ns_check.cget("state")) == "normal"
+    assert dialog._bracket_summary.get() == "All brackets shown"
+
+
+# ── Grouped chart (1.8) ─────────────────────────────────────────────────
+
+
+def select_labeled(dialog, groups=("Control", "Low", "High"), labels=("0 h", "6 h", "24 h")):
+    summary = SelectionSummary(
+        list(groups), {g: 4 for g in groups}, "Data!A1:D13", True, object(),
+        row_labels=[label for label in labels for _ in range(4)],
+    )
+    dialog.request_selection = lambda: summary
+    dialog._on_select_data()
+
+
+def test_grouped_chart_needs_a_label_column(selection_dialog):
+    dialog = selection_dialog
+    dialog._on_select_data()  # Control, Drug: no labels
+    assert dialog._grouped_check.instate(["disabled"])
+    assert dialog._swap_check.instate(["disabled"])
+    with patch("xstars.ui_dialog.PrismConfig.save"), patch("xstars.ui_dialog.save_last_run"):
+        dialog._on_ok()
+    assert dialog.result.grouped_chart is False
+
+
+def test_numbers_in_the_first_column_become_clusters_when_grouped(selection_dialog):
+    dialog = selection_dialog
+    payload = object()
+    clusters = SelectionSummary(
+        ["Control", "Drug"], {"Control": 4, "Drug": 4}, "Data!A1:C13", False, payload,
+        row_labels=[day for day in ("1", "3", "7") for _ in range(4)],
+    )
+    summary = SelectionSummary(
+        ["Day", "Control", "Drug"], {"Day": 12, "Control": 12, "Drug": 12},
+        "Data!A1:C13", False, payload, numeric_clusters=clusters,
+    )
+    dialog.request_selection = lambda: summary
+    dialog._on_select_data()
+    # Numbers are data until the user asks for the grouped chart.
+    assert not dialog._grouped_check.instate(["disabled"])
+    assert not dialog._grouped_var.get()
+    assert dialog.group_names == ["Day", "Control", "Drug"]
+    assert dialog._exp_var.get() == dialog._exp_label_map["none"]
+
+    dialog._grouped_var.set(True)
+    dialog._on_grouped_toggle()
+    assert dialog._grouped() and dialog._grouped_mode() is GroupedStats.TWO_WAY
+    assert dialog.group_names == ["Control", "Drug"]
+    assert list(dialog._control_combo.cget("values")) == ["All pairwise", "Control", "Drug"]
+    assert "Day" not in dialog._summary_label.cget("text")
+    dialog._swap_var.set(True)
+    dialog._sync_grouped()
+    assert list(dialog._control_combo.cget("values")) == ["All pairwise", "1", "3", "7"]
+    dialog._swap_var.set(False)
+    dialog._sync_grouped()
+    with patch("xstars.ui_dialog.PrismConfig.save"), \
+            patch("xstars.ui_dialog.save_last_run") as save:
+        dialog._on_ok()
+    assert dialog.result.grouped_chart and dialog.selected_payload is payload
+    assert save.call_args.args[1:] == (["Control", "Drug"], True)
+
+
+def test_unticking_the_grouped_chart_gives_the_number_column_back(selection_dialog):
+    dialog = selection_dialog
+    clusters = SelectionSummary(
+        ["Control", "Drug"], {"Control": 4, "Drug": 4}, "Data!A1:C13", False, object(),
+        row_labels=[day for day in ("1", "3", "7") for _ in range(4)],
+    )
+    summary = SelectionSummary(
+        ["Day", "Control", "Drug"], {"Day": 12, "Control": 12, "Drug": 12},
+        "Data!A1:C13", False, object(), numeric_clusters=clusters,
+    )
+    dialog.request_selection = lambda: summary
+    dialog._on_select_data()
+    dialog._grouped_var.set(True)
+    dialog._on_grouped_toggle()
+    dialog._grouped_var.set(False)
+    dialog._on_grouped_toggle()
+    assert dialog.group_names == ["Day", "Control", "Drug"] and dialog.row_labels == []
+    assert list(dialog._control_combo.cget("values")) == [
+        "All pairwise", "Day", "Control", "Drug",
+    ]
+    assert not dialog._grouped_check.instate(["disabled"])
+    # Reset unticks the chart, so it gives the column back as well.
+    dialog._grouped_var.set(True)
+    dialog._on_grouped_toggle()
+    with patch("xstars.config.DEFAULT_SETTINGS_PATH") as path:
+        path.exists.return_value = False
+        dialog._on_reset()
+    assert not dialog._grouped_var.get() and dialog.row_labels == []
+    assert dialog.group_names == ["Day", "Control", "Drug"]
+    assert "Day" in dialog._summary_label.cget("text")
+    # A selection without such a column switches the chart off again.
+    dialog._grouped_var.set(True)
+    dialog._on_grouped_toggle()
+    plain = SelectionSummary(["Control", "Drug"], {"Control": 3, "Drug": 3},
+                             "Data!A1:B4", False, object())
+    dialog.request_selection = lambda: plain
+    dialog._on_select_data()
+    assert not dialog._grouped_var.get() and dialog._grouped_check.instate(["disabled"])
+    assert dialog.group_names == ["Control", "Drug"]
+
+
+def test_grouped_chart_without_a_preset_runs_two_way_anova(selection_dialog):
+    dialog = selection_dialog
+    select_labeled(dialog)
+    dialog._exp_var.set(dialog._exp_label_map["none"])
+    dialog._on_preset_change()
+    assert not dialog._grouped_check.instate(["disabled"])
+    dialog._grouped_var.set(True)
+    dialog._paired_var.set(True)
+    dialog._sync_grouped()
+    assert dialog._grouped_mode() is GroupedStats.TWO_WAY
+    assert not dialog._cluster_letters_check.instate(["disabled"])
+    assert dialog._paired_check.instate(["disabled"]) and not dialog._paired_var.get()
+    assert list(dialog._posthoc_combo.cget("values")) == ["Dunnett", "Holm-Šídák", "Bonferroni"]
+    assert list(dialog._method_combo.cget("values")) == ["Two-way ANOVA"]
+    assert dialog._method_var.get() == "Two-way ANOVA"
+    line = next(r for r in dialog._chart_radios if str(r.cget("value")) == "line")
+    assert line.instate(["disabled"])
+    dialog._cluster_letters_var.set(True)
+    with patch("xstars.ui_dialog.PrismConfig.save"), patch("xstars.ui_dialog.save_last_run"):
+        dialog._on_ok()
+    result = dialog.result
+    assert result.grouped_chart and result.cluster_letters and not result.swap_factors
+    assert result.grouped_stats is GroupedStats.AUTO
+    assert result.control_group == "Control" and not result.paired
+
+
+def test_scores_in_a_two_way_chart_are_not_said_to_get_rank_tests(selection_dialog):
+    dialog = selection_dialog
+    groups = ["Sham", "Model", "Drug"]
+    dialog._apply_data(SelectionSummary(
+        groups, {g: 18 for g in groups}, "Data!A1:D19", True, object(),
+        row_labels=[day for day in ("Day 1", "Day 3", "Day 7") for _ in range(6)],
+        looks_ordinal=True,
+    ))
+    dialog._exp_var.set(dialog._exp_label_map["none"])
+    dialog._on_preset_change()
+    dialog._grouped_var.set(True)
+    dialog._on_grouped_toggle()
+    assert dialog._method_var.get() == "Two-way ANOVA"
+    assert dialog._ordinal_hint.cget("text") == (
+        "Ordinal data detected. Two-way ANOVA treats scores as measurements; "
+        "choose Each cluster separately for rank tests."
+    )
+    dialog._grouped_stats_var.set("Each cluster separately")
+    dialog._sync_grouped()
+    assert str(dialog._ordinal_hint.cget("text")).startswith(
+        "Ordinal data detected, using rank tests."
+    )
+
+
+def test_grouped_chart_with_wb_analyses_each_target(selection_dialog):
+    dialog = selection_dialog
+    select_labeled(dialog, labels=("p-AKT", "p-ERK", "GAPDH"))
+    assert dialog._exp_var.get() == dialog._exp_label_map["wb"]  # labels pick WB
+    dialog._grouped_var.set(True)
+    dialog._cluster_letters_var.set(True)
+    dialog._sync_grouped()
+    assert dialog._grouped_mode() is GroupedStats.PER_CLUSTER
+    assert len(dialog._method_combo.cget("values")) > 1  # the one-way choices
+    assert dialog._cluster_letters_check.instate(["disabled"])
+    assert not dialog._paired_check.instate(["disabled"])
+    with patch("xstars.ui_dialog.PrismConfig.save"), patch("xstars.ui_dialog.save_last_run"):
+        dialog._on_ok()
+    assert dialog.result.grouped_chart and not dialog.result.cluster_letters
+    assert dialog.result.experiment_preset is ExperimentPreset.WB
+
+
+def test_swapping_a_grouped_chart_compares_the_labels(selection_dialog):
+    dialog = selection_dialog
+    select_labeled(dialog)
+    dialog._exp_var.set(dialog._exp_label_map["none"])
+    dialog._on_preset_change()
+    dialog._grouped_var.set(True)
+    dialog._swap_var.set(True)
+    dialog._sync_grouped()
+    assert list(dialog._control_combo.cget("values")) == ["All pairwise", "0 h", "6 h", "24 h"]
+    assert dialog._comparison_pairs()[0] == ("0 h", "6 h")
+    dialog._swap_var.set(False)
+    dialog._sync_grouped()
+    assert dialog._control_combo.get() == "Control"
+
+
+def test_reset_turns_the_grouped_chart_off(selection_dialog):
+    dialog = selection_dialog
+    select_labeled(dialog)
+    dialog._grouped_var.set(True)
+    dialog._swap_var.set(True)
+    dialog._sync_grouped()
+    with patch("xstars.config.DEFAULT_SETTINGS_PATH") as path:
+        path.exists.return_value = False
+        dialog._on_reset()
+    assert not dialog._grouped_var.get() and not dialog._swap_var.get()
+    assert dialog._swap_check.instate(["disabled"])

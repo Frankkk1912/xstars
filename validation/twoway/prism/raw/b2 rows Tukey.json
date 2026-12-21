@@ -1,0 +1,109 @@
+{
+ "sheet": "b2 rows Tukey",
+ "data_table": "b2",
+ "prism_analysis": "2way ANOVA of b2",
+ "prism_version": "11.2.0.337",
+ "settings": {
+  "experimental_design": "ORDINARY_ANOVA",
+  "interaction": true,
+  "what_to_compare": "COMPARE_ROWS",
+  "comparisons": "ALL_VS_ALL",
+  "correction": "STATISTICAL",
+  "test": "TUKEY"
+ },
+ "anova": {
+  "row": {
+   "ss": 77.85310582293553,
+   "df": 2.0,
+   "ms": 38.926552911467766,
+   "f": 63.76610281187975,
+   "df_denominator": 36.0,
+   "p": 1.4742994944427312e-12
+  },
+  "column": {
+   "ss": 65.44358984967172,
+   "df": 3.0,
+   "ms": 21.814529949890574,
+   "f": 35.73467095175939,
+   "df_denominator": 36.0,
+   "p": 6.857161450571838e-11
+  },
+  "interaction": {
+   "ss": 44.08170609167481,
+   "df": 6.0,
+   "ms": 7.346951015279135,
+   "f": 12.035137939381153,
+   "df_denominator": 36.0,
+   "p": 2.2219860297371493e-07
+  },
+  "residual": {
+   "ss": 21.976502295381998,
+   "df": 36.0,
+   "ms": 0.6104583970939443
+  },
+  "total": {
+   "ss": 209.35490405966408,
+   "df": 47.0
+  }
+ },
+ "balanced": true,
+ "method": "Tukey",
+ "families": 1,
+ "comparisons_per_family": 3,
+ "comparisons": [
+  {
+   "a": {
+    "row": "0 h"
+   },
+   "b": {
+    "row": "6 h"
+   },
+   "difference": -1.4628023538960635,
+   "se": 0.27623775925232064,
+   "statistic": 7.488892660983029,
+   "df": 36.0,
+   "p_individual": 6.075145514446948e-06,
+   "p_adjusted": 1.7826630743122962e-05,
+   "mean_a": 5.089922390757143,
+   "n_a": 16,
+   "mean_b": 6.552724744653206,
+   "n_b": 16
+  },
+  {
+   "a": {
+    "row": "0 h"
+   },
+   "b": {
+    "row": "24 h"
+   },
+   "difference": -3.1175875958971693,
+   "se": 0.27623775925232064,
+   "statistic": 15.960651693444657,
+   "df": 36.0,
+   "p_individual": 2.2281059207466535e-13,
+   "p_adjusted": 4.0878411766698264e-13,
+   "mean_a": 5.089922390757143,
+   "n_a": 16,
+   "mean_b": 8.207509986654312,
+   "n_b": 16
+  },
+  {
+   "a": {
+    "row": "6 h"
+   },
+   "b": {
+    "row": "24 h"
+   },
+   "difference": -1.6547852420011058,
+   "se": 0.27623775925232064,
+   "statistic": 8.471759032461629,
+   "df": 36.0,
+   "p_individual": 7.156934962358421e-07,
+   "p_adjusted": 2.1140092564264634e-06,
+   "mean_a": 6.552724744653206,
+   "n_a": 16,
+   "mean_b": 8.207509986654312,
+   "n_b": 16
+  }
+ ]
+}

@@ -65,6 +65,35 @@ def test_analysis_cases_pass():
     assert check_analyses() == []
 
 
+def test_analysis_cases_cover_letters_and_the_grouped_chart():
+    cases = {case["name"]: case["analyses"][0] for case in load_cases("analysis")["cases"]}
+    assert cases["generic_letters"]["letters"] == {"Control": "c", "Low": "c", "Mid": "b", "High": "a"}
+    grouped = cases["grouped_two_way"]["grouped"]
+    assert [effect["source"] for effect in grouped["effects"]] == ["Time", "Group", "Interaction"]
+    assert grouped["between_letters"] == {"Day 1": "B", "Day 3": "A", "Day 7": "A"}
+
+
+def test_analysis_check_reads_letters_and_the_anova_table():
+    """A program that gets the new results wrong does not pass."""
+
+    def wrong(table, preset, **options):
+        result = api.analyze(table, preset, **options)
+        for analysis in result.analyses:
+            if analysis.stats.letters:
+                analysis.stats.letters = {name: "a" for name in analysis.stats.letters}
+            grouped = analysis.stats.grouped
+            if grouped is not None:
+                grouped.effects[0].f += 1.0
+                grouped.within[0].letters = {}
+        return result
+
+    problems = check_analyses(wrong)
+    assert any(problem.startswith("generic_letters/table: letters") for problem in problems)
+    assert any("Time f" in problem for problem in problems)
+    assert any(problem.startswith("grouped_two_way/table/Day 1: letters") for problem in problems)
+    assert len(problems) == 3
+
+
 def test_contract_command(capsys):
     from xstars.contract.__main__ import main
 

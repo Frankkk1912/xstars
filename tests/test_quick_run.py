@@ -254,6 +254,55 @@ def test_wps_quick_run_repeats_the_last_analysis(tmp_path, settings_path):
     assert status.startswith("XSTARS Quick Run (Viability / inhibition, control DMSO")
 
 
+def _numbered_targets() -> list[list]:
+    """Targets 1-3 (3 the loading control), three lanes each, as a sheet gives them."""
+    import numpy as np
+
+    rng = np.random.default_rng(8)
+    rows: list[list] = [["Target", "Ctrl", "Drug A", "Drug B"]]
+    for target, means in ((1.0, [1000, 1800, 2600]), (2.0, [800, 820, 1500]),
+                          (3.0, [3000, 3100, 2900])):
+        for _ in range(3):
+            rows.append([target] + [float(rng.normal(m, m * 0.08)) for m in means])
+    return rows
+
+
+def _grouped_wb_run() -> PrismConfig:
+    return PrismConfig(
+        experiment_preset=ExperimentPreset.WB, preset_control_group="Ctrl",
+        preset_has_reference=True, preset_reference_protein="3", grouped_chart=True,
+    )
+
+
+def test_wps_quick_run_repeats_a_grouped_chart_with_numbered_clusters(tmp_path, settings_path):
+    # Saved as the settings window saves it: the number column is no group.
+    save_last_run(_grouped_wb_run(), ["Ctrl", "Drug A", "Drug B"], labeled=True)
+    request = _quick_request(tmp_path)
+    request["selection"].update(values=_numbered_targets(), address="$A$1:$D$10")
+    output = _worker.execute_request(request, tmp_path)
+    assert output["ok"] is True, output
+    assert "grouped chart" in output["writebackPlan"]["statusMessage"]
+
+
+def test_excel_quick_run_repeats_a_grouped_chart_with_numbered_clusters(settings_path):
+    pytest.importorskip("xlwings")
+    main = import_module("xstars.main")
+    save_last_run(_grouped_wb_run(), ["Ctrl", "Drug A", "Drug B"], labeled=True)
+    rows = _numbered_targets()
+    frame = pd.DataFrame(rows[1:], columns=rows[0])
+    seen = {}
+
+    def grouped(book, sheet, handler, labels, df_wide, config, quick=""):
+        seen.update(labels=list(labels), groups=list(df_wide.columns), quick=quick)
+
+    with mock.patch.object(main, "_read_valid_selection", return_value=mock.Mock()), \
+            mock.patch.object(main, "_read_selection_auto", return_value=(None, frame)), \
+            mock.patch.object(main, "_run_grouped", grouped):
+        main._run_quick_impl(mock.Mock())
+    assert seen["labels"] == ["1"] * 3 + ["2"] * 3 + ["3"] * 3
+    assert seen["groups"] == ["Ctrl", "Drug A", "Drug B"] and "grouped chart" in seen["quick"]
+
+
 def test_reset_settings_forgets_the_last_analysis(last_run_path, settings_path):
     save_last_run(_cck8_run(), list(PLATE.columns), labeled=False)
     _worker._execute_setting(_worker.Command.RESET_SETTINGS, PrismConfig())

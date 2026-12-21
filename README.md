@@ -81,10 +81,14 @@ The statistics and the preset curve fits were run on the same data sets in XSTAR
 | R 4.5 (rstatix, multcomp, car, mvtnorm, exactRankTests) | 401 p-values and statistics | all agree |
 | GraphPad Prism 11.2 | 431 p-values, statistics and epsilons | all agree |
 | GraphPad Prism 11.2, curve fits | 63 IC50 and 4PL parameters, confidence limits and interpolated samples | all agree |
+| GraphPad Prism 11.2, two-way ANOVA (from 1.8) | 624 sums of squares, F, t and P values and row means | all agree |
+| R 4.3 (car, emmeans, multcompView), two-way ANOVA | 765 sums of squares, F, p-values and letters | all agree |
+| R 4.3 (multcompView), letter marks | 312 patterns of significant pairs | all agree |
 
 - **Compared:** Welch's, Student's and paired t-tests; Mann-Whitney and Wilcoxon; Welch's ANOVA with Games-Howell or Dunnett T3; one-way ANOVA with Tukey, Dunnett, Holm-Šídák or Bonferroni; Kruskal-Wallis with Dunn; repeated-measures ANOVA (Geisser-Greenhouse) with paired t-tests; Friedman with Dunn.
 - **Exact p-values:** like Prism, XSTARS computes exact p-values for Mann-Whitney, Wilcoxon, Kruskal-Wallis and Friedman on small samples, ties included, up to the same sample sizes as Prism, and says in the results whether a p-value is exact.
 - **Presets:** the CCK-8 IC50 curve and the ELISA 4PL standard curve, 0 standards included, agree with Prism to 2e-8, and the 95 % CIs of the IC50 (profile likelihood, Prism's default) to 1e-12. XSTARS reports both the IC50 where the curve crosses 50 % (Prism's absolute IC50) and the curve's midpoint (Prism's usual, relative IC50) ([validation/curves](validation/curves/README.md)). Fold change and ΔΔCt are covered by the test suite.
+- **Two-way ANOVA (from 1.8):** Type III sums of squares, the comparisons within each cluster on the pooled error (Tukey, Dunnett, Holm-Šídák, Bonferroni), the comparison of clusters through estimated marginal means and both sets of letters agree with R on balanced and unbalanced designs ([validation/twoway](validation/twoway/README.md), [validation/letters](validation/letters/README.md)). GraphPad Prism 11.2 gives the same ANOVA table, comparisons and row means on the same data sets. With only two columns a cluster holds a single comparison, so XSTARS corrects across all clusters as one family (Šídák), which is also what Prism does ([details](validation/twoway/README.md#against-graphpad-prism)).
 - **Check it yourself:** the data, scripts, R and Prism output and the tolerances are in [validation/stats](validation/stats/README.md) and [validation/curves](validation/curves/README.md). The test suite reruns every comparison.
 
 ---
@@ -121,6 +125,24 @@ With three values per group, Welch's tests, which do not assume equal SDs, find 
 Below each comparisons table, the results sheet lists the test, whether Auto or you chose it, the overall test, and the normality and equal-variance tests. The test choice is kept with each figure but not saved as a default; Quick Run repeats it with the rest of the last analysis.
 
 Significance brackets (`*`, `**`, `***`, `****`, or exact p-values) are drawn automatically. ✨
+
+**Letters (a, b, ab)**, from 1.8: under **Annotation Format**, choose *Letters* to mark each group with a letter instead of brackets. Groups that share a letter are not significantly different; `a` goes to the largest mean. The letters come from the same adjusted p-values as the brackets (all pairs, P < alpha), so no extra test is run, and the results sheet gets a Letters row. Letters need every pair compared, so Compare is set to all pairs.
+
+### 🧮 Grouped Chart and Two-way ANOVA
+
+![Letters, a grouped chart with letters, and the same chart with brackets](assets/v180_grouped.png)
+
+From 1.8 a table with two factors is drawn as one grouped chart. Put the first factor in the first column (rows with the same label are replicates) and the second factor in the other columns, then tick **Run Analysis → Figure → Grouped Chart → One chart, first column = clusters**. Each label becomes a cluster of bars, boxes or violins and each column keeps its color.
+
+| Statistics | What runs | Default for |
+| --- | --- | --- |
+| **Two-way ANOVA** | Rows, columns and interaction (Type III sums of squares, as Prism and SPSS), with F, P and partial eta squared. The columns are compared within each cluster on the model's pooled error, one family of comparisons per cluster: Tukey for all pairs, Dunnett against the control, or Holm-Šídák / Bonferroni. With only two columns each cluster has one comparison, and the comparisons of all clusters are corrected together as one family (Šídák, or Holm-Šídák / Bonferroni if chosen), as in Prism. | General data |
+| **Each cluster separately** | The usual one-way analysis inside every cluster, for clusters that are separate experiments. | WB and qPCR (one cluster per protein or gene) |
+
+- **Letters between clusters (A, B)**, off by default: a line and an uppercase letter above each cluster compare the clusters through their estimated marginal means (Tukey). When the interaction is significant the results say so, because the difference between clusters then depends on the column.
+- **Swap rows and columns** draws the columns as clusters and the labels as the series, and compares accordingly.
+- Two-way ANOVA needs at least 2 values in every cell (cells may differ in size) and is for unpaired, continuous data: with Data type set to Ordinal it is refused, and values that Auto-detect takes for scores still run, with a note in the results that points to Each cluster separately for the rank tests. Residual normality and equal variances are reported but do not change the test. Repeated measures, three factors and Duncan / LSD are not offered.
+- The results sheet gets the ANOVA table, the comparisons within each cluster and, when asked for, the comparisons between clusters.
 
 **Canvas size:** In Run Analysis → Figure, choose:
 
@@ -277,6 +299,15 @@ For multi-target experiments (WB/qPCR labeled mode), add a label column:
 | GAPDH  | 1.0     | 1.0         | 1.1         |
 | GAPDH  | 1.1     | 0.9         | 1.0         |
 
+The same layout makes a grouped chart for two factors (tick **Grouped Chart** in the settings): the first column is one factor, the other columns are the other, and rows with the same label are replicates. The labels can be numbers (days, doses); a first column of numbers is read as labels only while Grouped Chart is ticked:
+
+| Time  | Control | Low | High |
+|-------|---------|-----|------|
+| Day 1 | 1.0     | 1.4 | 1.9  |
+| Day 1 | 1.1     | 1.3 | 1.8  |
+| Day 3 | 1.1     | 2.0 | 2.7  |
+| Day 3 | 1.0     | 2.1 | 2.5  |
+
 Select the range (including headers) → click Run. That's it. ✅
 
 ---
@@ -288,8 +319,8 @@ All options are in a tabbed dialog:
 | Tab | Options |
 | ----- | --------- |
 | **🧪 Preset** | Experiment type (WB / qPCR / CCK-8 / ELISA) and specific options |
-| **📐 Statistics** | Data type, test, post-hoc, comparisons, paired, annotation format |
-| **⚡ Figure** | Chart type, data points, error bars, title, axis label |
+| **📐 Statistics** | Data type, test, post-hoc, comparisons, paired, annotation format (stars, p-values or letters) |
+| **⚡ Figure** | Chart type, data points, error bars, title, axis label, grouped chart |
 | **🎨 Theme** | Style · Frame · Bracket feet · Size · Palette (also on the ribbon's Figure menus) |
 | **📤 Export** | Output format, DPI, file path |
 

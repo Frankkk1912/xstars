@@ -1,0 +1,135 @@
+{
+ "sheet": "u3 uncorrected",
+ "data_table": "u3",
+ "prism_analysis": "2way ANOVA of u3",
+ "prism_version": "11.2.0.337",
+ "settings": {
+  "experimental_design": "ORDINARY_ANOVA",
+  "interaction": true,
+  "what_to_compare": "COMPARE_CELLS_BY_COLUMNS_WITHIN_ROWS_SINGLE_FAMILY",
+  "comparisons": "ALL_VS_ALL",
+  "correction": "NO_CORRECTION",
+  "test": null
+ },
+ "anova": {
+  "row": {
+   "ss": 16.34199819252832,
+   "df": 3.0,
+   "ms": 5.447332730842773,
+   "f": 44.79958019638108,
+   "df_denominator": 27.0,
+   "p": 1.2864160769951708e-10
+  },
+  "column": {
+   "ss": 11.38318413399445,
+   "df": 1.0,
+   "ms": 11.38318413399445,
+   "f": 93.61680214862868,
+   "df_denominator": 27.0,
+   "p": 2.8671221560042914e-10
+  },
+  "interaction": {
+   "ss": 11.358497411442846,
+   "df": 3.0,
+   "ms": 3.786165803814282,
+   "f": 31.137925099451625,
+   "df_denominator": 27.0,
+   "p": 6.4985112785980216e-09
+  },
+  "residual": {
+   "ss": 3.2830214722555784,
+   "df": 27.0,
+   "ms": 0.12159338786131772
+  },
+  "total": {
+   "ss": 29.664823694835672,
+   "df": 34.0
+  }
+ },
+ "balanced": false,
+ "method": "No correction",
+ "families": 1,
+ "comparisons_per_family": 4,
+ "comparisons": [
+  {
+   "a": {
+    "col": "Untreated",
+    "row": "Line 1"
+   },
+   "b": {
+    "col": "Treated",
+    "row": "Line 1"
+   },
+   "difference": -0.4622122987180606,
+   "se": 0.27958393714741037,
+   "statistic": 1.6532147856346968,
+   "df": 27.0,
+   "p_individual": 0.10986962853306848,
+   "p_adjusted": null,
+   "mean_a": 0.99153893652666,
+   "n_a": 2,
+   "mean_b": 1.4537512352447206,
+   "n_b": 7
+  },
+  {
+   "a": {
+    "col": "Untreated",
+    "row": "Line 2"
+   },
+   "b": {
+    "col": "Treated",
+    "row": "Line 2"
+   },
+   "difference": -1.1158189729992958,
+   "se": 0.2546562523469028,
+   "statistic": 4.38166729744881,
+   "df": 27.0,
+   "p_individual": 0.00016021217336523752,
+   "p_adjusted": null,
+   "mean_a": 1.1068983003394655,
+   "n_a": 5,
+   "mean_b": 2.2227172733387612,
+   "n_b": 3
+  },
+  {
+   "a": {
+    "col": "Untreated",
+    "row": "Line 3"
+   },
+   "b": {
+    "col": "Treated",
+    "row": "Line 3"
+   },
+   "difference": -0.09562224482399229,
+   "se": 0.24656985608678705,
+   "statistic": 0.3878099551241795,
+   "df": 27.0,
+   "p_individual": 0.7011973158962078,
+   "p_adjusted": null,
+   "mean_a": 0.8326691732284686,
+   "n_a": 4,
+   "mean_b": 0.9282914180524608,
+   "n_b": 4
+  },
+  {
+   "a": {
+    "col": "Untreated",
+    "row": "Line 4"
+   },
+   "b": {
+    "col": "Treated",
+    "row": "Line 4"
+   },
+   "difference": -3.4444393819776478,
+   "se": 0.27567347970619804,
+   "statistic": 12.494634542461595,
+   "df": 27.0,
+   "p_individual": 9.793351660006394e-13,
+   "p_adjusted": null,
+   "mean_a": 1.2071940367966834,
+   "n_a": 8,
+   "mean_b": 4.651633418774331,
+   "n_b": 2
+  }
+ ]
+}
