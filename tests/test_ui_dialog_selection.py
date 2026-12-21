@@ -13,6 +13,7 @@ from unittest.mock import MagicMock, call, patch
 import pytest
 
 from xstars.config import (
+    WBNormalize,
     AnnotationFormat,
     BarWidth,
     BaseTheme,
@@ -982,3 +983,26 @@ def test_reset_turns_the_grouped_chart_off(selection_dialog):
         dialog._on_reset()
     assert not dialog._grouped_var.get() and not dialog._swap_var.get()
     assert dialog._swap_check.instate(["disabled"])
+
+
+def test_paired_wb_offers_what_each_row_is_divided_by(selection_dialog):
+    """Paired WB rows are experiments: each row's control = 1, or the mean of the controls."""
+    dialog = selection_dialog
+    select_groups(dialog, ["Con", "siRNA"], wells=3)
+    dialog._exp_var.set(dialog._exp_label_map["wb"])
+    dialog._on_preset_change()
+    assert not dialog._wb_normalize_frame.winfo_ismapped()
+    dialog._paired_var.set(True)
+    dialog._on_paired_toggle()
+    dialog._root.update_idletasks()
+    assert dialog._wb_normalize_frame.winfo_manager() == "pack"
+    assert dialog._method_labels[StatsMethod.AUTO] == "Auto (Ratio paired t-test)"
+    assert dialog._wb_normalize_var.get() == WBNormalize.EACH_ROW.value
+    dialog._paired_var.set(False)
+    dialog._on_paired_toggle()
+    assert dialog._wb_normalize_frame.winfo_manager() == ""
+    dialog._paired_var.set(True)
+    dialog._on_paired_toggle()
+    dialog._wb_normalize_var.set(WBNormalize.CONTROL_MEAN.value)
+    result = submit(dialog)
+    assert result.paired and result.preset_wb_normalize is WBNormalize.CONTROL_MEAN

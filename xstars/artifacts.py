@@ -50,6 +50,7 @@ from .config import (
     PostHoc,
     PrismConfig,
     QPCRErrorSpace,
+    WBNormalize,
     StatsMethod,
     ViabilityReadout,
     YAxisScale,
@@ -581,7 +582,7 @@ def _config_from_dict(snapshot: Any) -> PrismConfig:
     # Fields added after older artifacts were written. Missing keys fall back
     # to the dataclass default so existing workbooks still rebuild.
     optional_fields = frozenset({
-        "preset_qpcr_error_space", "canvas_mode", "bar_width", "y_axis_scale",
+        "preset_qpcr_error_space", "preset_wb_normalize", "canvas_mode", "bar_width", "y_axis_scale",
         "hidden_comparisons", "preset_readout", "preset_dose_figure",
         "preset_dose_box", "stats_method", "posthoc", "comparisons",
         "look_version",
@@ -616,6 +617,7 @@ def _config_from_dict(snapshot: Any) -> PrismConfig:
         "preset_readout": ViabilityReadout,
         "preset_dose_figure": DoseFigure,
         "preset_qpcr_error_space": QPCRErrorSpace,
+        "preset_wb_normalize": WBNormalize,
         "stats_method": StatsMethod,
         "data_type": DataType,
         "posthoc": PostHoc,

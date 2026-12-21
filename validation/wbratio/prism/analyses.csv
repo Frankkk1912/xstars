@@ -1,0 +1,9 @@
+sheet,data_table,analysis,experimental_design,multiple_comparisons,test
+r1 ratio t,r1,t tests (and nonparametric tests),Paired; Gaussian: yes; ratio paired t test,,two-tailed
+r2 ratio t,r2,t tests (and nonparametric tests),Paired; Gaussian: yes; ratio paired t test,,two-tailed
+r3 ratio t,r3,t tests (and nonparametric tests),Paired; Gaussian: yes; ratio paired t test,,two-tailed
+r4 log RM Bonferroni ctrl,r4 log,One-way ANOVA (and nonparametric or mixed),Each row is matched; Gaussian: yes; sphericity: no (Geisser-Greenhouse),Each column with the control (first) column,Bonferroni
+r5 log RM Bonferroni ctrl,r5 log,One-way ANOVA (and nonparametric or mixed),Each row is matched; Gaussian: yes; sphericity: no (Geisser-Greenhouse),Each column with the control (first) column,Bonferroni
+r6 log RM Bonferroni ctrl,r6 log,One-way ANOVA (and nonparametric or mixed),Each row is matched; Gaussian: yes; sphericity: no (Geisser-Greenhouse),Each column with the control (first) column,Bonferroni
+r7 log RM Bonferroni ctrl,r7 log,One-way ANOVA (and nonparametric or mixed),Each row is matched; Gaussian: yes; sphericity: no (Geisser-Greenhouse),Each column with the control (first) column,Bonferroni
+r8 log RM Bonferroni ctrl,r8 log,One-way ANOVA (and nonparametric or mixed),Each row is matched; Gaussian: yes; sphericity: no (Geisser-Greenhouse),Each column with the control (first) column,Bonferroni

@@ -1,0 +1,53 @@
+{
+ "sheet": "r5 log RM Bonferroni ctrl",
+ "data_table": "r5 log",
+ "prism_analysis": "RM one-way ANOVA of r5 log",
+ "prism_version": "11.2.0.337",
+ "settings": {
+  "experimental_design": "REPEATED_MEASURES_ANOVA",
+  "assume_sphericity": false,
+  "comparisons": "CONTROL_VS_ALL",
+  "test": "BONFERRONI_DUNN"
+ },
+ "anova": {
+  "ss": 1.504657131587581,
+  "df": 3.0,
+  "f": 9.69093904136318,
+  "gg_epsilon": 0.5956025103104712,
+  "df_numerator": 1.7868075309314135,
+  "df_denominator": 5.36042259279424,
+  "p": 0.01762157506003282,
+  "residual_ss": 0.46579298203157243
+ },
+ "rows": 4,
+ "method": "Bonferroni-Dunn",
+ "comparisons": [
+  {
+   "a": "Con",
+   "b": "1h",
+   "difference": -0.2252903678667395,
+   "se": 0.07128296087621443,
+   "statistic": 3.160507996545834,
+   "df": 3.0,
+   "p_adjusted": 0.15255361223951142
+  },
+  {
+   "a": "Con",
+   "b": "3h",
+   "difference": -0.8182890347060867,
+   "se": 0.15989806975796933,
+   "statistic": 5.117566684480274,
+   "df": 3.0,
+   "p_adjusted": 0.043321808778649634
+  },
+  {
+   "a": "Con",
+   "b": "6h",
+   "difference": -0.5063144710579781,
+   "se": 0.21026994532170093,
+   "statistic": 2.407926012837194,
+   "df": 3.0,
+   "p_adjusted": 0.28558229323368256
+  }
+ ]
+}

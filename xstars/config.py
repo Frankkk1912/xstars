@@ -168,8 +168,9 @@ POSTHOC_LABELS: dict[PostHoc, str] = {
 
 # The analysis rules a figure was made with. Figures keep their rules when
 # they are rebuilt or exported again; new analyses use the current ones.
-# 1.8 adds letter marks, the grouped chart and two-way ANOVA. Every number a
-# 1.6 analysis gives is unchanged.
+# 1.8 adds letter marks, the grouped chart and two-way ANOVA, and tests paired
+# WB data as log ratios (see ratio_tests). Every other number a 1.6 analysis
+# gives is unchanged.
 ANALYSIS_VERSION = "1.8"
 # Figures that do not record a version were made before 1.5.1.
 LEGACY_ANALYSIS_VERSION = "1.5.0"
@@ -213,6 +214,17 @@ def detects_ordinal(version: str = ANALYSIS_VERSION) -> bool:
     Figures made earlier keep the tests they were drawn with.
     """
     return version not in _BEFORE_ORDINAL
+
+
+def ratio_tests(version: str = ANALYSIS_VERSION) -> bool:
+    """Whether paired WB data are tested as log ratios under *version*.
+
+    From 1.8 a paired WB analysis (each row one experiment) divides each row
+    by its own control and tests the log of the ratios, paired by row: the
+    ratio paired t-test, or repeated-measures ANOVA on the logs. Figures made
+    earlier keep the plain paired tests on fold change over the control mean.
+    """
+    return version not in _BEFORE_ORDINAL and version != "1.6"
 
 
 def posthoc_choices(
@@ -290,6 +302,13 @@ class ErrorBarType(Enum):
 class QPCRErrorSpace(Enum):
     LOG = "log"  # geometric mean + asymmetric back-transformed error bars
     LINEAR = "linear"  # arithmetic mean + symmetric error bars
+
+
+class WBNormalize(Enum):
+    """What paired WB fold changes are divided by (from 1.8)."""
+
+    EACH_ROW = "each_row"  # each row's own control: control = 1 in every experiment
+    CONTROL_MEAN = "control_mean"  # the mean of the control column: control gets error bars
 
 
 class DoseAxisScale(Enum):
@@ -434,6 +453,9 @@ class PrismConfig:
     preset_input_format: str = "delta_ct"  # qPCR: "delta_ct" or "raw_ct"
     preset_reference_gene: str = ""  # qPCR: which gene is the reference
     preset_qpcr_error_space: QPCRErrorSpace = QPCRErrorSpace.LOG  # qPCR: err space
+    # WB with Paired on (from 1.8): divide each row by its own control, or by
+    # the mean of the controls. The tests are the same either way.
+    preset_wb_normalize: WBNormalize = WBNormalize.EACH_ROW
     preset_blank_group: str = ""  # CCK-8: blank column name
     preset_readout: ViabilityReadout = ViabilityReadout.VIABILITY
     preset_dose_figure: DoseFigure = DoseFigure.GROUPS
@@ -506,6 +528,7 @@ class PrismConfig:
             "preset_reference_protein",
             "preset_reference_gene",
             "preset_qpcr_error_space",
+            "preset_wb_normalize",
             "preset_input_format",
             "preset_blank_group",
             "preset_readout",
@@ -582,6 +605,7 @@ class PrismConfig:
                 "preset_has_reference",
                 "preset_reference_protein",
                 "preset_reference_gene",
+                "preset_wb_normalize",
                 "preset_input_format",
                 "preset_blank_group",
                 "preset_readout",

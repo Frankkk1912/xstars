@@ -1,0 +1,53 @@
+{
+ "sheet": "r6 log RM Bonferroni ctrl",
+ "data_table": "r6 log",
+ "prism_analysis": "RM one-way ANOVA of r6 log",
+ "prism_version": "11.2.0.337",
+ "settings": {
+  "experimental_design": "REPEATED_MEASURES_ANOVA",
+  "assume_sphericity": false,
+  "comparisons": "CONTROL_VS_ALL",
+  "test": "BONFERRONI_DUNN"
+ },
+ "anova": {
+  "ss": 1.1441543067555229,
+  "df": 3.0,
+  "f": 4.770531837897409,
+  "gg_epsilon": 0.3734798198816465,
+  "df_numerator": 1.1204394596449396,
+  "df_denominator": 2.2408789192898793,
+  "p": 0.14863791960513065,
+  "residual_ss": 0.479675786949492
+ },
+ "rows": 3,
+ "method": "Bonferroni-Dunn",
+ "comparisons": [
+  {
+   "a": "Con",
+   "b": "Ad",
+   "difference": 0.6322811008670692,
+   "se": 0.34937708143271456,
+   "statistic": 1.8097383442389259,
+   "df": 2.0,
+   "p_adjusted": 0.636152159157275
+  },
+  {
+   "a": "Con",
+   "b": "DOX",
+   "difference": -0.09358834369394065,
+   "se": 0.19389261625009097,
+   "statistic": 0.4826813186801627,
+   "df": 2.0,
+   "p_adjusted": 1.0
+  },
+  {
+   "a": "Con",
+   "b": "Ad+DOX",
+   "difference": 0.48414388081842574,
+   "se": 0.31366951384802966,
+   "statistic": 1.5434840156413465,
+   "df": 2.0,
+   "p_adjusted": 0.788075940582609
+  }
+ ]
+}

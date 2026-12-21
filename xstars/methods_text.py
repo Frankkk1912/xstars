@@ -24,6 +24,8 @@ from .config import (
     PrismConfig,
     QPCRErrorSpace,
     ViabilityReadout,
+    WBNormalize,
+    ratio_tests,
 )
 
 _POSTHOC_TEXT = {
@@ -43,6 +45,9 @@ _TWO_GROUP_TEXT = {
     "Welch's t-test": "an unpaired two-tailed Welch's t-test",
     "Mann-Whitney U": "a two-tailed Mann-Whitney U test",
     "Paired t-test": "a two-tailed paired t-test",
+    "Ratio paired t-test": (
+        "a two-tailed ratio paired t-test (a paired t-test on log-transformed ratios)"
+    ),
     "Wilcoxon signed-rank": "a two-tailed Wilcoxon matched-pairs signed-rank test",
 }
 
@@ -90,11 +95,15 @@ def _processing(settings: PrismConfig, *, target: str, reference: str,
     preset = settings.experiment_preset
     control = settings.preset_control_group or "the control group"
     if preset is ExperimentPreset.WB:
+        each_row = (settings.paired and ratio_tests(settings.analysis_version)
+                    and settings.preset_wb_normalize is WBNormalize.EACH_ROW)
+        relative = (f"{control} of the same experiment" if each_row
+                    else f"the mean of {control}")
         if reference:
             what = f"{target} band intensities" if target else "Target band intensities"
             return (f"{what} were normalized to {reference} from the same sample and "
-                    f"expressed as fold change relative to the mean of {control}.")
-        return f"Band intensities were expressed as fold change relative to the mean of {control}."
+                    f"expressed as fold change relative to {relative}.")
+        return f"Band intensities were expressed as fold change relative to {relative}."
     if preset is ExperimentPreset.QPCR:
         gene = f"{target} expression" if target else "Relative expression"
         ref = f", with {reference} as the reference gene" if reference else ""
@@ -129,10 +138,12 @@ def _shown_as(settings: PrismConfig, n_text: str) -> str:
 
 def _tests(stats: Any) -> str:
     method = stats.method or ""
+    logs = (" Tests were run on log-transformed ratios, paired by experiment."
+            if getattr(stats, "log_ratios", False) and method != "Ratio paired t-test" else "")
     if stats.omnibus_test is None:
         test = _TWO_GROUP_TEXT.get(method, method)
         exact = " Exact P values were computed." if stats.p_exact else ""
-        return f"The two groups were compared with {test}.{exact}" if test else ""
+        return f"The two groups were compared with {test}.{exact}{logs}" if test else ""
     omnibus = _OMNIBUS_TEXT.get(stats.omnibus_test, stats.omnibus_test)
     _, _, posthoc = method.partition(" + ")
     follow = _POSTHOC_TEXT.get(posthoc, posthoc)
@@ -146,7 +157,7 @@ def _tests(stats: Any) -> str:
     text += "."
     if stats.p_exact:
         text += " Exact P values were computed for the rank test."
-    return text
+    return text + logs
 
 
 def _split_method(method: str) -> tuple[str, str]:
