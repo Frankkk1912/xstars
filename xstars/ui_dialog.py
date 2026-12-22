@@ -134,7 +134,7 @@ def _count_readout_label(readout: CountReadout) -> str:
 class SimplePresetControls:
     """The settings of the LDH, dual luciferase and migration presets (1.8).
 
-    Shared by the settings window and Transform Only. Each preset has its
+    Shared by the settings window and Transform Data. Each preset has its
     own frame; the caller packs the one that is chosen.
     """
 

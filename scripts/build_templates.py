@@ -136,6 +136,18 @@ WB_PAIRED = [
     ["GAPDH", 23800, 24500, 23100, 24900],
     ["GAPDH", 52400, 50900, 53800, 51600],
 ]
+# Long tables for Transform Data (1.8, synthetic)
+LONG_TWO_FACTOR = (
+    ["Day", "Genotype", "Value"],
+    [["Day 1", "WT", 1.02], ["Day 1", "WT", 0.95], ["Day 1", "WT", 1.08],
+     ["Day 1", "KO", 0.71], ["Day 1", "KO", 0.78], ["Day 1", "KO", 0.66],
+     ["Day 3", "WT", 1.86], ["Day 3", "WT", 1.95], ["Day 3", "WT", 1.79],
+     ["Day 3", "KO", 1.12], ["Day 3", "KO", 1.05], ["Day 3", "KO", 1.21]],
+)
+LONG_PAIRED = [
+    ["M1", "Pre", 24.1], ["M2", "Pre", 22.8], ["M3", "Pre", 25.3], ["M4", "Pre", 23.6],
+    ["M1", "Post", 21.9], ["M2", "Post", 21.2], ["M3", "Post", 23.0], ["M4", "Post", 21.7],
+]
 ELISA_STANDARDS = (
     [0, 15.6, 31.2, 62.5, 125, 250, 500, 1000],
     [
@@ -590,20 +602,47 @@ def _sheets() -> list[Sheet]:
 
     t_wb = Block(
         "Western Blot values only",
-        ["Select → Tools → Transform Only → Western Blot.",
+        ["Select → Tools → Transform Data → Western Blot.",
          "Writes the normalised fold changes, no figure."],
         ["Protein", "Control", "Treatment_A", "Treatment_B"], WB_LABELED,
 
     )
     t_q = Block(
         "qPCR values only",
-        ["Select → Tools → Transform Only → qPCR.",
+        ["Select → Tools → Transform Data → qPCR.",
          "Writes ΔΔCt and fold change, no figure."],
         ["Gene", "Control", "LPS", "LPS+Dex"], QPCR_LABELED,
 
     )
-    sheets.append(Sheet("Transform", "Transform Only: the processed values for "
-                        "your own plots or tables.", [t_wb, t_q]))
+    t_long = Block(
+        "Long table → wide (1.8)",
+        ["One row per measurement, as plate readers and R write it.",
+         "1. Select → Tools → Transform Data → Long → wide.",
+         "2. Groups: Genotype, Values: Value, Row names: Day.",
+         "Writes Day | WT | KO: ready for a grouped chart."],
+        *LONG_TWO_FACTOR,
+        new=True,
+    )
+    t_paired = Block(
+        "Paired long table → wide (1.8)",
+        ["1. Select → Tools → Transform Data → Long → wide.",
+         "2. Pair rows by: Mouse keeps each mouse on one row,",
+         "   so Pre and Post stay paired (tick Paired in Run Analysis)."],
+        ["Mouse", "Time", "Weight (g)"], LONG_PAIRED,
+        new=True,
+    )
+    t_wide = Block(
+        "Wide table → long (1.8)",
+        ["1. Select → Tools → Transform Data → Wide → long.",
+         "2. Add replicate number to pair the rows again later.",
+         "Writes Group | Value, one row per value, for R or other software."],
+        ["Control", "Treatment_A", "Treatment_B"],
+        [list(row) for row in zip(CONTROL[:4], TREATMENT_A[:4], TREATMENT_B[:4])],
+        new=True,
+    )
+    sheets.append(Sheet("Transform", "Transform Data: the processed values for "
+                        "your own plots or tables, and long ↔ wide tables.",
+                        [t_wb, t_q, t_long, t_paired, t_wide]))
 
     curve = Block(
         "Standards (pg/mL)",
@@ -673,9 +712,10 @@ RIBBON = [
      ("LDH Cytotoxicity, Dual Luciferase, Migration / Invasion / Colony "
       "(counts, % of control or wound closure)."),
      "LDH 细胞毒性、双荧光素酶、迁移/侵袭/克隆形成（计数、相对对照 % 或划痕愈合率）。"),
-    ("Tools", "Transform Only", False,
-     "Writes the processed values without a figure.",
-     "只写出处理后的数值，不画图。"),
+    ("Tools", "Transform Data", True,
+     ("Writes a preset's processed values without a figure, or turns a long table "
+      "wide (and a wide one long). Called Transform Only before 1.8."),
+     "只写出预设处理后的数值，不画图；或把长表转成宽表（宽表转长表）。1.8 之前叫 Transform Only。"),
     ("Tools", "Standard Curve", False,
      "Fits a 4PL or linear curve and back-calculates samples.",
      "拟合 4PL 或线性标准曲线并反算样本浓度。"),
@@ -727,8 +767,8 @@ SHEET_GUIDE = {
               "标准曲线、样本浓度和组间比较。"),
     "More Presets": ("LDH cytotoxicity, dual luciferase, Transwell, colonies, wound healing.",
                      "LDH 细胞毒性、双荧光素酶、Transwell、克隆形成、划痕愈合。"),
-    "Transform": ("Processed WB and qPCR values without a figure.",
-                  "只要 WB、qPCR 的处理结果，不画图。"),
+    "Transform": ("Processed WB and qPCR values without a figure; long ↔ wide tables.",
+                  "只要 WB、qPCR 的处理结果，不画图；长表与宽表互转。"),
     "Standard Curve": ("Any standard curve and back-calculation.",
                        "任意标准曲线与反算。"),
     "BCA": ("Protein assay to a loading table: equal protein in every lane.",

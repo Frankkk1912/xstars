@@ -378,3 +378,32 @@ def test_window_refuses_one_column_for_two_roles(window_for):
 def test_window_without_a_table_is_the_old_preset_window(window_for):
     window = window_for(None, groups=("Ctrl", "Drug"))
     assert window._mode_var.get() == "preset" and window._preset_part.winfo_manager()
+
+
+def test_template_examples_convert_as_their_text_says():
+    import importlib.util
+    import sys
+    from pathlib import Path
+
+    path = Path(__file__).resolve().parents[1] / "scripts" / "build_templates.py"
+    if not path.exists():
+        pytest.skip("scripts/build_templates.py is not here")
+    spec = importlib.util.spec_from_file_location("build_templates_reshape", path)
+    builder = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = builder
+    spec.loader.exec_module(builder)
+    blocks = {b.title: b for s in builder.SHEETS for b in s.blocks}
+
+    def table(title):
+        block = blocks[title]
+        return [block.header] + block.rows
+
+    two = table("Long table → wide (1.8)")
+    assert looks_long(two) and guess_long_layout(two) == LongLayout(1, 2, rows=0)
+    assert long_to_wide(two, guess_long_layout(two))[0] == ["Day", "WT", "KO"]
+    paired = table("Paired long table → wide (1.8)")
+    assert guess_long_layout(paired) == LongLayout(1, 2, pair_by=0)
+    assert long_to_wide(paired, guess_long_layout(paired))[1] == [24.1, 21.9]
+    wide = table("Wide table → long (1.8)")
+    assert not looks_long(wide)
+    assert wide_to_long(wide, replicate=True)[0] == ["Replicate", "Group", "Value"]
