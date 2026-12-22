@@ -1,7 +1,7 @@
-# Ratio tests for Western blots with one membrane per experiment
+# Ratio tests for Western blots with one experiment per row
 
-From 1.8 the WB preset has the option **Each row is one membrane**
-(`preset_wb_membranes`): each membrane is one experiment. It divides each row
+From 1.8 the WB preset has the choice **One experiment per row**
+(`preset_wb_matched`); here each row is one membrane. It divides each row
 by its own control and tests the log of the ratios target ÷ loading control,
 matched by row: the ratio paired t-test for
 two groups, repeated-measures ANOVA (Geisser-Greenhouse) on the logs for

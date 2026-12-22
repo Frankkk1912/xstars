@@ -583,7 +583,7 @@ def _config_from_dict(snapshot: Any) -> PrismConfig:
     # Fields added after older artifacts were written. Missing keys fall back
     # to the dataclass default so existing workbooks still rebuild.
     optional_fields = frozenset({
-        "preset_qpcr_error_space", "preset_wb_membranes", "preset_wb_normalize", "canvas_mode", "bar_width", "y_axis_scale",
+        "preset_qpcr_error_space", "preset_wb_matched", "preset_wb_normalize", "canvas_mode", "bar_width", "y_axis_scale",
         "hidden_comparisons", "preset_readout", "preset_dose_figure",
         "preset_dose_box", "stats_method", "posthoc", "comparisons",
         "look_version",

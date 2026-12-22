@@ -169,7 +169,7 @@ POSTHOC_LABELS: dict[PostHoc, str] = {
 # The analysis rules a figure was made with. Figures keep their rules when
 # they are rebuilt or exported again; new analyses use the current ones.
 # 1.8 adds letter marks, the grouped chart, two-way ANOVA and Western blots with
-# one membrane per row. Every number a 1.6 analysis gives is unchanged.
+# one experiment per row. Every number a 1.6 analysis gives is unchanged.
 ANALYSIS_VERSION = "1.8"
 # Figures that do not record a version were made before 1.5.1.
 LEGACY_ANALYSIS_VERSION = "1.5.0"
@@ -453,10 +453,11 @@ class PrismConfig:
     preset_input_format: str = "delta_ct"  # qPCR: "delta_ct" or "raw_ct"
     preset_reference_gene: str = ""  # qPCR: which gene is the reference
     preset_qpcr_error_space: QPCRErrorSpace = QPCRErrorSpace.LOG  # qPCR: err space
-    # WB, from 1.8: each row is one membrane, that is one experiment. The ratios
-    # are tested on the log scale, matched by membrane (see membrane_rows).
-    # This is not ``paired``, which means the same as for any other data.
-    preset_wb_membranes: bool = False
+    # WB, from 1.8: each row is one independent experiment (a membrane, or one
+    # pass of the lanes on it) instead of independent samples. The ratios are
+    # tested on the log scale, matched by row (see matched_wb_rows). This is not
+    # ``paired``, which means the same as for any other data.
+    preset_wb_matched: bool = False
     # Then divide each row by its own control, or by the mean of the controls.
     # The tests are the same either way.
     preset_wb_normalize: WBNormalize = WBNormalize.EACH_ROW
@@ -534,7 +535,7 @@ class PrismConfig:
             "preset_reference_protein",
             "preset_reference_gene",
             "preset_qpcr_error_space",
-            "preset_wb_membranes",
+            "preset_wb_matched",
             "preset_wb_normalize",
             "preset_input_format",
             "preset_blank_group",
@@ -614,7 +615,7 @@ class PrismConfig:
                 "preset_has_reference",
                 "preset_reference_protein",
                 "preset_reference_gene",
-                "preset_wb_membranes",
+                "preset_wb_matched",
                 "preset_wb_normalize",
                 "preset_input_format",
                 "preset_blank_group",
@@ -644,13 +645,13 @@ class PrismConfig:
         return cls(**kwargs)
 
 
-def membrane_rows(config: PrismConfig) -> bool:
-    """Whether this is a Western blot with one membrane (experiment) per row.
+def matched_wb_rows(config: PrismConfig) -> bool:
+    """Whether this is a Western blot with one experiment per row.
 
     Its ratios are tested on the log scale, matched by row: the ratio paired
     t-test, or repeated-measures ANOVA on the logs.
     """
-    return config.experiment_preset is ExperimentPreset.WB and config.preset_wb_membranes
+    return config.experiment_preset is ExperimentPreset.WB and config.preset_wb_matched
 
 
 # Palettes the settings window offers from 1.6.

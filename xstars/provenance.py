@@ -104,8 +104,8 @@ def analysis_provenance(config: Any, stats_result: Any = None) -> dict[str, Any]
             info["data_type"] = data_type
         info["paired"] = bool(getattr(config, "paired", False))
         if getattr(stats_result, "log_ratios", False):
-            info["paired"] = True  # matched by membrane
-            info["wb_membranes"] = True
+            info["paired"] = True  # matched by row
+            info["wb_matched"] = True
         control = getattr(stats_result, "control_group", None)
         info["comparisons"] = "vs_control" if control else "all_pairs"
         if control:

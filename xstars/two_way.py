@@ -41,7 +41,7 @@ from .config import (
     PrismConfig,
     StatsMethod,
     detects_ordinal,
-    membrane_rows,
+    matched_wb_rows,
     posthoc_choices,
 )
 from .control import find_control_group
@@ -432,7 +432,7 @@ def _per_cluster(
     design = ""
     summary = [["Test", f"{method}, in each {factor} separately"]]
     if first.log_ratios:
-        design = ", one membrane per row, log ratios"
+        design = ", one experiment per row, log ratios"
         summary.append(["Scale", LOG_SCALE_NOTE])
     return StatsResult(
         decision_path=(f"{first.selection}: {len(frames)} clusters, each on its own{design} "
@@ -456,9 +456,9 @@ def _two_way(
     cfg: PrismConfig,
 ) -> StatsResult:
     factor, series_factor = factors
-    if membrane_rows(cfg):
+    if matched_wb_rows(cfg):
         raise ValueError(
-            "Two-way ANOVA here is not for one membrane per row. Set Statistics "
+            "Two-way ANOVA here is not for one experiment per row. Set Statistics "
             "to Each cluster separately."
         )
     if cfg.paired:

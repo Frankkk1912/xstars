@@ -85,9 +85,9 @@ def test_kidney_is_the_tissue_without_a_difference():
     assert grouped.effects[-1].p < 0.05  # the interaction
 
 
-def test_matched_membranes_find_what_plain_replicates_miss():
-    table = _table(_example("WB", "One membrane"))
-    matched = api.analyze(table, "wb", preset_wb_membranes=True, plot=False).stats
+def test_matched_experiments_find_what_independent_samples_miss():
+    table = _table(_example("WB", "One experiment"))
+    matched = api.analyze(table, "wb", preset_wb_matched=True, plot=False).stats
     plain = api.analyze(table, "wb", plot=False).stats
     assert all(pair.p_value < 0.05 for pair in matched.pairs)
     assert all(pair.p_value > 0.05 for pair in plain.pairs)
