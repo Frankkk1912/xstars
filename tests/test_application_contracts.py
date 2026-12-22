@@ -195,6 +195,23 @@ class ContractTests(unittest.TestCase):
                 {"fitMethod": "linear", "backCalculate": "yes"}
             )
 
+    def test_standard_curve_options_carry_a_loading_protocol(self):
+        from xstars import protocol_file
+
+        protocol = protocol_file.builtin()[0].payload()
+        options = StandardCurveOptions.from_dict(
+            {"fitMethod": "linear", "backCalculate": True, "loadingProtocol": protocol}
+        )
+        self.assertEqual(options.to_dict()["loadingProtocol"], protocol)
+        self.assertEqual(options.loading().code(), protocol_file.builtin()[0].code())
+        self.assertIsNone(StandardCurveOptions().loading())
+        self.assertNotIn("loadingProtocol", StandardCurveOptions().to_dict())
+        bad = dict(protocol, settings={**protocol["settings"], "buffer_strength": 1})
+        with self.assertRaises(ContractError):
+            StandardCurveOptions.from_dict({"loadingProtocol": bad})
+        with self.assertRaises(ContractError):
+            StandardCurveOptions.from_dict({"loadingProtocol": "x"})
+
     def test_transform_options_round_trip_and_validation(self):
         options = TransformOptions.from_dict({"includeStats": True})
         self.assertTrue(options.include_stats)

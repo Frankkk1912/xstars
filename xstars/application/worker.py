@@ -44,9 +44,9 @@ from .analysis import (
     StandardCurveResult,
     analyze_selection,
     elisa_selections,
+    fill_preset_groups,
     first_column_as_labels,
-    guess_blank,
-    guess_control,
+    guess_preset_control,
     prepare_elisa_standard,
     split_selection_labels,
     standard_curve_selection,
@@ -327,7 +327,8 @@ def _transform_dialog(
 
     groups = DataHandler.group_names(frame)
     if not base_config.preset_control_group and groups:
-        base_config.preset_control_group = guess_control(groups)
+        base_config.preset_control_group = guess_preset_control(
+            base_config.experiment_preset, groups)
     if labels is not None:
         base_config.preset_has_reference = True
     chosen = TransformOnlyDialog(
@@ -338,6 +339,30 @@ def _transform_dialog(
     if chosen is None:
         raise WorkerCancelled("transform dialog cancelled")
     return chosen, TransformOptions(bool(getattr(chosen, "_include_stats", False)))
+
+
+def _bca_dialog(selection: SelectionPayload, _config: PrismConfig) -> tuple[Any, bool, Any]:
+    """The BCA tool's window: (fit, True, loading protocol)."""
+    _require_main_thread_dialog()
+    from ..tools.bca_dialog import BCADialog
+    from ..tools.standard_curve import wide_to_conc_od
+
+    frame = DataHandler.from_selection_payload(selection)
+    conc, od = wide_to_conc_od(frame)
+    chosen = BCADialog(
+        conc, od, DataHandler.group_names(frame), DataHandler.group_sizes(frame)
+    ).show()
+    if chosen is None or chosen.fit_result is None:
+        raise WorkerCancelled("BCA dialog cancelled")
+    return chosen.fit_result, True, chosen.loading
+
+
+def _protocols_dialog() -> None:
+    """The Protocols window; it saves its own changes."""
+    _require_main_thread_dialog()
+    from ..tools.protocols_dialog import ProtocolsDialog
+
+    ProtocolsDialog().show()
 
 
 def _standard_curve_dialog(
@@ -453,20 +478,31 @@ _SELECTION_COMMANDS = {
     Command.WB,
     Command.QPCR,
     Command.CCK8,
+    Command.LDH,
+    Command.LUCIFERASE,
+    Command.MIGRATION,
     Command.TRANSFORM_ONLY,
     Command.STANDARD_CURVE,
+    Command.BCA,
     Command.ELISA,
 }
+_CURVE_COMMANDS = {Command.STANDARD_CURVE, Command.BCA}
 _DIALOG_COMMANDS = {
     Command.RUN,
     Command.WB,
     Command.QPCR,
     Command.CCK8,
+    Command.LDH,
+    Command.LUCIFERASE,
+    Command.MIGRATION,
 }
 _PRESET_COMMANDS = {
     Command.WB: ExperimentPreset.WB,
     Command.QPCR: ExperimentPreset.QPCR,
     Command.CCK8: ExperimentPreset.CCK8,
+    Command.LDH: ExperimentPreset.LDH,
+    Command.LUCIFERASE: ExperimentPreset.LUCIFERASE,
+    Command.MIGRATION: ExperimentPreset.MIGRATION,
 }
 _SETTING_VALUES: dict[Command, tuple[str, Enum]] = {
     Command.BASE_THEME_CLASSIC: ("base_theme", BaseTheme.CLASSIC),
@@ -550,12 +586,9 @@ def _configure_preset(
     config.experiment_preset = preset
     labels, frame = split_selection_labels(selection)
     groups = DataHandler.group_names(frame)
-    if not config.preset_control_group and groups:
-        config.preset_control_group = guess_control(groups)
+    fill_preset_groups(config, groups)
     if labels is not None and preset in (ExperimentPreset.WB, ExperimentPreset.QPCR):
         config.preset_has_reference = True
-    if preset is ExperimentPreset.CCK8 and not config.preset_blank_group:
-        config.preset_blank_group = guess_blank(groups)
 
 
 def _finalize_analysis(
@@ -668,8 +701,12 @@ def execute_request(
         [SelectionPayload, PrismConfig], tuple[PrismConfig, TransformOptions]
     ] = _transform_dialog,
     standard_dialog: Callable[
-        [SelectionPayload, PrismConfig], tuple[Any, bool]
+        [SelectionPayload, PrismConfig], tuple[Any, ...]
     ] = _standard_curve_dialog,
+    bca_dialog: Callable[
+        [SelectionPayload, PrismConfig], tuple[Any, ...]
+    ] = _bca_dialog,
+    protocols_dialog: Callable[[], None] = _protocols_dialog,
     elisa_dialog: Callable[
         [SelectionPayload, PrismConfig], tuple[PrismConfig, Any, bool]
     ] = _elisa_dialog,
@@ -696,6 +733,9 @@ def execute_request(
         or command in {Command.RESET_SETTINGS, Command.ABOUT}
     ):
         return _execute_setting(command, config)
+    if command is Command.PROTOCOLS:
+        protocols_dialog()
+        return _success(command, WritebackPlan(status_message="XSTARS: Protocols closed"))
     if command is Command.DATA_CHECK:
         selection_data = request.get("selection")
         if not isinstance(selection_data, Mapping):
@@ -805,6 +845,7 @@ def execute_request(
     transform_options = TransformOptions()
     selected_fit = None
     back_calculate_samples = False
+    loading = None  # a protein loading protocol (standard curve tool, from 1.8)
     show_fit_curve = False
     stage = request.get("stage")
     if command in _DIALOG_COMMANDS:
@@ -824,21 +865,26 @@ def execute_request(
         if selection is None:
             raise WorkerCancelled("no data selection")
         config, transform_options = transform_dialog(selection, config)
-    elif command is Command.STANDARD_CURVE and stage == "configure":
+    elif command in _CURVE_COMMANDS and stage == "configure":
         if selection is None:
             raise WorkerCancelled("no data selection")
-        selected_fit, back_calculate_samples = standard_dialog(selection, config)
+        curve_dialog = bca_dialog if command is Command.BCA else standard_dialog
+        selected_fit, back_calculate_samples, *chosen = curve_dialog(selection, config)
         _check_cancelled(cancel_path)
+        loading = chosen[0] if chosen else None
         continuation = StandardCurveOptions(
             fit_method=selected_fit.method,
             back_calculate=back_calculate_samples,
+            loading_protocol=loading.payload() if loading is not None else None,
         )
         return _success(
             command,
-            WritebackPlan(status_message="XSTARS: Standard Curve 设置已确认"),
+            WritebackPlan(
+                status_message=f"XSTARS: {'BCA' if command is Command.BCA else 'Standard Curve'} 设置已确认"
+            ),
             continuation=continuation.to_dict(),
         )
-    elif command is Command.STANDARD_CURVE and stage == "execute":
+    elif command in _CURVE_COMMANDS and stage == "execute":
         raw_options = request.get("curveOptions")
         if not isinstance(raw_options, Mapping):
             raise ContractError(
@@ -847,10 +893,13 @@ def execute_request(
         curve_options = StandardCurveOptions.from_dict(raw_options)
         config.preset_elisa_fit_method = curve_options.fit_method
         back_calculate_samples = curve_options.back_calculate
-    elif command is Command.STANDARD_CURVE:
+        loading = curve_options.loading()
+    elif command in _CURVE_COMMANDS:
         if selection is None:
             raise WorkerCancelled("no data selection")
-        selected_fit, back_calculate_samples = standard_dialog(selection, config)
+        curve_dialog = bca_dialog if command is Command.BCA else standard_dialog
+        selected_fit, back_calculate_samples, *chosen = curve_dialog(selection, config)
+        loading = chosen[0] if chosen else None
     elif command is Command.ELISA:
         if selection is None:
             raise WorkerCancelled("no data selection")
@@ -884,7 +933,14 @@ def execute_request(
             "；高分辨率图片请使用 Ribbon 的 Export 按钮"
         )
         return _success(command, transformed.writeback_plan)
-    if command is Command.STANDARD_CURVE:
+    if command is Command.BCA:
+        if loading is None or not back_calculate_samples:
+            raise ContractError(
+                ErrorCode.INVALID_REQUEST, "BCA needs a loading protocol and the samples"
+            )
+    else:
+        loading = None  # only the BCA tool makes a loading table
+    if command in _CURVE_COMMANDS:
         config.export_path = ""
         sample = None
         if back_calculate_samples:
@@ -901,6 +957,7 @@ def execute_request(
             output_start_cell=output_start,
             fit_result=selected_fit,
             sample_payload=sample,
+            loading=loading,
         )
         return _finalize_analysis(
             command, result, config, artifact_path, renderer="standard_curve"

@@ -254,6 +254,13 @@ test("Ribbon callbacks expose the approved controls and self-owned icon paths", 
   assert.equal(controls.xstarsQPCR, "run_qpcr");
   assert.equal(controls.xstarsCCK8, "run_cck8");
   assert.equal(controls.xstarsELISA, "run_elisa");
+  assert.equal(controls.xstarsLDH, "run_ldh");
+  assert.equal(controls.xstarsLuciferase, "run_luciferase");
+  assert.equal(controls.xstarsMigration, "run_migration");
+  assert.equal(
+    context.window.GetImage({ Id: "xstarsMorePresetsMenu" }),
+    "assets/more-presets.svg",
+  );
   assert.equal(controls.xstarsTransform, "run_transform_only");
   assert.equal(controls.xstarsStandardCurve, "run_standard_curve");
   assert.equal(controls.xstarsExport, "run_export");
@@ -369,6 +376,55 @@ test("Standard Curve uses two Type=8 selections and sends samples for optional b
     fitMethod: "linear",
     backCalculate: true,
   });
+});
+
+test("BCA runs the staged curve flow and passes the loading protocol through", async () => {
+  const host = makeHost();
+  const ranges = [
+    {
+      Address: () => "$A$1:$C$3",
+      Rows: { Count: 3 },
+      Columns: { Count: 3 },
+      Value2: [[0, 0.5, 1], [0.1, 0.5, 0.9], [0.1, 0.5, 0.9]],
+      Worksheet: host.application.ActiveSheet,
+    },
+    {
+      Address: () => "$E$1:$F$3",
+      Rows: { Count: 3 },
+      Columns: { Count: 2 },
+      Value2: [["Ctrl", "KO"], [0.58, 0.18], [0.58, 0.18]],
+      Worksheet: host.application.ActiveSheet,
+    },
+  ];
+  host.application.InputBox = () => ranges.shift();
+  const protocol = { format: "xstars-protocol", version: 1, kind: "bca-loading", name: "X", settings: {} };
+  const commandBodies = [];
+  const { context } = loadAddin((url, init) => {
+    if (url.endsWith("/health")) {
+      return jsonResponse({ ok: true, service: "xstars-wps-service", port: 3892 });
+    }
+    const body = JSON.parse(init.body);
+    commandBodies.push(body);
+    if (body.stage === "configure") {
+      return jsonResponse({
+        ok: true,
+        continuation: { fitMethod: "four_pl", backCalculate: true, loadingProtocol: protocol },
+        writebackPlan: { version: "1.0", tables: [], images: [], statusMessage: "configured" },
+      });
+    }
+    return jsonResponse({
+      ok: true,
+      writebackPlan: { version: "1.0", tables: [], images: [], statusMessage: "done" },
+    });
+  }, host.application);
+
+  const result = await context.window.XstarsWpsAddin.runStandardCurve("run_bca");
+
+  assert.equal(result.response.ok, true);
+  assert.deepEqual(commandBodies.map((body) => body.command), ["run_bca", "run_bca"]);
+  assert.deepEqual(commandBodies.map((body) => body.stage), ["configure", "execute"]);
+  assert.deepEqual(JSON.parse(JSON.stringify(commandBodies[1].curveOptions.loadingProtocol)), protocol);
+  assert.equal(commandBodies[1].sampleSelection.address, "$E$1:$F$3");
 });
 
 test("Standard Curve sample-selection cancellation sends no execute-stage request", async () => {
@@ -561,7 +617,10 @@ function emptyPlanResponse() {
   return jsonResponse({ ok: true, writebackPlan: { version: "1.0", tables: [], images: [], statusMessage: "done" } });
 }
 
-for (const command of ["run", "run_quick", "run_wb", "run_qpcr", "run_cck8"]) {
+for (const command of [
+  "run", "run_quick", "run_wb", "run_qpcr", "run_cck8",
+  "run_ldh", "run_luciferase", "run_migration",
+]) {
   test(`${command} missing selection uses provisional preprompt and cancellation is clean`, async () => {
     const host = makeHost();
     const picked = host.application.Selection;
@@ -814,7 +873,10 @@ test("short WPS ribbon labels are padded so the icons sit evenly", () => {
   for (const id of ["xstarsQPCR", "xstarsCCK8", "xstarsELISA", "xstarsAbout"]) {
     assert.match(label(id), /^&#8203;(&#160;)+[^&]+(&#160;)+&#8203;$/);
   }
-  for (const id of ["xstarsFigureStyleMenu", "xstarsFigureSizeMenu", "xstarsFigurePaletteMenu"]) {
+  for (const id of [
+    "xstarsFigureStyleMenu", "xstarsFigureSizeMenu", "xstarsFigurePaletteMenu",
+    "xstarsMorePresetsMenu",
+  ]) {
     assert.match(label(id), /^&#8203;(&#160;)+[A-Za-z]+$/);
   }
   assert.equal(label("xstarsQuickRun"), "Quick Run");

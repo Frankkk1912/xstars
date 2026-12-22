@@ -41,10 +41,20 @@ _SELECTION_COMMANDS = {
     Command.WB,
     Command.QPCR,
     Command.CCK8,
+    Command.LDH,
+    Command.LUCIFERASE,
+    Command.MIGRATION,
     Command.ELISA,
     Command.TRANSFORM_ONLY,
     Command.STANDARD_CURVE,
+    Command.BCA,
     Command.DATA_CHECK,
+}
+_CURVE_COMMANDS = {Command.STANDARD_CURVE, Command.BCA}
+# Commands that open the settings window (and may choose their data there)
+_DIALOG_COMMANDS = {
+    Command.RUN, Command.WB, Command.QPCR, Command.CCK8,
+    Command.LDH, Command.LUCIFERASE, Command.MIGRATION,
 }
 
 
@@ -660,7 +670,7 @@ class WPSRequestHandler(BaseHTTPRequestHandler):
             )
             return None
         if "interactionEnabled" in payload and (
-            command not in {Command.RUN, Command.WB, Command.QPCR, Command.CCK8}
+            command not in _DIALOG_COMMANDS
             or not isinstance(payload["interactionEnabled"], bool)
         ):
             self._send_error(400, ErrorCode.INVALID_REQUEST, "invalid interaction capability")
@@ -673,12 +683,12 @@ class WPSRequestHandler(BaseHTTPRequestHandler):
             ("selection" in payload and command not in _SELECTION_COMMANDS)
             or (
                 "sampleSelection" in payload
-                and command not in {Command.ELISA, Command.STANDARD_CURVE}
+                and command not in {Command.ELISA, *_CURVE_COMMANDS}
             )
             or ("export" in payload and command is not Command.EXPORT)
             or (
                 ("stage" in payload or "curveOptions" in payload)
-                and command is not Command.STANDARD_CURVE
+                and command not in _CURVE_COMMANDS
             )
         ):
             self._send_error(
@@ -692,14 +702,14 @@ class WPSRequestHandler(BaseHTTPRequestHandler):
             "command": command.value,
             "config": config,
         }
-        if command in {Command.RUN, Command.WB, Command.QPCR, Command.CCK8}:
+        if command in _DIALOG_COMMANDS:
             normalized["interactionEnabled"] = payload.get("interactionEnabled", False)
             if "selection" not in payload and not normalized["interactionEnabled"]:
                 self._send_error(400, ErrorCode.INVALID_SELECTION,
                                  "selection is required when interaction is disabled")
                 return None
         if command in _SELECTION_COMMANDS and not (
-            command in {Command.RUN, Command.WB, Command.QPCR, Command.CCK8}
+            command in _DIALOG_COMMANDS
             and "selection" not in payload
         ):
             selection_data = payload.get("selection")
@@ -715,7 +725,7 @@ class WPSRequestHandler(BaseHTTPRequestHandler):
             except ContractError as exc:
                 self._send_error(400, exc.code, str(exc))
                 return None
-        if command is Command.STANDARD_CURVE and "stage" in payload:
+        if command in _CURVE_COMMANDS and "stage" in payload:
             stage = payload.get("stage")
             if stage not in {"configure", "execute"}:
                 self._send_error(
@@ -754,7 +764,7 @@ class WPSRequestHandler(BaseHTTPRequestHandler):
             )
             return None
         if (
-            command in {Command.ELISA, Command.STANDARD_CURVE}
+            command in {Command.ELISA, *_CURVE_COMMANDS}
             and "sampleSelection" in payload
         ):
             sample_data = payload.get("sampleSelection")

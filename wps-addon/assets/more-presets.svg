@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="XSTARS More presets">
+  <rect width="64" height="64" rx="12" fill="#2457c5"/>
+  <rect x="12" y="12" width="17" height="17" rx="3" fill="#fff"/><rect x="35" y="12" width="17" height="17" rx="3" fill="#8fd3ff"/><rect x="12" y="35" width="17" height="17" rx="3" fill="#8fd3ff"/><rect x="35" y="35" width="17" height="17" rx="3" fill="#fff" opacity=".55"/>
+</svg>

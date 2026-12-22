@@ -94,4 +94,4 @@ def get_preset(key: "ExperimentPreset") -> BasePreset | None:
 
 
 # Import submodules so decorators execute
-from . import wb, qpcr, cck8, elisa  # noqa: E402, F401
+from . import wb, qpcr, cck8, elisa, ldh, luciferase, migration  # noqa: E402, F401

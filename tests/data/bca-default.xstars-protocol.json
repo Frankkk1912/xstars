@@ -1,0 +1,29 @@
+{
+  "format": "xstars-protocol",
+  "version": 1,
+  "kind": "bca-loading",
+  "name": "BCA: 2 µg/µL in 100 µL, 5× buffer, PBS",
+  "author": "XSTARS",
+  "description": "Samples diluted 5x for the BCA assay; standards in mg/mL; each sample made up to 100 uL at 2 ug/uL with 5x loading buffer and PBS.",
+  "license": "CC0-1.0",
+  "created_with": "XSTARS 1.8.0",
+  "settings": {
+    "standard_unit": "ug/uL",
+    "fit_method": "auto",
+    "average": "concentration",
+    "dilution_factor": 5.0,
+    "target": "concentration",
+    "final_concentration": 2.0,
+    "total_volume": 100.0,
+    "mass_per_lane": 30.0,
+    "lane_volume": 15.0,
+    "lanes": 1,
+    "match_lowest": false,
+    "buffer_name": "Loading buffer",
+    "buffer_strength": 5.0,
+    "additive_name": "",
+    "additive_strength": 10.0,
+    "diluent_name": "PBS",
+    "decimals": 1
+  }
+}

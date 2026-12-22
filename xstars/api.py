@@ -48,7 +48,9 @@ __all__ = [
     "analyze",
     "find_source",
     "fingerprint",
+    "loading_table",
     "make_settings",
+    "read_protocol",
     "read_figure",
     "save_figure",
     "verify_figure",
@@ -222,8 +224,9 @@ def _resolve_settings(
 ) -> tuple[PrismConfig, Any, Any]:
     """The settings an analysis of *rows* runs with, and the table split in labels and values.
 
-    Fills in what the Excel dialog would: the control and blank groups guessed
-    from the names, and the reference of a labeled WB or qPCR table.
+    Fills in what the Excel dialog would: the control, blank and LDH maximum
+    release guessed from the names, and the reference of a labeled WB or qPCR
+    table.
     """
     from .application import analysis as engine
 
@@ -242,10 +245,7 @@ def _resolve_settings(
         set(settings) if isinstance(settings, Mapping) else set()
     )
     kind = config.experiment_preset
-    if kind is not ExperimentPreset.NONE and not config.preset_control_group and groups:
-        config = replace(config, preset_control_group=engine.guess_control(groups))
-    if kind is ExperimentPreset.CCK8 and not config.preset_blank_group:
-        config = replace(config, preset_blank_group=engine.guess_blank(groups))
+    engine.fill_preset_groups(config, groups)
     if (
         labels is not None
         and kind in (ExperimentPreset.WB, ExperimentPreset.QPCR)
@@ -272,13 +272,15 @@ def analyze(
     names (protein or gene) makes WB and qPCR tables "labeled": each target
     is analyzed against the reference, as in Excel.
 
-    *preset* is ``"none"``, ``"wb"``, ``"qpcr"``, ``"cck8"`` or ``"elisa"``.
+    *preset* is ``"none"``, ``"wb"``, ``"qpcr"``, ``"cck8"``, ``"elisa"``,
+    ``"ldh"``, ``"luciferase"`` or ``"migration"`` (the last three from 1.8).
     ELISA also needs *standards*: the standard table, concentrations as the
     header row and OD values below.
 
     *settings* and keyword *options* are ``PrismConfig`` fields (see
     ``make_settings``). As in the Excel dialog, an empty control group is
-    guessed from the group names and a CCK-8 blank from "Blank"-like names.
+    guessed from the group names and a CCK-8 blank from "Blank"-like names
+    (for LDH: the spontaneous release, blank and maximum release columns).
 
     With ``plot=False`` only the numbers are computed (faster; no figures).
     """
@@ -341,6 +343,82 @@ def analyze(
             )
             result.extra_figures["standard_curve_figure"] = curve
     return result
+
+
+def read_protocol(path_or_text: str) -> Any:
+    """Read a protocol file (``.xstars-protocol.json``) from a path or its text.
+
+    Returns a ``ProtocolFile`` with ``kind``, ``name``, ``settings``,
+    ``author``, ``description``, ``license``, ``code()`` and ``skipped``
+    (keys this XSTARS did not know and left out). A file that is not a valid
+    protocol raises ``ValueError`` saying why. The format is in
+    ``docs/contract/protocol-file.md``.
+    """
+    from . import protocol_file
+
+    text = str(path_or_text)
+    if text.lstrip().startswith("{"):
+        return protocol_file.loads(text)
+    return protocol_file.read(text)
+
+
+def loading_table(
+    standards: Any, samples: Any, protocol: Any = None, *, fit_method: str | None = None
+) -> pd.DataFrame:
+    """A protein loading table from a BCA (or Bradford) plate, from 1.8.
+
+    *standards*: header row of standard concentrations (in the protocol's
+    standard unit), OD rows below. *samples*: header row of sample names,
+    one OD row per well. *protocol*: a ``ProtocolFile`` from
+    :func:`read_protocol`, a settings mapping, or ``None`` for the built-in
+    default (2 µg/µL in 100 µL, 5x loading buffer, PBS). *fit_method*
+    overrides the protocol's curve fit.
+
+    Returns the table as written to Excel: per sample the assay and stock
+    concentration, the volumes to pipette and a note; ``attrs`` holds
+    ``"protocol_code"``, ``"aim"`` and ``"notes"``.
+    """
+    from . import protocol_file
+    from .config import keeps_zero_standards
+    from .data_handler import DataHandler
+    from .tools.protein_loading import LoadingProtocol
+    from .tools.protein_loading import loading_table as _loading_table
+    from .tools.standard_curve import fit_standard_curve, wide_to_conc_od
+
+    if protocol is None:
+        chosen = protocol_file.builtin()[0]
+    elif isinstance(protocol, protocol_file.ProtocolFile):
+        chosen = protocol
+    elif isinstance(protocol, LoadingProtocol):
+        chosen = protocol_file.ProtocolFile("bca-loading", "Custom", protocol)
+    elif isinstance(protocol, Mapping):
+        settings, unknown = LoadingProtocol.from_settings(dict(protocol))
+        if unknown:
+            raise ValueError(f"Unknown loading settings: {', '.join(sorted(unknown))}")
+        chosen = protocol_file.ProtocolFile("bca-loading", "Custom", settings)
+    else:
+        raise TypeError("protocol must be a ProtocolFile, LoadingProtocol, mapping or None")
+    if chosen.kind != "bca-loading":
+        raise ValueError(f"Protocol kind {chosen.kind!r} is not a loading protocol.")
+    settings = chosen.settings
+    settings.check()
+
+    conc, od = wide_to_conc_od(DataHandler.from_values(table_rows(standards)))
+    if len(conc) < 2:
+        raise ValueError("A standard curve needs at least 2 valid points.")
+    fit = fit_standard_curve(
+        conc, od, fit_method or settings.fit_method,
+        zero_standards=keeps_zero_standards(ANALYSIS_VERSION),
+    )
+    sample_frame = DataHandler.from_values(table_rows(samples))
+    table = _loading_table(fit, sample_frame, settings)
+    rows = table.values()
+    frame = pd.DataFrame(rows[1:], columns=rows[0])
+    frame.attrs.update(
+        protocol_code=chosen.code(), aim=settings.describe(), notes=list(table.notes),
+        fit_method=fit.method,
+    )
+    return frame
 
 
 def save_figure(figure: Any, path: str, dpi: int = 300) -> None:

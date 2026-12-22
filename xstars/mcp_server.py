@@ -48,6 +48,7 @@ from .config import (
     AnnotationFormat,
     ChartType,
     ComparisonMode,
+    CountReadout,
     DataType,
     DoseFigure,
     ErrorBarType,
@@ -63,7 +64,7 @@ from .config import (
 )
 from .methods_text import methods_paragraph, significance_legend
 
-Preset = Literal["none", "wb", "qpcr", "cck8", "elisa"]
+Preset = Literal["none", "wb", "qpcr", "cck8", "elisa", "ldh", "luciferase", "migration"]
 Cell = str | float | int | bool | None
 Table = list[list[Cell]] | str
 
@@ -88,6 +89,7 @@ PRESET_OPTIONS = (
     "preset_control_group", "preset_has_reference", "preset_reference_protein",
     "preset_reference_gene", "preset_input_format", "preset_blank_group", "preset_readout",
     "preset_dose_figure", "preset_fit_ic50", "preset_elisa_fit_method", "preset_wb_normalize",
+    "preset_max_group", "preset_count_readout",
 )
 # Recorded by the server from the file it reads; an agent does not set them.
 SOURCE_OPTIONS = ("source_workbook", "source_sheet", "source_range")
@@ -558,6 +560,10 @@ def _warnings(result: api.Result, options: dict[str, Any], findings: list[Any],
     if result.preset != "none" and "preset_control_group" not in options:
         notes.append(f"Control group taken as {settings.preset_control_group!r} from the group "
                      "names; set preset_control_group if that is wrong.")
+    if result.preset == "ldh" and "preset_max_group" not in options:
+        maximum = settings.preset_max_group
+        notes.append(f"Maximum release taken as {maximum!r} from the group names." if maximum
+                     else "No maximum release column recognised; set preset_max_group.")
     if result.preset == "cck8" and "preset_blank_group" not in options:
         blank = settings.preset_blank_group
         notes.append(f"Blank taken as {blank!r} from the group names." if blank else
@@ -652,6 +658,36 @@ _PRESETS = {
         "example": [["Blank", "Control", "1", "10", "100"], [0.081, 1.452, 1.301, 0.902, 0.411],
                     [0.079, 1.498, 1.276, 0.951, 0.388], [0.083, 1.42, 1.334, 0.877, 0.402]],
     },
+    "ldh": {
+        "name": "LDH cytotoxicity",
+        "table": "LDH absorbance; columns are spontaneous release (untreated cells, the "
+                 "preset_control_group), maximum release (lysed cells, preset_max_group), an "
+                 "optional medium blank and the treatments. Cytotoxicity (%) = (sample - "
+                 "spontaneous) / (maximum - spontaneous) x 100 with the column means; the "
+                 "maximum and blank columns are not plotted.",
+        "example": [["Spontaneous", "Drug 1 uM", "Drug 10 uM", "Maximum"],
+                    [0.212, 0.455, 0.802, 1.231], [0.225, 0.498, 0.851, 1.254],
+                    [0.208, 0.472, 0.829, 1.219]],
+    },
+    "luciferase": {
+        "name": "Dual luciferase reporter",
+        "table": "One column per group: firefly readings in the top half, the Renilla readings "
+                 "of the same wells in the same order in the bottom half. Each well's firefly / "
+                 "Renilla ratio is divided by the control's mean ratio (control = 1).",
+        "example": [["Vector", "WT 3'UTR", "Mut 3'UTR"], [15230, 7810, 14120],
+                    [14870, 8125, 13980], [15510, 7590, 14630], [5120, 5210, 4980],
+                    [4985, 5330, 5040], [5210, 5105, 5115]],
+    },
+    "migration": {
+        "name": "Migration / invasion / colony formation",
+        "table": "preset_count_readout 'count': cells per field or colonies per well, one column "
+                 "per group, used as they are; 'relative': as a percent of the control's mean; "
+                 "'closure' (wound healing): each column has the wound areas at 0 h in the top "
+                 "half and the same wounds at the later time below, closure (%) = (A0 - At) / A0 "
+                 "x 100.",
+        "example": [["Control", "siRNA-1", "siRNA-2"], [182, 96, 104], [175, 88, 115],
+                    [193, 101, 98]],
+    },
     "elisa": {
         "name": "ELISA (standard curve)",
         "table": "Sample OD values per group, plus `standards`: concentrations as the header row "
@@ -688,7 +724,9 @@ _OPTION_HELP: dict[str, Any] = {
     "preset_wb_normalize": _choices(WBNormalize),
     "preset_reference_gene": "qPCR labeled: which gene is the reference (default: last)",
     "preset_input_format": ["raw_ct", "delta_ct"],
-    "preset_blank_group": "CCK-8: blank column; guessed from Blank-like names when empty",
+    "preset_blank_group": "CCK-8 and LDH: blank column; guessed from Blank-like names when empty",
+    "preset_max_group": "LDH: maximum release column; guessed from Max/Lysis-like names when empty",
+    "preset_count_readout": _choices(CountReadout),
     "preset_readout": _choices(ViabilityReadout),
     "preset_dose_figure": _choices(DoseFigure),
     "preset_fit_ic50": "CCK-8: report IC50",

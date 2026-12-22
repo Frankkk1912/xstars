@@ -29,6 +29,8 @@ api.save_figure(result.figure, "viability.pdf")
 | `verify_figure(figure, workbook, *, sheet=None, cell_range=None, time_limit=10.0) -> VerifyResult` | Whether the workbook file holds the figure's table, and where ([verify.md](verify.md)): `status`, `ok`, `matches` (each `sheet`, `range`), `pictures`, `complete`, `notes`, `figure`, `describe()`, `to_dict()`. Excel is not needed. |
 | `find_source(figure, folder, *, recursive=True, time_limit=5.0) -> list[VerifyResult]` | The workbooks under a folder with status `match` (first) or `changed`. |
 | `VerifyError` | Raised when a figure or workbook file cannot be read (a `ValueError`). |
+| `loading_table(standards, samples, protocol=None, *, fit_method=None) -> DataFrame` | From 1.8. The BCA tool's protein loading table: standards (concentration headers, OD rows) and samples (sample names, one OD row per well); `protocol` is a `ProtocolFile`, a settings mapping ([protocol-file.md](protocol-file.md)) or `None` for the built-in one. `attrs` holds `protocol_code`, `aim`, `notes`, `fit_method`. |
+| `read_protocol(path_or_text) -> ProtocolFile` | From 1.8. Reads a protocol file ([protocol-file.md](protocol-file.md)): `kind`, `name`, `settings`, `author`, `description`, `license`, `code()`, `skipped`. Raises `ValueError` for a file it refuses. |
 | `make_settings(settings=None, **options) -> PrismConfig` | Settings from built-in defaults (never the user's saved Excel settings). |
 | `version() -> str` | Installed XSTARS version. |
 | `API_VERSION`, `ANALYSIS_VERSION`, `FINGERPRINT_RULE`, `PRESETS` | Constants. |
@@ -43,13 +45,16 @@ api.save_figure(result.figure, "viability.pdf")
   From 1.8, `grouped_chart=True` reads the same layout as two factors (the
   first column is the row factor, rows with the same label are replicates)
   and returns one analysis for the whole table, drawn as a grouped chart.
-- `preset`: `"none"`, `"wb"`, `"qpcr"`, `"cck8"`, `"elisa"`.
+- `preset`: `"none"`, `"wb"`, `"qpcr"`, `"cck8"`, `"elisa"` and, from 1.8,
+  `"ldh"`, `"luciferase"`, `"migration"`.
 - `standards` (ELISA only): concentrations as the header row, OD rows below.
 - `plot=False`: no figures are drawn; every number is the same.
 - `settings` / `**options`: `PrismConfig` field names. Enum fields take the
   value text, e.g. `stats_method="welch"`. As in the Excel dialog, an empty
   control is guessed from the group names (Control, DMSO, siNC, 对照…, else
-  the first group) and a CCK-8 blank from Blank-like names.
+  the first group) and a CCK-8 blank from Blank-like names. For LDH the
+  spontaneous release (Spontaneous, Low, 自发…), the maximum release (Max,
+  Lysis, 最大…) and the blank are guessed the same way.
 
 Option names promised in 1.x:
 
@@ -58,7 +63,9 @@ Option names promised in 1.x:
 - Presets: `preset_control_group`, `preset_has_reference`,
   `preset_reference_protein`, `preset_reference_gene`, `preset_input_format`,
   `preset_blank_group`, `preset_readout`, `preset_dose_figure`,
-  `preset_fit_ic50`, `preset_elisa_fit_method`
+  `preset_fit_ic50`, `preset_elisa_fit_method`; from 1.8 `preset_max_group`
+  (LDH maximum release column) and `preset_count_readout` (`"count"`,
+  `"relative"`, `"closure"`)
 - Figure: `chart_type`, `error_bar`, `title`, `x_label`, `y_label`,
   `figure_style`, `figure_size`, `frame`, `journal_palette`, `show_ns`,
   `bracket_feet`, `annotation_format`, `hidden_comparisons`

@@ -283,6 +283,38 @@ def test_preset_elisa_export_and_setting_commands_are_shape_validated():
         assert runner.calls[-1]["command"] == "run_set_theme_nature"
 
 
+def test_bca_stages_carry_the_protocol_and_sample_selection():
+    from xstars import protocol_file
+
+    runner = FakeRunner()
+    with _running_server(runner=runner) as service:
+        execute = _payload("run_bca")
+        execute.update(
+            {
+                "stage": "execute",
+                "curveOptions": {
+                    "fitMethod": "four_pl",
+                    "backCalculate": True,
+                    "loadingProtocol": protocol_file.builtin()[0].payload(),
+                },
+                "sampleSelection": {
+                    "version": "1.0",
+                    "values": [["A"], [0.5]],
+                    "address": "E1:E2",
+                    "sheet": "Sheet1",
+                },
+            }
+        )
+        status = _request(
+            service, "/command", method="POST", payload=execute, headers=_auth()
+        )[0]
+        assert status == 200
+        sent = runner.calls[-1]
+        assert sent["command"] == "run_bca"
+        assert sent["curveOptions"]["loadingProtocol"]["kind"] == "bca-loading"
+        assert sent["sampleSelection"]["address"] == "E1:E2"
+
+
 def test_standard_curve_stages_and_options_are_shape_validated():
     runner = FakeRunner()
     with _running_server(runner=runner) as service:
@@ -844,6 +876,105 @@ def test_worker_standard_curve_stages_dialog_before_optional_sample(tmp_path):
     assert executed["writebackPlan"]["tables"][2]["values"] == [
         ["Back-Calculated Concentrations"]
     ]
+
+
+def test_worker_protocols_opens_its_window_without_a_selection(tmp_path):
+    worker = import_module("xstars.application.worker")
+    opened = mock.Mock()
+    request = {
+        "version": SCHEMA_VERSION,
+        "command": "run_protocols",
+        "selection": None,
+        "config": {},
+        "cancelPath": str((tmp_path / "cancel").resolve()),
+    }
+    with mock.patch.object(worker.PrismConfig, "load", return_value=PrismConfig()):
+        result = worker.execute_request(request, tmp_path, protocols_dialog=opened)
+    opened.assert_called_once_with()
+    assert result["ok"] is True
+    assert result["writebackPlan"]["tables"] == []
+
+
+def test_worker_bca_carries_loading_protocol_to_execute(tmp_path):
+    worker = import_module("xstars.application.worker")
+    curve = import_module("xstars.tools.standard_curve")
+    protocol_file = import_module("xstars.protocol_file")
+    np = import_module("numpy")
+    standard = {
+        "version": SCHEMA_VERSION,
+        "values": [[0, 0.5, 1], [0.1, 0.5, 0.9], [0.1, 0.5, 0.9]],
+        "address": "A1:C3",
+        "sheet": "BCA",
+    }
+    fit = curve.fit_standard_curve(
+        np.array([0, 0.5, 1], dtype=float), np.array([0.1, 0.5, 0.9]), "linear"
+    )
+    protocol = protocol_file.builtin()[0]
+    configure = {
+        "version": SCHEMA_VERSION,
+        "command": "run_bca",
+        "selection": standard,
+        "stage": "configure",
+        "config": {},
+        "cancelPath": str((tmp_path / "cancel").resolve()),
+    }
+    with mock.patch.object(worker.PrismConfig, "load", return_value=PrismConfig()):
+        configured = worker.execute_request(
+            configure,
+            tmp_path,
+            standard_dialog=mock.Mock(side_effect=AssertionError("wrong window")),
+            bca_dialog=lambda _selection, _config: (fit, True, protocol),
+        )
+    assert configured["continuation"]["loadingProtocol"] == protocol.payload()
+    # The continuation goes through JSON on its way back from WPS.
+    continuation = json.loads(json.dumps(configured["continuation"]))
+
+    execute = dict(configure)
+    execute.update(
+        {
+            "stage": "execute",
+            "curveOptions": continuation,
+            "sampleSelection": {
+                "version": SCHEMA_VERSION,
+                "values": [["Ctrl", "KO"], [0.58, 0.18], [0.58, 0.18]],
+                "address": "E1:F3",
+                "sheet": "BCA",
+            },
+        }
+    )
+    fake_export = SimpleNamespace(
+        new_picture_id=lambda: "XSTARS_20261221_abcdef123456",
+        persist_render_payload=mock.Mock(),
+    )
+    with (
+        mock.patch.object(worker.PrismConfig, "load", return_value=PrismConfig()),
+        mock.patch.object(worker, "import_module", return_value=fake_export),
+    ):
+        executed = worker.execute_request(
+            execute,
+            tmp_path,
+            bca_dialog=mock.Mock(side_effect=AssertionError("dialog reopened")),
+        )
+    tables = executed["writebackPlan"]["tables"]
+    assert tables[4]["values"][0][0] == "Protein Loading"
+    assert tables[5]["values"][1][0] == "Ctrl"
+
+    # BCA without a protocol is refused; Standard Curve ignores one.
+    no_protocol = dict(execute)
+    no_protocol["curveOptions"] = {"fitMethod": "linear", "backCalculate": True}
+    with (
+        mock.patch.object(worker.PrismConfig, "load", return_value=PrismConfig()),
+        mock.patch.object(worker, "import_module", return_value=fake_export),
+        pytest.raises(Exception, match="loading protocol"),
+    ):
+        worker.execute_request(no_protocol, tmp_path)
+    curve = dict(execute, command="run_standard_curve")
+    with (
+        mock.patch.object(worker.PrismConfig, "load", return_value=PrismConfig()),
+        mock.patch.object(worker, "import_module", return_value=fake_export),
+    ):
+        plain = worker.execute_request(curve, tmp_path)
+    assert len(plain["writebackPlan"]["tables"]) == 4
 
 
 def test_worker_standard_curve_dialog_choice_controls_back_calculation(tmp_path):

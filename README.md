@@ -64,7 +64,7 @@ Quick Run repeats the last analysis you ran from the settings window, with the s
 | **📦 No Python/R install** | ✅ (standalone installer: `.exe` / `.pkg`) | N/A | ❌ |
 | **🤖 Auto stat test selection** | ✅ | ❌ Manual | ❌ Manual |
 | **📐 Significance brackets** | ✅ Automatic | ⚠️ Manual placement | ❌ Code required |
-| **🧪 Experiment presets** | ✅ WB, qPCR, CCK-8, ELISA | ❌ | ❌ Build your own |
+| **🧪 Experiment presets** | ✅ WB, qPCR, CCK-8, ELISA, LDH, dual luciferase, migration / colony | ❌ | ❌ Build your own |
 | **🎨 Journal-matched themes** | ✅ 3 styles × 3 sizes × 6 palettes, set from the ribbon | ⚠️ Limited | ❌ Code required |
 | **⏱️ Learning time** | 🟢 Minutes | 🟡 Hours | 🔴 Weeks |
 
@@ -192,6 +192,19 @@ Built-in workflows for common lab assays — no manual calculation needed:
 - Standard curve fitting (4PL/linear)
 - Sample concentration back-calculation. Samples outside the standards are shown as `<low` or `>high` instead of being extrapolated, and are left out of the statistics
 - Supports manual parameter input for existing curves
+
+🧪 **BCA protein loading** (Tools → BCA, from 1.8)
+
+- Select the BSA standards, then the sample ODs: XSTARS fits the curve, back-calculates every sample and writes a loading table: how many µL of each sample, loading buffer, an optional reducing agent and diluent to mix so that every sample carries the same protein
+- Load to a final concentration in a set volume (for example 2 µg/µL in 100 µL) or a mass per lane (for example 30 µg in 15 µL); standards in mg/mL or µg/mL; any buffer strength (5×, 4×, 6×) and diluent (PBS, RIPA, water)
+- Samples too dilute to reach the target are flagged with the highest concentration they allow; one switch brings every sample to what the most dilute one allows
+- A lab's habits are a **protocol file** (`.xstars-protocol.json`, settings only, no data): pick one from the list in the BCA window, or change its settings with Edit… for one run or as a new protocol. **Tools → Protocols** imports, exports, copies and deletes them. Results name the protocol and its short code so others can repeat the calculation ([format](docs/contract/protocol-file.md))
+
+🧫 **More presets** (Experiment Presets → More, from 1.8)
+
+- **LDH cytotoxicity:** choose the spontaneous release (untreated cells) and maximum release (lysed cells) columns, and a medium blank if there is one. Cytotoxicity (%) = (sample − spontaneous) ÷ (maximum − spontaneous) × 100, with the means of the two release columns. The maximum release and blank columns are not plotted
+- **Dual luciferase:** each column holds one group's wells, the firefly readings in the top half and the Renilla readings of the same wells, in the same order, in the bottom half (the layout of the WB reference protein). Each well's firefly ÷ Renilla is divided by the control's mean ratio, so the control is 1
+- **Migration / invasion / colony formation:** Transwell cells per field or colonies per well, one column per group. Readout **Count** uses the values as entered, **% of control** divides by the control's mean, and **Wound closure** takes the wound areas (or widths) at 0 h in the top half of each column and the same wounds at the later time below: closure (%) = (A0 − At) ÷ A0 × 100
 
 ### 🔬 Western Blot — Band quantification to fold change
 
@@ -323,7 +336,7 @@ All options are in a tabbed dialog:
 
 | Tab | Options |
 | ----- | --------- |
-| **🧪 Preset** | Experiment type (WB / qPCR / CCK-8 / ELISA) and specific options |
+| **🧪 Preset** | Experiment type (WB / qPCR / CCK-8 / ELISA / LDH / dual luciferase / migration) and specific options |
 | **📐 Statistics** | Data type, test, post-hoc, comparisons, paired, annotation format (stars, p-values or letters) |
 | **⚡ Figure** | Chart type, data points, error bars, title, axis label, grouped chart |
 | **🎨 Theme** | Style · Frame · Bracket feet · Size · Palette (also on the ribbon's Figure menus) |

@@ -28,6 +28,9 @@ PLAIN = [["Control", "Drug A", "Drug B"], [1.0, 1.9, 2.6], [1.1, 2.1, 2.9], [0.9
 WB = mcp_server._PRESETS["wb"]["example"]
 QPCR = mcp_server._PRESETS["qpcr"]["example"]
 CCK8 = mcp_server._PRESETS["cck8"]["example"]
+LDH = mcp_server._PRESETS["ldh"]["example"]
+LUCIFERASE = mcp_server._PRESETS["luciferase"]["example"]
+MIGRATION = mcp_server._PRESETS["migration"]["example"]
 GROUPED = mcp_server._PRESETS["none"]["grouped_example"]
 BOOK = "/Users/me/data/demo.xlsx"
 
@@ -106,8 +109,12 @@ def test_mode_chooses_the_tools():
         (WB, "wb", {}),
         (QPCR, "qpcr", {}),
         (CCK8, "cck8", {"preset_dose_figure": "both", "preset_fit_ic50": True}),
+        (LDH, "ldh", {}),
+        (LUCIFERASE, "luciferase", {}),
+        (MIGRATION, "migration", {"preset_count_readout": "relative"}),
     ],
-    ids=["groups", "paired", "grouped", "wb", "qpcr", "cck8"],
+    ids=["groups", "paired", "grouped", "wb", "qpcr", "cck8", "ldh", "luciferase",
+         "migration"],
 )
 def test_the_sheet_ends_up_as_after_the_ribbon_button(xl, rows, preset, settings):
     book, sheet = _sheet_with(xl, rows)

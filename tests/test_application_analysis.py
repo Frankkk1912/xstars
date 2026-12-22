@@ -483,6 +483,42 @@ class ApplicationAnalysisTests(unittest.TestCase):
         )
         self.assertIn("back-calculated", result.writeback_plan.status_message)
 
+    def test_standard_curve_writes_a_loading_table_after_back_calculation(self):
+        from xstars import protocol_file
+
+        standard = SelectionPayload(
+            values=[[0, 0.5, 1], [0.1, 0.5, 0.9], [0.1, 0.5, 0.9]],
+            address="A1:C3",
+            sheet="BCA",
+        )
+        samples = SelectionPayload(
+            values=[["Ctrl", "KO"], [0.58, 0.18], [0.58, 0.18]],
+            address="E1:F3",
+            sheet="BCA",
+        )
+        protocol = protocol_file.builtin()[0]
+        result = standard_curve_selection(
+            standard,
+            PrismConfig(preset_elisa_fit_method="linear"),
+            output_start_cell="A6",
+            sample_payload=samples,
+            loading=protocol,
+        )
+        values = [table.values for table in result.writeback_plan.tables]
+        self.assertEqual(values[4][0][0], "Protein Loading")
+        head = {line[0]: line[1] for line in values[4][1:] if line[0]}
+        self.assertEqual(head["Protocol"], protocol.name)
+        self.assertEqual(head["Protocol code"], protocol.code())
+        table = values[5]
+        self.assertEqual(table[0][0], "Sample")
+        self.assertEqual(table[1][0], "Ctrl")
+        self.assertEqual(table[1][table[0].index("Sample (µL)")], 66.7)
+        self.assertIn("too dilute", table[2][table[0].index("Note")])
+        # rows of one block have the same width
+        for block in values[4:]:
+            self.assertEqual(len({len(line) for line in block}), 1)
+        self.assertIn("loading table made", result.writeback_plan.status_message)
+
     def test_elisa_can_reuse_dialog_fit_and_append_standard_curve_image(self):
         standard = SelectionPayload(
             values=[[1, 10, 100], [0.1, 1.0, 10.0], [0.11, 1.1, 10.1]],

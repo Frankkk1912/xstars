@@ -41,6 +41,29 @@
                   imageMso="ShapeFillTextureGallery"
                   screentip="ELISA: standard curve fitting → back-calculate sample concentrations → stats"
                   onAction="RibbonCallbacks.RunElisa"/>
+          <!-- From 1.8. Each item runs the command named by its id through the
+               generic SetFigure callback, so the add-ins' VBA does not change. -->
+          <menu id="mnuMorePresets"
+                label="More"
+                size="large"
+                imageMso="ChartTypeOtherInsertGallery"
+                screentip="More experiment presets: LDH cytotoxicity, dual luciferase, migration / invasion / colony formation">
+            <button id="run_ldh"
+                    label="LDH Cytotoxicity"
+                    imageMso="PercentStyle"
+                    screentip="LDH release → cytotoxicity % between spontaneous and maximum release"
+                    onAction="RibbonCallbacks.SetFigure"/>
+            <button id="run_luciferase"
+                    label="Dual Luciferase"
+                    imageMso="ChartTypeBarInsertGallery"
+                    screentip="Firefly ÷ Renilla per well → relative luciferase activity (control = 1)"
+                    onAction="RibbonCallbacks.SetFigure"/>
+            <button id="run_migration"
+                    label="Migration / Invasion / Colony"
+                    imageMso="ShapesInsertGallery"
+                    screentip="Transwell or colony counts, % of control, or wound closure %"
+                    onAction="RibbonCallbacks.SetFigure"/>
+          </menu>
         </group>
         <group id="grpTools" label="Tools">
           <button id="btnTransformOnly"
@@ -55,6 +78,12 @@
                   imageMso="GroupChartAnalysis"
                   screentip="Fit standard curve and back-calculate sample concentrations"
                   onAction="RibbonCallbacks.RunStandardCurve"/>
+          <button id="run_bca"
+                  label="BCA"
+                  size="large"
+                  imageMso="FunctionWizard"
+                  screentip="BCA protein assay: standard curve, sample concentrations and a loading table (µL of sample, buffer and diluent for equal protein)"
+                  onAction="RibbonCallbacks.SetFigure"/>
           <!-- Runs the command named by its id through the generic SetFigure
                callback, so the add-ins' VBA does not change. -->
           <button id="run_data_check"
@@ -62,6 +91,12 @@
                   size="large"
                   imageMso="ReviewCompareMenu"
                   screentip="Check the selected data for groups or values that may have been entered twice (changes nothing)"
+                  onAction="RibbonCallbacks.SetFigure"/>
+          <button id="run_protocols"
+                  label="Protocols"
+                  size="large"
+                  imageMso="NameManager"
+                  screentip="Import, export and manage protocols: a lab's settings for an experiment, shared as a file (BCA for now)"
                   onAction="RibbonCallbacks.SetFigure"/>
           <button id="btnExportChart"
                   label="Export Image"

@@ -33,9 +33,14 @@ class Command(str, Enum):
     WB = "run_wb"
     QPCR = "run_qpcr"
     CCK8 = "run_cck8"
+    LDH = "run_ldh"  # from 1.8: the More presets menu
+    LUCIFERASE = "run_luciferase"
+    MIGRATION = "run_migration"
     ELISA = "run_elisa"
     TRANSFORM_ONLY = "run_transform_only"
     STANDARD_CURVE = "run_standard_curve"
+    BCA = "run_bca"  # from 1.8: standard curve + protein loading table
+    PROTOCOLS = "run_protocols"  # from 1.8: the window that manages protocol files
     EXPORT = "run_export"
     RESET_SETTINGS = "run_reset_settings"
     ABOUT = "run_about"
@@ -291,26 +296,53 @@ class StandardCurveOptions:
 
     fit_method: str = "auto"
     back_calculate: bool = True
+    # From 1.8: a protein loading protocol (the protocol file's JSON object)
+    loading_protocol: dict[str, Any] | None = None
 
     def __post_init__(self) -> None:
         if self.fit_method not in _STANDARD_CURVE_METHODS:
             raise ContractError(ErrorCode.INVALID_REQUEST, "fitMethod is invalid")
         if not isinstance(self.back_calculate, bool):
             raise ContractError(ErrorCode.INVALID_REQUEST, "backCalculate must be a boolean")
+        if self.loading_protocol is not None:
+            self.loading()  # refuse a protocol that cannot be read
+
+    def loading(self) -> Any:
+        """The loading protocol as a ``ProtocolFile``, or None."""
+        if self.loading_protocol is None:
+            return None
+        import json
+
+        from ..protocol_file import loads
+
+        try:
+            return loads(json.dumps(self.loading_protocol, ensure_ascii=False))
+        except (TypeError, ValueError) as exc:
+            raise ContractError(
+                ErrorCode.INVALID_REQUEST, f"loadingProtocol is invalid: {exc}"
+            ) from None
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        data: dict[str, Any] = {
             "fitMethod": self.fit_method,
             "backCalculate": self.back_calculate,
         }
+        if self.loading_protocol is not None:
+            data["loadingProtocol"] = self.loading_protocol
+        return data
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> StandardCurveOptions:
-        if not isinstance(data, Mapping) or set(data) - {"fitMethod", "backCalculate"}:
+        allowed = {"fitMethod", "backCalculate", "loadingProtocol"}
+        if not isinstance(data, Mapping) or set(data) - allowed:
             raise ContractError(ErrorCode.INVALID_REQUEST, "standard curve options are invalid")
+        protocol = data.get("loadingProtocol")
+        if protocol is not None and not isinstance(protocol, Mapping):
+            raise ContractError(ErrorCode.INVALID_REQUEST, "loadingProtocol must be an object")
         return cls(
             fit_method=data.get("fitMethod", "auto"),
             back_calculate=data.get("backCalculate", True),
+            loading_protocol=dict(protocol) if protocol is not None else None,
         )
 
 
