@@ -323,7 +323,14 @@ def _transform_dialog(
     selection: SelectionPayload, base_config: PrismConfig
 ) -> tuple[PrismConfig, TransformOptions]:
     _require_main_thread_dialog()
-    labels, frame = split_selection_labels(selection)
+    try:
+        labels, frame = split_selection_labels(selection)
+    except (TypeError, ValueError):
+        # Only a reshape can read it (two columns with one name, say); the
+        # presets report the problem if they are chosen.
+        import pandas as pd
+
+        labels, frame = None, pd.DataFrame()
     from ..ui_dialog import TransformOnlyDialog
 
     groups = DataHandler.group_names(frame)

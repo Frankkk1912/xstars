@@ -407,3 +407,46 @@ def test_template_examples_convert_as_their_text_says():
     wide = table("Wide table → long (1.8)")
     assert not looks_long(wide)
     assert wide_to_long(wide, replicate=True)[0] == ["Replicate", "Group", "Value"]
+
+
+def test_dates_read_as_dates_in_names():
+    from datetime import datetime
+
+    table = [["Date", "Value"], [datetime(2026, 12, 1), 1.0], [datetime(2026, 12, 1), 2.0],
+             [datetime(2026, 12, 8, 9, 30), 3.0]]
+    assert long_to_wide(table, LongLayout(0, 1))[0] == ["2026-12-01", "2026-12-08 09:30:00"]
+
+
+def test_excel_opens_the_window_for_a_table_only_a_reshape_reads():
+    pytest.importorskip("xlwings")
+    pytest.importorskip("tkinter")
+    from xstars import main
+
+    raw = pd.DataFrame([[1.0, 2.0], [1.1, 2.1], [1.2, 2.2]], columns=["Ctrl", "Ctrl"])
+    selection = mock.MagicMock()
+    selection.options.return_value.value = raw
+    selection.row, selection.column = 1, 1
+    selection.rows.count = 4
+    ranges: dict[object, mock.MagicMock] = {}
+    sheet = mock.MagicMock()
+    sheet.range.side_effect = lambda key: ranges.setdefault(key, mock.MagicMock())
+    selection.sheet = sheet
+    book = mock.MagicMock()
+    book.selection = selection
+    chosen = PrismConfig()
+    chosen._reshape = ReshapeChoice(WIDE_TO_LONG)  # type: ignore[attr-defined]
+    dialog = mock.Mock(return_value=mock.Mock(show=mock.Mock(return_value=chosen)))
+    with (
+        mock.patch.object(main, "TransformOnlyDialog", dialog),
+        mock.patch.object(PrismConfig, "load", return_value=PrismConfig()),
+    ):
+        main._run_transform_only_impl(book)
+    assert dialog.call_args.args[:2] == ([], {})
+    assert ranges[(8, 1)].value[1:3] == [["Ctrl", 1.0], ["Ctrl", 1.1]]
+    chosen._reshape = None  # type: ignore[attr-defined]
+    with (
+        mock.patch.object(main, "TransformOnlyDialog", dialog),
+        mock.patch.object(PrismConfig, "load", return_value=PrismConfig()),
+        pytest.raises(ValueError, match="cannot be read as groups"),
+    ):
+        main._run_transform_only_impl(book)

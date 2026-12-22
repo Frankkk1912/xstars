@@ -893,7 +893,11 @@ def _table_cells(raw: pd.DataFrame) -> list[list[Any]]:
     """A selection read with its header row as rows of cells (blanks → None)."""
     from .tools.reshape import is_blank
 
-    header = [None if is_blank(name) else name for name in raw.columns]
+    # An empty header cell can reach pandas as the text "None" or "nan".
+    header = [
+        None if is_blank(name) or str(name).strip() in ("None", "nan") else name
+        for name in raw.columns
+    ]
     rows = raw.astype(object).where(raw.notna(), None).values.tolist()
     return [header] + rows
 
@@ -2637,7 +2641,13 @@ def _run_transform_only_impl(book: Any) -> None:
     handler = DataHandler()
     raw = cast(pd.DataFrame, sel.options(pd.DataFrame, header=1, index=False).value)
     table = _table_cells(raw)
-    wb_labels, df_wide = _read_selection_auto(handler, book, raw=raw.copy())
+    # A table only a reshape can read (two columns with one name, say)
+    # still opens the window; the presets complain if they are chosen.
+    unreadable: Exception | None = None
+    try:
+        wb_labels, df_wide = _read_selection_auto(handler, book, raw=raw.copy())
+    except (TypeError, ValueError) as exc:
+        unreadable, wb_labels, df_wide = exc, None, pd.DataFrame()
 
     groups = handler.group_names(df_wide)
     sizes = handler.group_sizes(df_wide)
@@ -2674,6 +2684,8 @@ def _run_transform_only_impl(book: Any) -> None:
             f"({len(reshaped) - 1} rows × {len(reshaped[0])} columns)"
         )
         return
+    if unreadable is not None:
+        raise ValueError(f"The selection cannot be read as groups: {unreadable}")
     handler.validate(df_wide)
 
     preset_type = config.experiment_preset

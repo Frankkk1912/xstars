@@ -15,6 +15,7 @@ from __future__ import annotations
 import math
 from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import date, datetime, time
 from typing import Any
 
 LONG_TO_WIDE = "long_to_wide"
@@ -88,9 +89,13 @@ def _number(value: Any) -> float | None:
 
 
 def name_text(value: Any) -> str:
-    """A cell as a name: 3.0 from a sheet reads "3"."""
+    """A cell as a name: 3.0 from a sheet reads "3", a date "2026-12-22"."""
     if isinstance(value, bool):
         return str(value)
+    if isinstance(value, datetime):
+        return value.isoformat(sep=" ") if value.time() != time() else value.date().isoformat()
+    if isinstance(value, date):
+        return value.isoformat()
     if isinstance(value, float) and value.is_integer():
         return str(int(value))
     return str(value).strip()
