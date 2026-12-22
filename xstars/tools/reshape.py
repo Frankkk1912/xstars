@@ -149,7 +149,9 @@ def _is_factor_like(column: list[Any]) -> bool:
     if not all(number.is_integer() for number in whole):
         return False
     distinct = set(whole)
-    if len(distinct) * 2 <= len(whole):
+    # A few levels, each on several rows: doses, days. Counts in a wide table
+    # (colonies, cells per field) take many more values than that.
+    if len(distinct) <= 6 and len(distinct) * 2 <= len(whole):
         return True
     return len(distinct) < len(whole) and distinct <= set(map(float, range(1, len(distinct) + 1)))
 
@@ -207,16 +209,19 @@ def guess_long_layout(values: Sequence[Sequence[Any]]) -> LongLayout:
     factors = [i for i in range(len(columns)) if i != value_column]
     if not factors:
         raise ValueError("A long table needs a group column next to the values.")
-    text = [i for i in factors if _is_text_column(columns[i])]
-    groups = (text or factors)[-1]  # the names nearest to the values
-    rest = [i for i in factors if i != groups]
-
     def keys(*picked: int) -> list[tuple[str, ...]]:
         return [
             tuple(name_text(row[i]) for i in picked)
             for row in body
             if not is_blank(row[value_column])
         ]
+
+    # Groups: names that repeat (a sample ID that never repeats is not one),
+    # the ones nearest to the values.
+    repeating = [i for i in factors if not _unique(keys(i))]
+    text = [i for i in repeating if _is_text_column(columns[i])]
+    groups = (text or repeating or factors)[-1]
+    rest = [i for i in factors if i != groups]
 
     # A row factor repeats within a group (clusters of a grouped chart); an ID
     # does not once the row factor is known (each mouse once per group).
@@ -231,7 +236,9 @@ def guess_long_layout(values: Sequence[Sequence[Any]]) -> LongLayout:
         if candidate == rows:
             continue
         picked = (candidate, groups) if rows is None else (candidate, rows, groups)
-        if _unique(keys(*picked)):
+        # An ID pairs only if it comes back in another group (a mouse measured
+        # before and after); a well or sample number used once does not.
+        if _unique(keys(*picked)) and not _unique(keys(candidate)):
             pair_by = candidate
             break
     return LongLayout(groups=groups, values=value_column, rows=rows, pair_by=pair_by)

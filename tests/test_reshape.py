@@ -450,3 +450,24 @@ def test_excel_opens_the_window_for_a_table_only_a_reshape_reads():
         pytest.raises(ValueError, match="cannot be read as groups"),
     ):
         main._run_transform_only_impl(book)
+
+
+def test_sample_ids_are_neither_groups_nor_pairs():
+    table = [["Group", "Sample", "Value"]] + [
+        [group, f"S{index}", float(index)]
+        for index, group in enumerate(["Ctrl", "Ctrl", "Ctrl", "Drug", "Drug", "Drug"])
+    ]
+    assert looks_long(table)
+    layout = guess_long_layout(table)
+    assert layout.groups == 0 and layout.pair_by is None
+    assert long_to_wide(table, layout) == [
+        ["Ctrl", "Drug"], [0.0, 3.0], [1.0, 4.0], [2.0, 5.0],
+    ]
+
+
+def test_a_labeled_wide_table_of_counts_is_not_long():
+    wt = [12, 15, 12, 13, 14, 15, 16, 18, 12, 13, 14, 15, 16, 17, 18, 17]
+    counts = [["Day", "WT", "KO"]] + [
+        [f"Day {1 + 2 * (i // 8)}", count, count + 9] for i, count in enumerate(wt)
+    ]  # 7 different counts on 16 rows: repeats, but too many levels for a dose
+    assert not looks_long(counts)
