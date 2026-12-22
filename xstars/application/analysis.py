@@ -52,6 +52,9 @@ from ..presets.reference import is_reference_name, resolve_reference
 from ..presets.wb import WBOptions
 from ..stats_engine import StatsEngine, StatsResult
 from ..two_way import analyze_grouped, grouped_frame, with_swap
+from ..tools.reshape import LONG_TO_WIDE, ReshapeChoice
+from ..tools.reshape import reshape as reshape_table
+from ..tools.reshape import title as reshape_title
 from ..tools.standard_curve import (
     BackCalculation,
     CurveFitResult,
@@ -62,6 +65,7 @@ from ..tools.standard_curve import (
 from .contracts import (
     ContractError,
     ErrorCode,
+    MAX_SELECTION_ROWS,
     ImageWriteback,
     SelectionPayload,
     TableWriteback,
@@ -1430,6 +1434,41 @@ def _with_range_note(exc: ValueError, preset: ELISAPreset) -> str:
     return f"{exc} {calculation.note().capitalize()}."
 
 
+def reshape_selection(
+    payload: SelectionPayload,
+    choice: ReshapeChoice,
+    *,
+    output_start_cell: str,
+) -> TransformResult:
+    """Long ↔ wide (Transform Data, from 1.8): the reshaped table under a title.
+
+    Long tables can be longer than one writeback table allows, so the rows go
+    out in pieces that sit one under another.
+    """
+    table = reshape_table(payload.values, choice)
+    row, column = parse_cell(output_start_cell)
+    tables = [TableWriteback(start_cell=cell_to_a1(row, column), values=[[reshape_title(choice)]])]
+    step = MAX_SELECTION_ROWS
+    for first in range(0, len(table), step):
+        tables.append(
+            TableWriteback(
+                start_cell=cell_to_a1(row + 1 + first, column),
+                values=table[first:first + step],
+            )
+        )
+    shape = "wide" if choice.mode == LONG_TO_WIDE else "long"
+    return TransformResult(
+        transformed_data=pd.DataFrame(table[1:], columns=pd.Index(table[0], dtype=object)),
+        writeback_plan=WritebackPlan(
+            tables=tables,
+            status_message=(
+                f"XSTARS: Transform data — {shape} table written "
+                f"({len(table) - 1} rows × {len(table[0])} columns)"
+            ),
+        ),
+    )
+
+
 def transform_selection(
     payload: SelectionPayload,
     config: PrismConfig,
@@ -1502,7 +1541,7 @@ def transform_selection(
             writeback_plan=WritebackPlan(
                 tables=tables,
                 status_message=(
-                    f"XSTARS: Transform only — {len(normalized_targets)} target(s) processed"
+                    f"XSTARS: Transform data — {len(normalized_targets)} target(s) processed"
                 ),
             ),
         )
@@ -1543,6 +1582,6 @@ def transform_selection(
         transformed_data=transformed,
         writeback_plan=WritebackPlan(
             tables=tables,
-            status_message=f"XSTARS: Transform only — data written{suffix}",
+            status_message=f"XSTARS: Transform data — data written{suffix}",
         ),
     )

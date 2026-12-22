@@ -206,6 +206,12 @@ Built-in workflows for common lab assays — no manual calculation needed:
 - **Dual luciferase:** each column holds one group's wells, the firefly readings in the top half and the Renilla readings of the same wells, in the same order, in the bottom half (the layout of the WB reference protein). Each well's firefly ÷ Renilla is divided by the control's mean ratio, so the control is 1
 - **Migration / invasion / colony formation:** Transwell cells per field or colonies per well, one column per group. Readout **Count** uses the values as entered, **% of control** divides by the control's mean, and **Wound closure** takes the wound areas (or widths) at 0 h in the top half of each column and the same wounds at the later time below: closure (%) = (A0 − At) ÷ A0 × 100
 
+🔁 **Transform Data** (Tools → Transform Data; called Transform Only before 1.8)
+
+- Runs a preset's data processing (fold change, ΔΔCt, viability %, …) and writes the processed values under the data, with statistics if you like, without a chart
+- **Long → wide** (from 1.8): a table with one row per measurement (a group column and a value column, as plate readers, R and other software write it) becomes XSTARS's layout, one column per group. A second factor (time point, genotype) becomes the first column of a grouped chart, and an ID column (mouse, patient) keeps paired values on the same row
+- **Wide → long** (from 1.8): the other way round, with an optional replicate number so the pairs can be rebuilt
+
 ### 🔬 Western Blot — Band quantification to fold change
 
 ![Western Blot Demo](assets/wb.gif)

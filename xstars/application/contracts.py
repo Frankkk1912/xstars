@@ -12,7 +12,9 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
+
+from ..tools.reshape import LongLayout, ReshapeChoice
 
 SCHEMA_VERSION = "1.0"
 MAX_SELECTION_ROWS = 200
@@ -348,22 +350,82 @@ class StandardCurveOptions:
 
 @dataclass
 class TransformOptions:
-    """Transient transform-only choices shared by host adapters."""
+    """Transient Transform Data choices shared by host adapters.
+
+    ``reshape`` (from 1.8) turns a long table wide or a wide one long instead
+    of applying an experiment preset.
+    """
 
     include_stats: bool = False
+    reshape: ReshapeChoice | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.include_stats, bool):
             raise ContractError(ErrorCode.INVALID_REQUEST, "includeStats must be a boolean")
+        if self.reshape is not None and not isinstance(self.reshape, ReshapeChoice):
+            raise ContractError(ErrorCode.INVALID_REQUEST, "reshape is invalid")
 
     def to_dict(self) -> dict[str, Any]:
-        return {"includeStats": self.include_stats}
+        data: dict[str, Any] = {"includeStats": self.include_stats}
+        if self.reshape is not None:
+            choice = self.reshape
+            data["reshape"] = {
+                "mode": choice.mode,
+                "firstColumnNames": choice.first_column_names,
+                "replicate": choice.replicate,
+            }
+            if choice.layout is not None:
+                data["reshape"]["layout"] = {
+                    "groups": choice.layout.groups,
+                    "values": choice.layout.values,
+                    "rows": choice.layout.rows,
+                    "pairBy": choice.layout.pair_by,
+                }
+        return data
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> TransformOptions:
-        if not isinstance(data, Mapping) or set(data) - {"includeStats"}:
+        if not isinstance(data, Mapping) or set(data) - {"includeStats", "reshape"}:
             raise ContractError(ErrorCode.INVALID_REQUEST, "transform options are invalid")
-        return cls(include_stats=data.get("includeStats", False))
+        raw = data.get("reshape")
+        return cls(
+            include_stats=data.get("includeStats", False),
+            reshape=_reshape_choice(raw) if raw is not None else None,
+        )
+
+
+def _column_index(value: Any, *, optional: bool = False) -> int | None:
+    if value is None and optional:
+        return None
+    if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value < MAX_SELECTION_COLUMNS:
+        raise ContractError(ErrorCode.INVALID_REQUEST, "reshape column is invalid")
+    return value
+
+
+def _reshape_choice(raw: Any) -> ReshapeChoice:
+    if not isinstance(raw, Mapping) or set(raw) - {"mode", "layout", "firstColumnNames", "replicate"}:
+        raise ContractError(ErrorCode.INVALID_REQUEST, "reshape is invalid")
+    flags = (raw.get("firstColumnNames", False), raw.get("replicate", False))
+    if not all(isinstance(flag, bool) for flag in flags):
+        raise ContractError(ErrorCode.INVALID_REQUEST, "reshape is invalid")
+    layout = None
+    if raw.get("layout") is not None:
+        cells = raw["layout"]
+        if not isinstance(cells, Mapping) or set(cells) - {"groups", "values", "rows", "pairBy"}:
+            raise ContractError(ErrorCode.INVALID_REQUEST, "reshape layout is invalid")
+        layout = LongLayout(
+            groups=cast(int, _column_index(cells.get("groups"))),
+            values=cast(int, _column_index(cells.get("values"))),
+            rows=_column_index(cells.get("rows"), optional=True),
+            pair_by=_column_index(cells.get("pairBy"), optional=True),
+        )
+    try:
+        return ReshapeChoice(
+            mode=raw.get("mode"), layout=layout,
+            first_column_names=flags[0], replicate=flags[1],
+        )
+    except ValueError as exc:
+        raise ContractError(ErrorCode.INVALID_REQUEST, str(exc)) from exc
 
 
 @dataclass
