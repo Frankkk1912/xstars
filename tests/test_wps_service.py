@@ -878,6 +878,23 @@ def test_worker_standard_curve_stages_dialog_before_optional_sample(tmp_path):
     ]
 
 
+def test_worker_protocols_opens_its_window_without_a_selection(tmp_path):
+    worker = import_module("xstars.application.worker")
+    opened = mock.Mock()
+    request = {
+        "version": SCHEMA_VERSION,
+        "command": "run_protocols",
+        "selection": None,
+        "config": {},
+        "cancelPath": str((tmp_path / "cancel").resolve()),
+    }
+    with mock.patch.object(worker.PrismConfig, "load", return_value=PrismConfig()):
+        result = worker.execute_request(request, tmp_path, protocols_dialog=opened)
+    opened.assert_called_once_with()
+    assert result["ok"] is True
+    assert result["writebackPlan"]["tables"] == []
+
+
 def test_worker_bca_carries_loading_protocol_to_execute(tmp_path):
     worker = import_module("xstars.application.worker")
     curve = import_module("xstars.tools.standard_curve")

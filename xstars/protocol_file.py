@@ -3,8 +3,9 @@
 From 1.8. A protocol file holds settings only, never data or code, so it
 can be sent around and published in a community library. The first kind is
 ``bca-loading`` (:class:`xstars.tools.protein_loading.LoadingProtocol`);
-later presets and the 2.0 style files are meant to use the same envelope.
-The format is public: ``docs/contract/protocol-file.md``.
+other experiments can follow with a ``kind`` of their own. How figures look
+is never part of a protocol. The format is public:
+``docs/contract/protocol-file.md``.
 
 The core is plain JSON handling: no Tk, no Excel.
 """
@@ -28,6 +29,7 @@ PROTOCOL_DIR = Path.home() / ".xstars" / "protocols"
 
 # kind -> settings class with to_settings / from_settings / check
 KINDS: dict[str, type] = {"bca-loading": LoadingProtocol}
+KIND_LABELS = {"bca-loading": "BCA loading"}
 _TEXT_LIMITS = {"name": 80, "author": 80, "description": 1000, "license": 40}
 
 
@@ -196,10 +198,10 @@ def keep(protocol: ProtocolFile, folder: Path | None = None) -> Path:
     for path in sorted(folder.glob("*" + SUFFIX)):
         taken.add(path.name.casefold())
         try:
-            same = read(path).name == protocol.name
+            other = read(path)
         except (OSError, ValueError):
             continue  # someone else's broken file: leave it alone
-        if same:
+        if (other.kind, other.name) == (protocol.kind, protocol.name):
             return write(protocol, path)
     stem = file_name(protocol.name)[: -len(SUFFIX)]
     for number in range(1, 1000):
@@ -207,6 +209,35 @@ def keep(protocol: ProtocolFile, folder: Path | None = None) -> Path:
         if name.casefold() not in taken:
             return write(protocol, folder / name)
     raise ValueError("Too many protocols with similar names.")
+
+
+def remove(protocol: ProtocolFile, folder: Path | None = None) -> bool:
+    """Delete this computer's copy of *protocol*; False if there was none.
+
+    Built-in protocols have no file, so they always stay.
+    """
+    folder = folder or PROTOCOL_DIR
+    removed = False
+    for path in sorted(folder.glob("*" + SUFFIX)) if folder.is_dir() else []:
+        try:
+            other = read(path)
+        except (OSError, ValueError):
+            continue
+        if (other.kind, other.name) == (protocol.kind, protocol.name):
+            path.unlink()
+            removed = True
+    return removed
+
+
+def free_name(name: str, taken: set[str]) -> str:
+    """*name*, or *name* with a number, that is not in *taken*; at most 80 characters."""
+    number = 1
+    candidate = name[:80]
+    while candidate in taken:
+        number += 1
+        suffix = f" ({number})"
+        candidate = name[: 80 - len(suffix)] + suffix
+    return candidate
 
 
 def available(kind: str = "bca-loading", folder: Path | None = None) -> list[ProtocolFile]:

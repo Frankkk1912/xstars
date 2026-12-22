@@ -69,6 +69,12 @@
                   imageMso="ReviewCompareMenu"
                   screentip="Check the selected data for groups or values that may have been entered twice (changes nothing)"
                   onAction="RibbonCallbacks.SetFigure"/>
+          <button id="run_protocols"
+                  label="Protocols"
+                  size="large"
+                  imageMso="NameManager"
+                  screentip="Import, export and manage protocols: a lab's settings for an experiment, shared as a file (BCA for now)"
+                  onAction="RibbonCallbacks.SetFigure"/>
           <button id="btnExportChart"
                   label="Export Image"
                   size="large"

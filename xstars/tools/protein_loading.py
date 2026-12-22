@@ -169,6 +169,31 @@ class LoadingProtocol:
         parts.append(f"samples diluted {self.dilution_factor:g}× for the assay")
         return ", ".join(parts)
 
+    def summary(self) -> list[str]:
+        """A few short lines for the windows: what is loaded, with what, from what."""
+        if self.target == "mass":
+            aim = f"{self.mass_per_lane:g} µg per lane in {self.lane_volume:g} µL"
+            if int(self.lanes) > 1:
+                aim += f", {int(self.lanes)} lanes per sample"
+        else:
+            aim = f"Each sample: {self.total_volume:g} µL at {self.final_concentration:g} µg/µL"
+        if self.match_lowest:
+            aim += " or less: all as the most dilute one allows"
+        mix = f"{self.buffer_strength:g}× {self.buffer_name}"
+        if self.additive_name.strip():
+            mix += f", {self.additive_strength:g}× {self.additive_name}"
+        wells = (
+            "average the wells' OD, then back-calculate" if self.average == "od"
+            else "back-calculate each well, then average"
+        )
+        return [
+            aim,
+            f"{mix}, {self.diluent_name} to volume",
+            f"Samples diluted {self.dilution_factor:g}× for the assay; "
+            f"standards in {STANDARD_UNIT_LABELS[self.standard_unit]}",
+            f"Replicate wells: {wells}",
+        ]
+
     def to_settings(self) -> dict[str, Any]:
         """The settings as JSON values; whole-number fields as ints, the rest
         of the numbers as floats, so equal settings always write the same

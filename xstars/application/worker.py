@@ -356,6 +356,14 @@ def _bca_dialog(selection: SelectionPayload, _config: PrismConfig) -> tuple[Any,
     return chosen.fit_result, True, chosen.loading
 
 
+def _protocols_dialog() -> None:
+    """The Protocols window; it saves its own changes."""
+    _require_main_thread_dialog()
+    from ..tools.protocols_dialog import ProtocolsDialog
+
+    ProtocolsDialog().show()
+
+
 def _standard_curve_dialog(
     selection: SelectionPayload, _config: PrismConfig
 ) -> tuple[Any, bool]:
@@ -691,6 +699,7 @@ def execute_request(
     bca_dialog: Callable[
         [SelectionPayload, PrismConfig], tuple[Any, ...]
     ] = _bca_dialog,
+    protocols_dialog: Callable[[], None] = _protocols_dialog,
     elisa_dialog: Callable[
         [SelectionPayload, PrismConfig], tuple[PrismConfig, Any, bool]
     ] = _elisa_dialog,
@@ -717,6 +726,9 @@ def execute_request(
         or command in {Command.RESET_SETTINGS, Command.ABOUT}
     ):
         return _execute_setting(command, config)
+    if command is Command.PROTOCOLS:
+        protocols_dialog()
+        return _success(command, WritebackPlan(status_message="XSTARS: Protocols closed"))
     if command is Command.DATA_CHECK:
         selection_data = request.get("selection")
         if not isinstance(selection_data, Mapping):

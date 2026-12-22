@@ -2111,8 +2111,11 @@ def run_figure_setting(command: str) -> None:
         run_data_check()
         return
     if command == "run_bca":
-        # So does the BCA button (1.8): no new VBA in the add-ins.
+        # So do the BCA and Protocols buttons (1.8): no new VBA in the add-ins.
         run_bca()
+        return
+    if command == "run_protocols":
+        run_protocols()
         return
     book = xw.Book.caller()
     try:
@@ -2168,6 +2171,17 @@ def run_standard_curve() -> None:
         _run_standard_curve_impl(book)
     except _USER_ERRORS as exc:
         _show_error(book, str(exc))
+    except Exception:
+        _show_error(book, traceback.format_exc(), is_unexpected=True)
+
+
+def run_protocols() -> None:
+    """Protocols window (1.8): import, export, copy and delete protocols."""
+    book = xw.Book.caller()
+    try:
+        from .tools.protocols_dialog import ProtocolsDialog
+
+        ProtocolsDialog().show()
     except Exception:
         _show_error(book, traceback.format_exc(), is_unexpected=True)
 

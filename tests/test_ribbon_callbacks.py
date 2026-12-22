@@ -49,8 +49,8 @@ def test_the_tab_hides_itself_in_wps(module):
 
 def test_figure_menu_items_are_the_figure_commands():
     ids = [node.get("id") for node in _controls() if node.get("onAction").endswith(".SetFigure")]
-    # Data Check and BCA run by id through the same callback (no new VBA in the add-ins).
-    for tool in ("run_data_check", "run_bca"):
+    # Data Check, BCA and Protocols run by id through the same callback (no new VBA in the add-ins).
+    for tool in ("run_data_check", "run_bca", "run_protocols"):
         assert tool in ids
         ids.remove(tool)
     assert ids == list(FIGURE_COMMANDS)
