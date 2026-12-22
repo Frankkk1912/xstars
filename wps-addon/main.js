@@ -491,7 +491,6 @@
     xstarsMorePresetsMenu: "more-presets",
     xstarsTransform: "transform",
     xstarsStandardCurve: "standard-curve",
-    xstarsBCA: "bca",
     xstarsProtocols: "protocols",
     xstarsDataCheck: "data-check",
     xstarsExport: "export",

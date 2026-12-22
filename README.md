@@ -193,7 +193,7 @@ Built-in workflows for common lab assays — no manual calculation needed:
 - Sample concentration back-calculation. Samples outside the standards are shown as `<low` or `>high` instead of being extrapolated, and are left out of the statistics
 - Supports manual parameter input for existing curves
 
-🧪 **BCA protein loading** (Tools → BCA, from 1.8)
+🧪 **BCA protein loading** (Experiment Presets → More, from 1.8)
 
 - Select the BSA standards, then the sample ODs: XSTARS fits the curve, back-calculates every sample and writes a loading table: how many µL of each sample, loading buffer, an optional reducing agent and diluent to mix so that every sample carries the same protein
 - Load to a final concentration in a set volume (for example 2 µg/µL in 100 µL) or a mass per lane (for example 30 µg in 15 µL); standards in mg/mL or µg/mL; any buffer strength (5×, 4×, 6×) and diluent (PBS, RIPA, water)
