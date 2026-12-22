@@ -1,8 +1,9 @@
-# Ratio tests for paired Western blots
+# Ratio tests for Western blots with one membrane per experiment
 
-From 1.8 a WB analysis with **Paired** on (each row one experiment, e.g. one
-membrane each) divides each row by its own control and tests the log of the
-ratios target ÷ loading control, paired by row: the ratio paired t-test for
+From 1.8 the WB preset has the option **Each row is one membrane**
+(`preset_wb_membranes`): each membrane is one experiment. It divides each row
+by its own control and tests the log of the ratios target ÷ loading control,
+matched by row: the ratio paired t-test for
 two groups, repeated-measures ANOVA (Geisser-Greenhouse) on the logs for
 more, followed by ratio paired t-tests. Dividing every row by the mean of
 the controls instead gives the same P values.
@@ -54,7 +55,7 @@ PYTHONPATH=. python validation/wbratio/compare_prism.py validation/wbratio/data.
 4. Read Prism's `wbratio (Autosaved).prism` with `prism_extract.py`. The
    project stays out of git: Prism records the computer's login name in it.
 
-XSTARS runs each data set from the raw bands with Paired on, once for each
+XSTARS runs each data set from the raw bands with that option on, once for each
 normalization (each row's own control, the mean of the controls), so every
 Prism number is checked twice.
 

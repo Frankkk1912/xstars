@@ -103,6 +103,7 @@ a = Analysis(
         "xstars.styles",
         "xstars.ui_dialog",
         "xstars.artifacts",
+        "xstars.verify",
         "xstars.error_log",
         "xstars.wps_service",
         "xstars.application",

@@ -1,4 +1,4 @@
-"""Compare XSTARS's paired WB analysis with GraphPad Prism.
+"""Compare XSTARS's WB analysis with one membrane per row with GraphPad Prism.
 
     PYTHONPATH=. python validation/wbratio/compare_prism.py validation/wbratio/data.csv validation/wbratio/prism/raw validation/wbratio/prism_comparison.csv
 
@@ -52,7 +52,7 @@ for path in sorted(Path(raw_path).glob("*.json")):
     x = data[data.dataset == name]
     control = next(iter(dict.fromkeys(x.group)))
     for normalize in WBNormalize:
-        settings = dict(paired=True, preset_control_group=control, preset_wb_normalize=normalize,
+        settings = dict(preset_wb_membranes=True, preset_control_group=control, preset_wb_normalize=normalize,
                         plot=False)
         if prism["settings"]["experimental_design"] == "RATIO_PAIRED_T_TEST":
             s = api.analyze(table(x), "wb", **settings).analyses[0].stats

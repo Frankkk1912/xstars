@@ -26,7 +26,7 @@ from .config import (
     QPCRErrorSpace,
     ViabilityReadout,
     WBNormalize,
-    ratio_tests,
+    membrane_rows,
 )
 
 _POSTHOC_TEXT = {
@@ -80,9 +80,9 @@ def group_counts(data: Any) -> dict[str, int]:
     return {str(column): int(data[column].notna().sum()) for column in data.columns}
 
 
-def _n_text(counts: dict[str, int], paired_rows: int | None) -> str:
+def _n_text(counts: dict[str, int], paired_rows: int | None, membranes: bool = False) -> str:
     if paired_rows:
-        return f"n = {paired_rows} matched sets"
+        return f"n = {paired_rows} {'membranes' if membranes else 'matched sets'}"
     values = sorted(set(counts.values()))
     if not values:
         return ""
@@ -96,9 +96,9 @@ def _processing(settings: PrismConfig, *, target: str, reference: str,
     preset = settings.experiment_preset
     control = settings.preset_control_group or "the control group"
     if preset is ExperimentPreset.WB:
-        each_row = (settings.paired and ratio_tests(settings.analysis_version)
+        each_row = (membrane_rows(settings)
                     and settings.preset_wb_normalize is WBNormalize.EACH_ROW)
-        relative = (f"{control} of the same experiment" if each_row
+        relative = (f"{control} on the same membrane" if each_row
                     else f"the mean of {control}")
         if reference:
             what = f"{target} band intensities" if target else "Target band intensities"
@@ -156,7 +156,7 @@ def _shown_as(settings: PrismConfig, n_text: str) -> str:
 
 def _tests(stats: Any) -> str:
     method = stats.method or ""
-    logs = (" Tests were run on log-transformed ratios, paired by experiment."
+    logs = (" Tests were run on log-transformed ratios, matched by membrane (each membrane one experiment)."
             if getattr(stats, "log_ratios", False) and method != "Ratio paired t-test" else "")
     if stats.omnibus_test is None:
         test = _TWO_GROUP_TEXT.get(method, method)
@@ -247,7 +247,7 @@ def methods_paragraph(analysis: Any, *, reference: str = "", standard_curve: Any
     parts = [
         _processing(settings, target=analysis.name, reference=reference,
                     standard_curve=standard_curve),
-        _shown_as(settings, _n_text(counts, stats.paired_rows)),
+        _shown_as(settings, _n_text(counts, stats.paired_rows, membrane_rows(settings))),
     ]
     if stats.ordinal:
         parts.append("Values were analysed as ordinal scores.")

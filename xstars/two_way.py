@@ -41,6 +41,7 @@ from .config import (
     PrismConfig,
     StatsMethod,
     detects_ordinal,
+    membrane_rows,
     posthoc_choices,
 )
 from .control import find_control_group
@@ -441,6 +442,11 @@ def _two_way(
     cfg: PrismConfig,
 ) -> StatsResult:
     factor, series_factor = factors
+    if membrane_rows(cfg):
+        raise ValueError(
+            "Two-way ANOVA here is not for one membrane per row. Set Statistics "
+            "to Each cluster separately."
+        )
     if cfg.paired:
         raise ValueError(
             "Two-way ANOVA here is for unpaired data; repeated measures are not "

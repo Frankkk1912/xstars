@@ -168,9 +168,8 @@ POSTHOC_LABELS: dict[PostHoc, str] = {
 
 # The analysis rules a figure was made with. Figures keep their rules when
 # they are rebuilt or exported again; new analyses use the current ones.
-# 1.8 adds letter marks, the grouped chart and two-way ANOVA, and tests paired
-# WB data as log ratios (see ratio_tests). Every other number a 1.6 analysis
-# gives is unchanged.
+# 1.8 adds letter marks, the grouped chart, two-way ANOVA and Western blots with
+# one membrane per row. Every number a 1.6 analysis gives is unchanged.
 ANALYSIS_VERSION = "1.8"
 # Figures that do not record a version were made before 1.5.1.
 LEGACY_ANALYSIS_VERSION = "1.5.0"
@@ -214,17 +213,6 @@ def detects_ordinal(version: str = ANALYSIS_VERSION) -> bool:
     Figures made earlier keep the tests they were drawn with.
     """
     return version not in _BEFORE_ORDINAL
-
-
-def ratio_tests(version: str = ANALYSIS_VERSION) -> bool:
-    """Whether paired WB data are tested as log ratios under *version*.
-
-    From 1.8 a paired WB analysis (each row one experiment) divides each row
-    by its own control and tests the log of the ratios, paired by row: the
-    ratio paired t-test, or repeated-measures ANOVA on the logs. Figures made
-    earlier keep the plain paired tests on fold change over the control mean.
-    """
-    return version not in _BEFORE_ORDINAL and version != "1.6"
 
 
 def posthoc_choices(
@@ -465,8 +453,12 @@ class PrismConfig:
     preset_input_format: str = "delta_ct"  # qPCR: "delta_ct" or "raw_ct"
     preset_reference_gene: str = ""  # qPCR: which gene is the reference
     preset_qpcr_error_space: QPCRErrorSpace = QPCRErrorSpace.LOG  # qPCR: err space
-    # WB with Paired on (from 1.8): divide each row by its own control, or by
-    # the mean of the controls. The tests are the same either way.
+    # WB, from 1.8: each row is one membrane, that is one experiment. The ratios
+    # are tested on the log scale, matched by membrane (see membrane_rows).
+    # This is not ``paired``, which means the same as for any other data.
+    preset_wb_membranes: bool = False
+    # Then divide each row by its own control, or by the mean of the controls.
+    # The tests are the same either way.
     preset_wb_normalize: WBNormalize = WBNormalize.EACH_ROW
     preset_blank_group: str = ""  # CCK-8: blank column name
     preset_readout: ViabilityReadout = ViabilityReadout.VIABILITY
@@ -542,6 +534,7 @@ class PrismConfig:
             "preset_reference_protein",
             "preset_reference_gene",
             "preset_qpcr_error_space",
+            "preset_wb_membranes",
             "preset_wb_normalize",
             "preset_input_format",
             "preset_blank_group",
@@ -621,6 +614,7 @@ class PrismConfig:
                 "preset_has_reference",
                 "preset_reference_protein",
                 "preset_reference_gene",
+                "preset_wb_membranes",
                 "preset_wb_normalize",
                 "preset_input_format",
                 "preset_blank_group",
@@ -648,6 +642,15 @@ class PrismConfig:
         if "figure_style" not in raw:
             _theme_from_before_1_6(kwargs)
         return cls(**kwargs)
+
+
+def membrane_rows(config: PrismConfig) -> bool:
+    """Whether this is a Western blot with one membrane (experiment) per row.
+
+    Its ratios are tested on the log scale, matched by row: the ratio paired
+    t-test, or repeated-measures ANOVA on the logs.
+    """
+    return config.experiment_preset is ExperimentPreset.WB and config.preset_wb_membranes
 
 
 # Palettes the settings window offers from 1.6.

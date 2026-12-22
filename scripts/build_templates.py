@@ -455,20 +455,21 @@ def _sheets() -> list[Sheet]:
 
     )
     wb_paired = Block(
-        "One membrane = one experiment (paired)",
+        "One membrane = one experiment",
         [
             "Row 1 of Target and row 1 of GAPDH = membrane 1, and so on.",
-            "1. Select → Western Blot → Statistics: tick Paired → OK.",
+            "1. Select → Western Blot: tick Each row is one membrane → OK.",
             "Each membrane is divided by its own Control (= 1), and the",
-            "ratios are tested on the log scale, paired by membrane.",
-            "2. Without Paired nothing is significant: the membranes",
+            "ratios are tested on the log scale, matched by membrane.",
+            "2. Without it nothing is significant: the membranes",
             "differ more from each other than the drugs do.",
         ],
         ["Protein", "Control", "Drug_A", "Drug_B", "Drug_A+B"], WB_PAIRED,
         new=True,
         preset="wb",
         expected=[
-            ({"paired": True}, "Repeated-measures ANOVA (Geisser-Greenhouse) + Holm"),
+            ({"preset_wb_membranes": True},
+             "Repeated-measures ANOVA (Geisser-Greenhouse) + Holm"),
             ({}, "One-way ANOVA + Dunnett"),
         ],
     )
@@ -900,9 +901,9 @@ def _start_here(ws) -> None:
         ("Letters", "Statistics",
          "a, b, ab above each group instead of brackets.",
          "每组上方标 a、b、ab，代替连线。"),
-        ("Paired Western blot", "WB",
-         "One membrane = one experiment: ratios are tested on the log scale, paired by membrane.",
-         "一张膜一次实验：按膜配对，在对数上检验比值。"),
+        ("One membrane = one experiment", "WB",
+         "Tick Each row is one membrane: ratios are tested on the log scale, matched by membrane.",
+         "一张膜一次实验：勾选 Each row is one membrane，按膜配对，在对数上检验比值。"),
         ("BCA and Protocols", "BCA",
          "Protein assay to a loading table; a lab's settings are saved and shared as a file.",
          "BCA 蛋白定量直接出上样表；课题组的设置可以存成方案文件分享。"),

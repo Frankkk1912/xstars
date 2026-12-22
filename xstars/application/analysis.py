@@ -26,7 +26,7 @@ from ..config import (
     ViabilityReadout,
     WBNormalize,
     keeps_zero_standards,
-    ratio_tests,
+    membrane_rows,
 )
 from ..control import is_control_name
 from ..data_handler import DataHandler
@@ -336,14 +336,9 @@ def fill_preset_groups(config: PrismConfig, groups: list[str]) -> None:
 def wb_each_row(config: PrismConfig) -> bool:
     """Whether WB fold changes divide each row by its own control.
 
-    From 1.8, for paired data (each row one experiment) unless the user
-    chose the mean of the controls.
+    With one membrane per row, unless the user chose the mean of the controls.
     """
-    return (
-        config.paired
-        and ratio_tests(config.analysis_version)
-        and config.preset_wb_normalize is WBNormalize.EACH_ROW
-    )
+    return membrane_rows(config) and config.preset_wb_normalize is WBNormalize.EACH_ROW
 
 
 def build_preset_options(

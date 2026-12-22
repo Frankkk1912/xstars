@@ -986,24 +986,47 @@ def test_reset_turns_the_grouped_chart_off(selection_dialog):
     assert dialog._swap_check.instate(["disabled"])
 
 
-def test_paired_wb_offers_what_each_row_is_divided_by(selection_dialog):
-    """Paired WB rows are experiments: each row's control = 1, or the mean of the controls."""
+def test_one_membrane_per_row_is_a_choice_of_its_own(selection_dialog):
+    """Not Paired: it locks Paired off, names its test and says what rows are divided by."""
     dialog = selection_dialog
     select_groups(dialog, ["Con", "siRNA"], wells=3)
     dialog._exp_var.set(dialog._exp_label_map["wb"])
     dialog._on_preset_change()
-    assert not dialog._wb_normalize_frame.winfo_ismapped()
     dialog._paired_var.set(True)
-    dialog._on_paired_toggle()
-    dialog._root.update_idletasks()
+    dialog._on_paired_toggle()  # WB + Paired: the plain paired test, nothing else
+    assert dialog._method_labels[StatsMethod.AUTO] == "Auto (Paired t-test)"
+    assert dialog._wb_normalize_frame.winfo_manager() == ""
+
+    dialog._wb_membranes_check.invoke()
+    assert not dialog._paired_var.get() and dialog._paired_check.instate(["disabled"])
     assert dialog._wb_normalize_frame.winfo_manager() == "pack"
     assert dialog._method_labels[StatsMethod.AUTO] == "Auto (Ratio paired t-test)"
     assert dialog._wb_normalize_var.get() == WBNormalize.EACH_ROW.value
-    dialog._paired_var.set(False)
-    dialog._on_paired_toggle()
-    assert dialog._wb_normalize_frame.winfo_manager() == ""
-    dialog._paired_var.set(True)
-    dialog._on_paired_toggle()
+
+    # Another preset has no membranes; coming back keeps the choice
+    dialog._exp_var.set(dialog._exp_label_map["qpcr"])
+    dialog._on_preset_change()
+    assert dialog._paired_check.instate(["!disabled"])
+    assert dialog._method_labels[StatsMethod.AUTO] == "Auto (Unpaired t-test)"
+    dialog._exp_var.set(dialog._exp_label_map["wb"])
+    dialog._on_preset_change()
+    assert dialog._method_labels[StatsMethod.AUTO] == "Auto (Ratio paired t-test)"
+
     dialog._wb_normalize_var.set(WBNormalize.CONTROL_MEAN.value)
     result = submit(dialog)
-    assert result.paired and result.preset_wb_normalize is WBNormalize.CONTROL_MEAN
+    assert result.preset_wb_membranes and not result.paired
+    assert result.preset_wb_normalize is WBNormalize.CONTROL_MEAN
+
+
+def test_unticking_membranes_gives_paired_back(selection_dialog):
+    dialog = selection_dialog
+    select_groups(dialog, ["Con", "A", "B"], wells=3)
+    dialog._exp_var.set(dialog._exp_label_map["wb"])
+    dialog._on_preset_change()
+    dialog._wb_membranes_check.invoke()
+    assert dialog._posthoc_var.get() == "Holm"  # matched rows
+    dialog._wb_membranes_check.invoke()
+    assert dialog._paired_check.instate(["!disabled"])
+    assert dialog._wb_normalize_frame.winfo_manager() == ""
+    assert dialog._method_labels[StatsMethod.AUTO] == "Auto (One-way ANOVA)"
+    assert not submit(dialog).preset_wb_membranes
