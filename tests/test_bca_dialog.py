@@ -201,7 +201,7 @@ def test_settings_scroll_on_a_short_screen(dialog, monkeypatch):
 # -- the Protocols window ---------------------------------------------------------
 
 
-def test_manage_opens_from_the_list_and_returns_the_choice(dialog, tmp_path):
+def test_manage_opens_from_the_list_and_an_import_is_chosen(dialog, tmp_path):
     path = protocol_file.write(_protocol("Lab 7", buffer_strength=4), tmp_path / "lab7.json")
     _choose(dialog, MANAGE)
     assert dialog._protocol_var.get() == "Lab 3"  # not "Manage protocols…"
@@ -218,6 +218,22 @@ def test_closing_the_manager_keeps_edits_of_the_same_protocol(dialog):
     dialog._use_settings(LoadingProtocol(total_volume=50))
     dialog._on_manage()
     dialog._manager._on_done()
+    assert dialog.current().settings.total_volume == 50
+
+
+def test_looking_copying_and_deleting_keep_the_choice_and_edits(dialog):
+    protocol_file.keep(_protocol("Other"))
+    dialog._use_settings(LoadingProtocol(total_volume=50))
+    dialog._on_manage()
+    manager = dialog._manager
+    _select(manager, BUILTIN)
+    manager._on_duplicate()
+    _select(manager, "Other")
+    manager._on_delete()
+    assert manager.selected().name == "Lab 3"
+    _select(manager, BUILTIN)
+    manager._on_done()
+    assert dialog.current().name == "Lab 3 (changed)"
     assert dialog.current().settings.total_volume == 50
 
 

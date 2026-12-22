@@ -44,7 +44,9 @@ def details(protocol: ProtocolFile) -> str:
 
 class ProtocolsDialog:
     """The window. With *parent* it opens over that window; *on_close* gets the
-    name of the protocol selected last. Without, :meth:`show` runs it alone."""
+    name of the protocol imported last, or "": looking around, copying and
+    deleting never change which protocol the tool uses. Without *parent*,
+    :meth:`show` runs it alone."""
 
     def __init__(
         self, parent: tk.Misc | None = None, *, chosen: str = "",
@@ -52,7 +54,8 @@ class ProtocolsDialog:
     ) -> None:
         self.parent = parent
         self.on_close = on_close
-        self._chosen = chosen
+        self._chosen = chosen  # the one the tool uses
+        self._imported = ""
         self._items: dict[str, ProtocolFile] = {}  # tree item -> protocol
         if parent is not None:
             self.window: tk.Misc = tk.Toplevel(parent)
@@ -166,13 +169,14 @@ class ProtocolsDialog:
     def _error(self, title: str, message: str) -> None:
         messagebox.showerror(title, message, parent=self.window)
 
-    def _keep(self, protocol: ProtocolFile) -> None:
+    def _keep(self, protocol: ProtocolFile) -> bool:
         try:
             protocol_file.keep(protocol)
         except (OSError, ValueError) as exc:
             self._error("Protocols", f"Could not save the protocol: {exc}")
-            return
+            return False
         self._load(protocol.name)
+        return True
 
     def _on_import(self) -> None:
         path = filedialog.askopenfilename(
@@ -217,7 +221,8 @@ class ProtocolsDialog:
             f"{protocol.name}\n{details(protocol)}{skipped}{note}\n\nAdd it to your protocols?",
             parent=self.window,
         ):
-            self._keep(replace(protocol, skipped=[]))
+            if self._keep(replace(protocol, skipped=[])):
+                self._imported = protocol.name
 
     def _on_export(self) -> None:
         protocol = self.selected()
@@ -260,13 +265,12 @@ class ProtocolsDialog:
             protocol_file.remove(protocol)
         except OSError as exc:
             self._error("Delete protocol", f"Could not delete the protocol: {exc}")
-        self._load()
+        self._load(self._chosen)
 
     def _on_done(self) -> None:
-        protocol = self.selected()
         if self.parent is None:
             self.window.destroy()
         else:
             close_modal(self.window, self.parent)
         if self.on_close is not None:
-            self.on_close(protocol.name if protocol else "")
+            self.on_close(self._imported)
