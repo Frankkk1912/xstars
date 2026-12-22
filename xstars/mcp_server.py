@@ -86,7 +86,8 @@ STATISTICS_OPTIONS = (
 PRESET_OPTIONS = (
     "preset_control_group", "preset_has_reference", "preset_reference_protein",
     "preset_reference_gene", "preset_input_format", "preset_blank_group", "preset_readout",
-    "preset_dose_figure", "preset_fit_ic50", "preset_elisa_fit_method", "preset_wb_normalize",
+    "preset_dose_figure", "preset_fit_ic50", "preset_elisa_fit_method", "preset_wb_matched",
+    "preset_wb_normalize",
     "preset_max_group", "preset_count_readout",
 )
 # Recorded by the server from the file it reads; an agent does not set them.
@@ -117,7 +118,8 @@ two-group calls: that is repeated t-testing without correction.
 - Leave `stats_method` and `posthoc` on auto unless the user planned a different test before seeing \
 the data. Never switch tests after seeing P values. A test you set is marked "User" in the result.
 - Paired data (same animal, same batch or same experiment day across groups) needs `paired: true`; \
-ask the user when the design is unclear.
+ask the user when the design is unclear. For a Western blot whose rows are \
+independent experiments set `preset_wb_matched: true` instead.
 - Report what the result says: the test name, the exact P values, n per group and any warnings. \
 Pass on every warning to the user; do not hide them.
 - Use the Methods paragraph and legend line as given, or keep their facts if you reword them.
@@ -580,10 +582,12 @@ _PRESETS = {
                  "of rows per protein with the reference protein (loading control) last, and "
                  "replicate k of every protein on the k-th row of its block. Each target is "
                  "divided by the reference in the matching row, then by the control mean. "
-                 "With paired true (each row one experiment, e.g. one membrane each) every row "
-                 "is divided by its own control instead (preset_wb_normalize each_row, or "
-                 "control_mean) and the tests run on log ratios paired by row (ratio paired "
-                 "t-test, repeated-measures ANOVA on logs). "
+                 "When each row is one independent experiment (a membrane, or one pass of "
+                 "the lanes on it; the reference may be on another membrane), set "
+                 "preset_wb_matched true: every row is divided by its own control instead "
+                 "(preset_wb_normalize each_row, or control_mean) and the tests run on log "
+                 "ratios matched by row (ratio paired t-test, repeated-measures ANOVA on "
+                 "logs). paired is not needed for that. "
                  "Without a name column the table is plain intensities per group.",
         "example": [["Label", "Control", "siRNA"], ["p-AKT", 15230.5, 8120.25],
                     ["p-AKT", 14810.0, 7905.5], ["p-AKT", 15502.25, 8344.0],
@@ -670,6 +674,7 @@ _OPTION_HELP: dict[str, Any] = {
     "preset_control_group": "the control group of a preset; guessed from names when empty",
     "preset_has_reference": "WB: divide targets by a reference protein",
     "preset_reference_protein": "WB labeled: which protein is the reference (default: last)",
+    "preset_wb_matched": "WB: true when each row is one independent experiment, false when the replicates are independent samples",
     "preset_wb_normalize": _choices(WBNormalize),
     "preset_reference_gene": "qPCR labeled: which gene is the reference (default: last)",
     "preset_input_format": ["raw_ct", "delta_ct"],

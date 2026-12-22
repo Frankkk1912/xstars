@@ -85,12 +85,12 @@ def test_kidney_is_the_tissue_without_a_difference():
     assert grouped.effects[-1].p < 0.05  # the interaction
 
 
-def test_paired_membranes_find_what_unpaired_ones_miss():
-    table = _table(_example("WB", "One membrane"))
-    paired = api.analyze(table, "wb", paired=True, plot=False).stats
-    unpaired = api.analyze(table, "wb", plot=False).stats
-    assert all(pair.p_value < 0.05 for pair in paired.pairs)
-    assert all(pair.p_value > 0.05 for pair in unpaired.pairs)
+def test_matched_experiments_find_what_independent_samples_miss():
+    table = _table(_example("WB", "One experiment"))
+    matched = api.analyze(table, "wb", preset_wb_matched=True, plot=False).stats
+    plain = api.analyze(table, "wb", plot=False).stats
+    assert all(pair.p_value < 0.05 for pair in matched.pairs)
+    assert all(pair.p_value > 0.05 for pair in plain.pairs)
 
 
 def test_every_sheet_is_in_the_guide():

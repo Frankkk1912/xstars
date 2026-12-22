@@ -79,7 +79,7 @@ def method_labels(
 
     Paired tests work on the differences, so one parametric choice is enough
     (stored as WELCH). *ordinal*: Auto runs the rank test. *log_ratios*:
-    paired WB data, tested as log ratios (the ratio paired t-test).
+    WB with one experiment per row, tested as log ratios (the ratio paired t-test).
     """
     many = groups != 2
     if paired:
@@ -774,19 +774,29 @@ class SettingsDialog:
         self._wb_reference_row, self._wb_reference_var, self._wb_reference_combo = (
             self._reference_row(ttk, self._wb_frame, self.config.preset_reference_protein)
         )
-        # Paired (each row one experiment): what each row is divided by
+        # What the rows are (from 1.8). For WB this replaces Paired.
+        self._wb_matched_var = tk.BooleanVar(value=self.config.preset_wb_matched)
+        ttk.Label(self._wb_frame, text="Replicates are:").pack(anchor="w", padx=8, pady=(6, 0))
+        self._wb_design_radios = []
+        for text, matched in (("Independent samples", False), ("One experiment per row", True)):
+            radio = ttk.Radiobutton(
+                self._wb_frame, text=text, value=matched,
+                variable=self._wb_matched_var, command=self._on_wb_matched_toggle,
+            )
+            radio.pack(anchor="w", padx=(16, 8), pady=(2, 0))
+            self._wb_design_radios.append(radio)
         self._wb_normalize_frame = ttk.Frame(self._wb_frame)
-        ttk.Label(self._wb_normalize_frame, text="Divide each row by:").pack(anchor="w", padx=8)
+        ttk.Label(self._wb_normalize_frame, text="Divide each row by:").pack(anchor="w", padx=(32, 8))
         self._wb_normalize_var = tk.StringVar(value=self.config.preset_wb_normalize.value)
         ttk.Radiobutton(
             self._wb_normalize_frame, text="Its own control (control = 1)",
             variable=self._wb_normalize_var, value=WBNormalize.EACH_ROW.value,
-        ).pack(anchor="w", padx=16)
+        ).pack(anchor="w", padx=(40, 16))
         ttk.Radiobutton(
             self._wb_normalize_frame,
             text="The mean of the controls",
             variable=self._wb_normalize_var, value=WBNormalize.CONTROL_MEAN.value,
-        ).pack(anchor="w", padx=16)
+        ).pack(anchor="w", padx=(40, 16))
 
         # -- qPCR sub-frame --
         self._qpcr_frame = ttk.Frame(exp_frame)
@@ -1202,7 +1212,10 @@ class SettingsDialog:
         self._sync_test_choices()
 
     def _on_paired_toggle(self) -> None:
-        self._sync_wb_normalize()
+        self._sync_test_choices()
+
+    def _on_wb_matched_toggle(self) -> None:
+        self._sync_wb_matched()
         self._sync_test_choices()
 
     def _sync_paired_check(self) -> None:
@@ -1211,7 +1224,7 @@ class SettingsDialog:
         else:
             self._paired_check.grid_remove()
             self._paired_var.set(False)
-        self._sync_wb_normalize()
+        self._sync_wb_matched()
 
     def _apply_data(self, summary: SelectionSummary) -> None:
         had_data = bool(self.group_names)
@@ -1341,12 +1354,31 @@ class SettingsDialog:
             return "none"
         return getattr(self, "_exp_value_map", {}).get(exp_var.get(), "none")
 
-    def _sync_wb_normalize(self) -> None:
-        """The WB "divide by" choice shows only for paired data."""
+    def _wb_matched(self) -> bool:
+        """Whether this is a Western blot with one experiment per row."""
+        variable = getattr(self, "_wb_matched_var", None)  # None: widgets not built yet
+        return variable is not None and bool(variable.get()) and self._preset_value() == "wb"
+
+    def _paired(self) -> bool:
+        """Paired as it applies: a Western blot has "Replicates are" instead."""
+        return bool(self._paired_var.get()) and self._preset_value() != "wb"
+
+    def _sync_wb_matched(self) -> None:
+        """For WB the rows are matched by "Replicates are", not by Paired; the
+        "divide by" choice shows only with one experiment per row."""
         if not hasattr(self, "_wb_normalize_frame"):
             return
-        if self._paired_var.get():
-            self._wb_normalize_frame.pack(fill="x", pady=(4, 0))
+        two_way = self._grouped() and self._grouped_mode() is GroupedStats.TWO_WAY
+        if two_way:  # for unpaired data only
+            self._wb_matched_var.set(False)
+        self._wb_design_radios[1].configure(state="disabled" if two_way else "normal")
+        matched = self._wb_matched()
+        if self._preset_value() == "wb":
+            self._paired_check.grid_remove()
+        elif len(self.group_names) >= 2:
+            self._paired_check.grid()
+        if matched:
+            self._wb_normalize_frame.pack(fill="x", pady=(2, 0))
         else:
             self._wb_normalize_frame.pack_forget()
 
@@ -1367,7 +1399,7 @@ class SettingsDialog:
             self._elisa_frame.pack(fill="x", pady=4)
         elif val in simple:
             simple[val].pack(fill="x", pady=4)
-        self._sync_wb_normalize()
+        self._sync_wb_matched()
         self._sync_test_choices()
         self._sync_error_space(val)
         self._sync_cck8()
@@ -1444,7 +1476,7 @@ class SettingsDialog:
         if two_way:
             self._paired_var.set(False)
         self._paired_check.configure(state="disabled" if two_way else "normal")
-        self._sync_wb_normalize()
+        self._sync_wb_matched()
         choices = ["All pairwise", *self._series_names()]
         self._control_combo.configure(values=choices)
         if self._control_combo.get() not in choices:
@@ -1492,10 +1524,10 @@ class SettingsDialog:
     def _current_method_labels(self) -> dict[StatsMethod, str]:
         if self._grouped() and self._grouped_mode() is GroupedStats.TWO_WAY:
             return {StatsMethod.AUTO: "Two-way ANOVA"}  # the only test of this design
-        paired = bool(self._paired_var.get())
+        matched = self._wb_matched()
         return method_labels(
-            paired, len(self.group_names), self._auto_ordinal(),
-            log_ratios=paired and self._preset_value() == "wb",
+            matched or self._paired(), len(self.group_names),
+            self._auto_ordinal(), log_ratios=matched,
         )
 
     def _label_for(self, method: StatsMethod) -> str:
@@ -1537,7 +1569,7 @@ class SettingsDialog:
             return posthoc_choices(StatsMethod.EQUAL_VARIANCE, False, vs_control)
         return posthoc_choices(
             self._selected_method(),
-            bool(self._paired_var.get()),
+            self._wb_matched() or self._paired(),
             vs_control,
             ordinal=self._auto_ordinal(),
         )
@@ -1746,8 +1778,9 @@ class SettingsDialog:
         self._update_bracket_summary()
         self._eb_var.set(defaults.error_bar.value)
         self._paired_var.set(defaults.paired)
+        self._wb_matched_var.set(defaults.preset_wb_matched)
         self._wb_normalize_var.set(defaults.preset_wb_normalize.value)
-        self._sync_wb_normalize()
+        self._sync_wb_matched()
         self._data_type_var.set(DATA_TYPE_LABELS[defaults.data_type])
         self._method_var.set(self._method_labels[StatsMethod.AUTO])
         self._posthoc_picked = False
@@ -1796,8 +1829,10 @@ class SettingsDialog:
         preset_fit_ic50 = False
         preset_dose_box = False
         preset_qpcr_error_space = QPCRErrorSpace.LINEAR
+        preset_wb_matched = False
         preset_wb_normalize = WBNormalize.EACH_ROW
         if exp_val == "wb":
+            preset_wb_matched = self._wb_matched()
             preset_wb_normalize = WBNormalize(self._wb_normalize_var.get())
             preset_control = self._wb_control_var.get()
             preset_has_ref = self._wb_ref_var.get()
@@ -1846,7 +1881,7 @@ class SettingsDialog:
             fig_width=self.config.fig_width,
             fig_height=self.config.fig_height,
             error_bar=ErrorBarType(self._eb_var.get()),
-            paired=self._paired_var.get(),
+            paired=self._paired(),
             stats_method=self._selected_method(),
             data_type=self._selected_data_type(),
             posthoc=self._selected_posthoc(),
@@ -1886,6 +1921,7 @@ class SettingsDialog:
             preset_reference_gene=preset_reference_gene,
             preset_input_format=preset_input_fmt,
             preset_qpcr_error_space=preset_qpcr_error_space,
+            preset_wb_matched=preset_wb_matched,
             preset_wb_normalize=preset_wb_normalize,
             preset_blank_group=preset_blank,
             preset_readout=preset_readout,
