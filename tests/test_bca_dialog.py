@@ -214,6 +214,18 @@ def test_manage_opens_from_the_list_and_an_import_is_chosen(dialog, tmp_path):
     assert dialog.current().settings.buffer_strength == 4
 
 
+@pytest.mark.parametrize("name", ["Other", BUILTIN])
+def test_importing_a_protocol_that_is_already_here_chooses_it(dialog, messages, tmp_path, name):
+    protocol_file.keep(_protocol("Other", total_volume=60))
+    there = next(p for p in protocol_file.available() if p.name == name)
+    path = protocol_file.write(there, tmp_path / "again.json")
+    dialog._on_manage()
+    dialog._manager.import_file(path)
+    assert messages[-1][0] == "showinfo"
+    dialog._manager._on_done()
+    assert dialog._protocol_var.get() == name
+
+
 def test_closing_the_manager_keeps_edits_of_the_same_protocol(dialog):
     dialog._use_settings(LoadingProtocol(total_volume=50))
     dialog._on_manage()

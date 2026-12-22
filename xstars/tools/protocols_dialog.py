@@ -196,17 +196,12 @@ class ProtocolsDialog:
         there = {p.name: p for p in protocol_file.available(protocol.kind)}
         same = there.get(protocol.name)
         if same is not None and same.payload() == protocol.payload():
-            messagebox.showinfo(
-                "Import protocol", f"You already have '{protocol.name}'.", parent=self.window)
-            self._load(protocol.name)
+            self._already_here(protocol, f"You already have '{protocol.name}'.")
             return
         note = ""
         if protocol.name in {p.name for p in protocol_file.builtin(protocol.kind)}:
             if same is not None and same.code() == protocol.code():
-                messagebox.showinfo(
-                    "Import protocol", f"'{protocol.name}' comes with XSTARS.",
-                    parent=self.window)
-                self._load(protocol.name)
+                self._already_here(protocol, f"'{protocol.name}' comes with XSTARS.")
                 return
             # Never let a file stand in for the built-in protocol.
             protocol = replace(protocol, name=protocol_file.free_name(protocol.name, set(there)))
@@ -223,6 +218,12 @@ class ProtocolsDialog:
         ):
             if self._keep(replace(protocol, skipped=[])):
                 self._imported = protocol.name
+
+    def _already_here(self, protocol: ProtocolFile, message: str) -> None:
+        """Nothing to add, but importing it still chooses it."""
+        messagebox.showinfo("Import protocol", message, parent=self.window)
+        self._load(protocol.name)
+        self._imported = protocol.name
 
     def _on_export(self) -> None:
         protocol = self.selected()
