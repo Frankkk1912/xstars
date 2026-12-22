@@ -21,11 +21,11 @@ The rank tests (Mann-Whitney, Wilcoxon, Kruskal-Wallis, Friedman) give an
 exact P value where GraphPad Prism does, ties included (see exact.py), and
 the summary says whether the P value is exact.
 
-From 1.8 paired Western blot data (each row one experiment) are tested as
-log ratios, paired by row: GraphPad Prism's ratio paired t-test for two
+From 1.8 a Western blot with one experiment per row is tested as
+log ratios, matched by row: GraphPad Prism's ratio paired t-test for two
 groups, repeated-measures ANOVA on the logs for more. Dividing a row by its
 own control, or every row by the mean of the controls, then gives the same
-P values (see config.ratio_tests).
+P values (see config.matched_wb_rows).
 """
 
 from __future__ import annotations
@@ -45,15 +45,14 @@ from .config import (
     POSTHOC_LABELS,
     ComparisonMode,
     DataType,
-    ExperimentPreset,
     PostHoc,
     PrismConfig,
     StatsMethod,
     auto_method,
     detects_ordinal,
     exact_rank_tests,
+    matched_wb_rows,
     posthoc_choices,
-    ratio_tests,
 )
 from .control import find_control_group
 from .letters import compact_letters, means_order
@@ -137,7 +136,7 @@ class StatsResult:
     # Added in 1.8: a grouped chart's statistics (xstars.two_way.GroupedResult).
     # Its comparisons belong to clusters, so ``pairs`` is empty then.
     grouped: Any = None
-    # Added in 1.8: paired WB data tested as log ratios (ratio paired t-test)
+    # Added in 1.8: WB with one experiment per row, tested as log ratios
     log_ratios: bool = False
 
     def to_dataframe(self) -> pd.DataFrame:
@@ -338,7 +337,8 @@ class StatsEngine:
             raise ValueError("Need at least 2 groups for comparison.")
 
         control = resolve_control(cfg, names)
-        paired = cfg.paired
+        experiments = matched_wb_rows(cfg)  # one experiment per row: matched by row
+        paired = cfg.paired or experiments
 
         excluded = 0
         if paired:
@@ -348,6 +348,8 @@ class StatsEngine:
             values = values[complete]
             if len(values) < 2:
                 raise ValueError(
+                    "One experiment per row needs at least 2 rows with a value in every group."
+                    if experiments else
                     "Paired analysis needs at least 2 rows with a value in every group."
                 )
             arrays = [values[:, j] for j in range(k)]
@@ -403,7 +405,7 @@ class StatsEngine:
             result.method = test_name
             result.auto_method = _two_group_name(paired, auto, log_ratios)
             path = (
-                f"2 groups{', paired' if paired else ''}{_ordinal_tag(ordinal)}"
+                f"2 groups{_design_tag(paired, experiments)}{_ordinal_tag(ordinal)}"
                 f"{_log_tag(log_ratios)} → {test_name}"
             )
         else:
@@ -420,7 +422,7 @@ class StatsEngine:
             )
             target = f" vs {control}" if control is not None else ""
             path = (
-                f"{k} groups{', paired' if paired else ''}{_ordinal_tag(ordinal)}"
+                f"{k} groups{_design_tag(paired, experiments)}{_ordinal_tag(ordinal)}"
                 f"{_log_tag(log_ratios)} → {omnibus} → {label}{target}"
             )
 
@@ -443,12 +445,7 @@ class StatsEngine:
         return result
 
     def _log_ratios(self, paired: bool) -> bool:
-        cfg = self.config
-        return (
-            paired
-            and cfg.experiment_preset is ExperimentPreset.WB
-            and ratio_tests(cfg.analysis_version)
-        )
+        return paired and matched_wb_rows(self.config)
 
     # ------------------------------------------------------------------
     # Choices
@@ -727,12 +724,12 @@ class StatsEngine:
         if result.p_exact is not None:
             rows.append(["P value", _P_KIND[(k > 2, result.p_exact)]])
         if result.log_ratios:
-            rows.append(["Scale", "Log of the ratios, paired by row (each row one experiment)"])
+            rows.append(["Scale", LOG_SCALE_NOTE])
         if result.paired_rows is not None:
             used = f"{result.paired_rows} used"
             if result.excluded_rows:
                 used += f", {result.excluded_rows} with a missing value left out"
-            rows.append(["Paired rows", used])
+            rows.append(["Experiments" if result.log_ratios else "Paired rows", used])
         if result.sphericity_epsilon is not None:
             rows.append(["Geisser-Greenhouse epsilon", f"{result.sphericity_epsilon:.3f}"])
         rows.append([
@@ -783,6 +780,14 @@ def _ordinal_tag(ordinal: bool) -> str:
     return ", ordinal" if ordinal else ""
 
 
+def _design_tag(paired: bool, experiments: bool) -> str:
+    return ", one experiment per row" if experiments else ", paired" if paired else ""
+
+
+# How the result table names the scale when each row is one experiment
+LOG_SCALE_NOTE = "Log of the ratios, matched by row (each row one experiment)"
+
+
 def _log_tag(log_ratios: bool) -> str:
     return ", log ratios" if log_ratios else ""
 
@@ -793,8 +798,8 @@ def _logs(names: Sequence[str], arrays: list[np.ndarray]) -> list[np.ndarray]:
         bad = values[~(values > 0)]
         if bad.size:
             raise ValueError(
-                f"{name} has a value of {bad[0]:g}. Paired Western blot data are tested "
-                "as log ratios, so every value must be greater than 0."
+                f"{name} has a value of {bad[0]:g}. Ratios are tested "
+                "on the log scale, so every value must be greater than 0."
             )
     return [np.log(values) for values in arrays]
 

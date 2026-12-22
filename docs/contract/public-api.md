@@ -65,7 +65,9 @@ Option names promised in 1.x:
   `preset_blank_group`, `preset_readout`, `preset_dose_figure`,
   `preset_fit_ic50`, `preset_elisa_fit_method`; from 1.8 `preset_max_group`
   (LDH maximum release column) and `preset_count_readout` (`"count"`,
-  `"relative"`, `"closure"`)
+  `"relative"`, `"closure"`), and for WB `preset_wb_matched` (each row is one
+  experiment, tested on the log of the ratios) with `preset_wb_normalize`
+  (`"each_row"`, `"control_mean"`)
 - Figure: `chart_type`, `error_bar`, `title`, `x_label`, `y_label`,
   `figure_style`, `figure_size`, `frame`, `journal_palette`, `show_ns`,
   `bracket_feet`, `annotation_format`, `hidden_comparisons`

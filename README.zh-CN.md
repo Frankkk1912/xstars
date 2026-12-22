@@ -85,14 +85,14 @@
 | GraphPad Prism 11.2，双因素 ANOVA（1.8 起） | 624 项平方和、F、t、P 值和行均值 | 全部一致 |
 | R 4.3（car、emmeans、multcompView），双因素 ANOVA | 765 项平方和、F、p 值和字母 | 全部一致 |
 | R 4.3（multcompView），字母标记 | 312 种显著性组合 | 全部一致 |
-| GraphPad Prism 11.2，配对 Western blot 比值（1.8 起） | 98 项 t、F、epsilon 和 P 值（49 项，两种归一化各核一次） | 全部一致 |
-| R 4.3（car），配对 Western blot 比值 | 82 项 t、F、epsilon、P 值和 Friedman 统计量（41 项，两种归一化各核一次） | 全部一致 |
+| GraphPad Prism 11.2，按实验配对的 Western blot 比值（1.8 起） | 98 项 t、F、epsilon 和 P 值（49 项，两种归一化各核一次） | 全部一致 |
+| R 4.3（car），按实验配对的 Western blot 比值 | 82 项 t、F、epsilon、P 值和 Friedman 统计量（41 项，两种归一化各核一次） | 全部一致 |
 
 - **对照范围：** Welch t 检验、Student t 检验和配对 t 检验；Mann-Whitney 和 Wilcoxon；Welch ANOVA 加 Games-Howell 或 Dunnett T3；单因素 ANOVA 加 Tukey、Dunnett、Holm-Šídák 或 Bonferroni；Kruskal-Wallis 加 Dunn；重复测量 ANOVA（Geisser-Greenhouse）加配对 t 检验；Friedman 加 Dunn。
 - **精确 p 值：** 与 Prism 一样，小样本的 Mann-Whitney、Wilcoxon、Kruskal-Wallis 和 Friedman 计算精确 p 值（有结也算），样本量上限与 Prism 相同，结果中注明 p 值是精确的还是近似的。
 - **实验预设：** CCK-8 的 IC50 曲线和 ELISA 的 4PL 标准曲线（含 0 标准品）与 Prism 的差别在 2e-8 以内，IC50 的 95% CI（profile likelihood，Prism 的默认区间）在 1e-12 以内。XSTARS 同时给出曲线穿过 50 % 的浓度（Prism 的 absolute IC50）和曲线中点（Prism 常用的 relative IC50）（[validation/curves](validation/curves/README.md)）。倍数变化和 ΔΔCt 有测试覆盖。
 - **双因素 ANOVA（1.8 起）：** Type III 平方和、每簇内用合并误差做的比较（Tukey、Dunnett、Holm-Šídák、Bonferroni）、按估计边际均值做的簇间比较，以及两套字母，在平衡和不平衡设计上都与 R 一致（[validation/twoway](validation/twoway/README.md)、[validation/letters](validation/letters/README.md)）。GraphPad Prism 11.2 在同样的数据上给出相同的方差分析表、比较结果和行均值。只有两列时每簇只有一个比较，XSTARS 把所有簇的比较当作一个族一起校正（Šídák），与 Prism 的做法相同（[详见](validation/twoway/README.md#against-graphpad-prism)）。
-- **配对 Western blot（1.8 起）：** 一张膜一个实验时，比值配对 t 检验、对数比值上的重复测量 ANOVA 以及与对照的比较，无论每行除以本行对照还是除以对照均值，都与 Prism 和 R 一致。包括 a b c d 跑在 3 张膜上（膜数少于组数）的情况：R 的 car 给不出 Geisser-Greenhouse 校正，Prism 能给，结果相同（[validation/wbratio](validation/wbratio/README.md)）。
+- **Western blot，每行一次实验（1.8 起）：** 选 **One experiment per row** 时，比值配对 t 检验、对数比值上的重复测量 ANOVA 以及与对照的比较，无论每行除以本行对照还是除以对照均值，都与 Prism 和 R 一致。包括 a b c d 跑在 3 张膜上（膜数少于组数）的情况：R 的 car 给不出 Geisser-Greenhouse 校正，Prism 能给，结果相同（[validation/wbratio](validation/wbratio/README.md)）。
 - **自行复核：** 数据、脚本、R 和 Prism 的输出以及容差见 [validation/stats](validation/stats/README.md) 和 [validation/curves](validation/curves/README.md)；测试套件会重新运行全部对照。
 
 ---
@@ -116,7 +116,7 @@
 | --- | --- | --- |
 | 非配对 | 非配对 t 检验 | 单因素 ANOVA + Tukey（两两比较）或 Dunnett（与对照组比较） |
 | 配对 | 配对 t 检验 | 重复测量 ANOVA（Geisser-Greenhouse 校正）+ 配对 t 检验（Holm 校正） |
-| 配对，WB 预设 | 比值配对 t 检验（ratio paired t） | 对数上的重复测量 ANOVA + 比值配对 t 检验（Holm 校正） |
+| WB 预设，每行一次实验 | 比值配对 t 检验（ratio paired t） | 对数上的重复测量 ANOVA + 比值配对 t 检验（Holm 校正） |
 
 每组 3 个数时，不假设标准差相等的 Welch 检验更难发现真实差异：模拟中只检出 21 % 的真实两两差异，而 Tukey 为 36 %。各组标准差明显不同时，请选 **Parametric, unequal SD**。Shapiro-Wilk 和 Brown-Forsythe 仍会计算并写进结果，但不再用来选择检验：每组只有几个数时它们并不可靠，根据它们切换检验反而会使假阳性率失真。
 
@@ -125,7 +125,7 @@
 - **Test：** Auto、Parametric（unequal SD，即 Welch t 检验、Welch's ANOVA + Games-Howell 或 Dunnett T3）、Parametric（equal SD）或 Nonparametric（Mann–Whitney、Kruskal–Wallis + Dunn；配对时为 Wilcoxon 或 Friedman + Dunn）。
 - **Post-hoc：** 只列出适用的事后检验，不提供不校正。
 - **Compare：** 与对照组比较或两两比较。能认出唯一的对照组（Control、Vehicle、NC、siNC、DMSO、Mock、对照组等）或预设里选了对照组时，新图默认只比对照组，否则两两比较。只比对照组时只按这几次比较校正。
-- **Paired：** 每行是一个受试对象或一次实验，任意组数都可以；有缺失值的行会剔除并在结果里注明。
+- **Paired：** 每行是一个受试对象或一次实验，任意组数都可以；有缺失值的行会剔除并在结果里注明。WB 预设里由 **Replicates are** 代替它。
 
 结果表下方写明所用检验、是自动还是用户选择、总体检验以及正态和方差齐性检验。检验选择随图保存，但不作为默认设置；快速出图会连同上一次分析的其他设置一起重复。
 
@@ -172,7 +172,11 @@
 - 条带灰度值 → 倍数变化归一化
 - 内参蛋白校正（如 GAPDH），逐泳道计算
 - 多目标标签模式：每个蛋白独立出图，自动内参归一化。内参蛋白（GAPDH、β-actin、tubulin 等）按名称识别，也可在设置窗口中更改
-- 一张膜一次实验：勾选 **Paired**，每行就是一次实验（一张膜）。每行除以本行自己的对照（每次实验的对照都是 1），检验用比值的对数、按行配对：两组是 GraphPad Prism 的比值配对 t 检验，多组是对数上的重复测量 ANOVA。想让对照也带误差棒，选 **Divide each row by: The mean of the controls**，P 值不变。跨膜时，这个误差棒里也包含膜与膜之间的差异（转膜、曝光）
+- **Replicates are**（1.8 起）：表格里的每一行是什么。WB 里用它代替 **Paired**，和泳道顺序、膜的数量无关
+  - **Independent samples**（默认）：每个泳道是一份独立样品，例如 C C C T T T。倍数变化相对对照组均值，检验和 1.7 相同
+  - **One experiment per row**：同一行的泳道来自同一次独立实验，例如一张膜，或一张膜上 A B C D 跑三遍里的一遍。每行除以本行自己的对照（每次实验的对照都是 1），检验用比值的对数、按行配对：两组是 GraphPad Prism 的比值配对 t 检验，多组是对数上的重复测量 ANOVA。想让对照也带误差棒，选 **Divide each row by: The mean of the controls**，P 值不变；这个误差棒里也包含各次实验之间的差异（转膜、曝光）
+  - 内参可以在另一张膜上，只要样品和上样方式相同。各蛋白的行顺序要一致
+  - 同一份样品重复上样三次只算一个重复，请先取平均
 
 🧬 **qPCR**
 

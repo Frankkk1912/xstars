@@ -1,4 +1,4 @@
-"""Compare XSTARS's paired WB analysis with the R reference.
+"""Compare XSTARS's WB analysis with one experiment per row with the R reference.
 
 XSTARS gets the raw bands as a labeled table (target rows, then the loading
 control), exactly as a user selects it in Excel, with Paired on. Both
@@ -46,7 +46,7 @@ for ds, x in data.groupby("dataset", sort=False):
     groups = list(dict.fromkeys(x.group))
     control = groups[0]
     for normalize in WBNormalize:
-        settings = dict(paired=True, preset_control_group=control, preset_wb_normalize=normalize,
+        settings = dict(preset_wb_matched=True, preset_control_group=control, preset_wb_normalize=normalize,
                         plot=False)
         s = api.analyze(table(x), "wb", **settings).analyses[0].stats
         assert s.log_ratios

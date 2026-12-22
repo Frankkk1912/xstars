@@ -84,14 +84,14 @@ The statistics and the preset curve fits were run on the same data sets in XSTAR
 | GraphPad Prism 11.2, two-way ANOVA (from 1.8) | 624 sums of squares, F, t and P values and row means | all agree |
 | R 4.3 (car, emmeans, multcompView), two-way ANOVA | 765 sums of squares, F, p-values and letters | all agree |
 | R 4.3 (multcompView), letter marks | 312 patterns of significant pairs | all agree |
-| GraphPad Prism 11.2, paired Western blot ratios (from 1.8) | 98 t, F, epsilon and P values (49, each checked for both normalizations) | all agree |
-| R 4.3 (car), paired Western blot ratios | 82 t, F, epsilon, P values and Friedman statistics (41, each for both normalizations) | all agree |
+| GraphPad Prism 11.2, Western blot ratios matched by experiment (from 1.8) | 98 t, F, epsilon and P values (49, each checked for both normalizations) | all agree |
+| R 4.3 (car), Western blot ratios matched by experiment | 82 t, F, epsilon, P values and Friedman statistics (41, each for both normalizations) | all agree |
 
 - **Compared:** Welch's, Student's and paired t-tests; Mann-Whitney and Wilcoxon; Welch's ANOVA with Games-Howell or Dunnett T3; one-way ANOVA with Tukey, Dunnett, Holm-Šídák or Bonferroni; Kruskal-Wallis with Dunn; repeated-measures ANOVA (Geisser-Greenhouse) with paired t-tests; Friedman with Dunn.
 - **Exact p-values:** like Prism, XSTARS computes exact p-values for Mann-Whitney, Wilcoxon, Kruskal-Wallis and Friedman on small samples, ties included, up to the same sample sizes as Prism, and says in the results whether a p-value is exact.
 - **Presets:** the CCK-8 IC50 curve and the ELISA 4PL standard curve, 0 standards included, agree with Prism to 2e-8, and the 95 % CIs of the IC50 (profile likelihood, Prism's default) to 1e-12. XSTARS reports both the IC50 where the curve crosses 50 % (Prism's absolute IC50) and the curve's midpoint (Prism's usual, relative IC50) ([validation/curves](validation/curves/README.md)). Fold change and ΔΔCt are covered by the test suite.
 - **Two-way ANOVA (from 1.8):** Type III sums of squares, the comparisons within each cluster on the pooled error (Tukey, Dunnett, Holm-Šídák, Bonferroni), the comparison of clusters through estimated marginal means and both sets of letters agree with R on balanced and unbalanced designs ([validation/twoway](validation/twoway/README.md), [validation/letters](validation/letters/README.md)). GraphPad Prism 11.2 gives the same ANOVA table, comparisons and row means on the same data sets. With only two columns a cluster holds a single comparison, so XSTARS corrects across all clusters as one family (Šídák), which is also what Prism does ([details](validation/twoway/README.md#against-graphpad-prism)).
-- **Paired Western blot (from 1.8):** with one membrane per experiment, the ratio paired t-test, repeated-measures ANOVA on the log ratios and the comparisons with the control agree with Prism and R, whether each row is divided by its own control or by the mean of the controls. That includes a b c d on 3 membranes (fewer membranes than groups), where R's car gives no Geisser-Greenhouse correction and Prism does ([validation/wbratio](validation/wbratio/README.md)).
+- **Western blot, one experiment per row (from 1.8):** with **One experiment per row** chosen, the ratio paired t-test, repeated-measures ANOVA on the log ratios and the comparisons with the control agree with Prism and R, whether each row is divided by its own control or by the mean of the controls. That includes a b c d on 3 membranes (fewer membranes than groups), where R's car gives no Geisser-Greenhouse correction and Prism does ([validation/wbratio](validation/wbratio/README.md)).
 - **Check it yourself:** the data, scripts, R and Prism output and the tolerances are in [validation/stats](validation/stats/README.md) and [validation/curves](validation/curves/README.md). The test suite reruns every comparison.
 
 ---
@@ -115,7 +115,7 @@ No more guessing which test to use. By default (Auto) XSTARS starts where GraphP
 | --- | --- | --- |
 | Unpaired | Unpaired t-test | One-way ANOVA + Tukey (all pairs) or Dunnett (vs control) |
 | Paired | Paired t-test | Repeated-measures ANOVA (Geisser-Greenhouse) + paired t-tests with Holm |
-| Paired, WB preset | Ratio paired t-test | Repeated-measures ANOVA on the logs + ratio paired t-tests with Holm |
+| WB preset, one experiment per row | Ratio paired t-test | Repeated-measures ANOVA on the logs + ratio paired t-tests with Holm |
 
 With three values per group, Welch's tests, which do not assume equal SDs, find a real difference far less often: in simulations, 21 % of true pairwise differences instead of 36 %. When the SDs clearly differ, choose **Parametric, unequal SD**. Shapiro-Wilk and Brown-Forsythe are reported in the results but do not pick the test: with a few values per group they are unreliable, and switching tests on their outcome distorts the error rate.
 
@@ -124,7 +124,7 @@ With three values per group, Welch's tests, which do not assume equal SDs, find 
 - **Test:** Auto, Parametric (unequal SD) for Welch's t-test and Welch's ANOVA + Games-Howell or Dunnett T3, Parametric (equal SD), or Nonparametric (Mann–Whitney, Kruskal–Wallis + Dunn; Wilcoxon or Friedman + Dunn when paired).
 - **Post-hoc:** only the tests that fit the other choices. There is no uncorrected option.
 - **Compare:** each group vs the control, or all pairs. When exactly one group is named like a control (Control, Vehicle, NC, siNC, DMSO, Mock, 对照组, …), or a preset names one, new figures compare with it; otherwise all pairs. Comparisons with a control are corrected for those comparisons only.
-- **Paired:** each row is one subject or experiment, for any number of groups. Rows with a missing value are left out and counted.
+- **Paired:** each row is one subject or experiment, for any number of groups. Rows with a missing value are left out and counted. The WB preset has **Replicates are** instead.
 
 Below each comparisons table, the results sheet lists the test, whether Auto or you chose it, the overall test, and the normality and equal-variance tests. The test choice is kept with each figure but not saved as a default; Quick Run repeats it with the rest of the last analysis.
 
@@ -171,7 +171,11 @@ Built-in workflows for common lab assays — no manual calculation needed:
 - Normalize band intensities → fold change
 - Reference protein correction (e.g., GAPDH) per lane
 - Multi-target labeled mode: one figure per protein, automatic reference normalization. The reference protein (GAPDH, β-actin, tubulin, …) is recognised by name and can be changed in the settings window
-- One membrane per experiment: tick **Paired**, so each row is one experiment (membrane). Each row is divided by its own control (the control is 1 in every experiment) and the tests run on the log of the ratios, paired by row: GraphPad Prism's ratio paired t-test, or repeated-measures ANOVA on the logs. To show the control with error bars, choose **Divide each row by: The mean of the controls**; the P values stay the same. Across membranes those error bars also hold the differences between membranes (transfer, exposure)
+- **Replicates are** (from 1.8) says what the rows of the table are. It takes the place of **Paired** for WB; the order of the lanes and the number of membranes do not matter
+  - **Independent samples** (default): every lane is a sample of its own, such as C C C T T T. Fold change is relative to the mean of the controls, with the same tests as in 1.7
+  - **One experiment per row**: the lanes in a row belong to one independent experiment, such as one membrane, or one pass of A B C D on a membrane that holds three. Each row is divided by its own control (the control is 1 in every experiment) and the tests run on the log of the ratios, matched by row: GraphPad Prism's ratio paired t-test, or repeated-measures ANOVA on the logs. To show the control with error bars, choose **Divide each row by: The mean of the controls**; the P values stay the same. Those error bars also hold the differences between experiments (transfer, exposure)
+  - The reference protein may be on another membrane, when the same samples were loaded in the same way. Keep the rows of all proteins in the same order
+  - One sample loaded three times is one replicate, not three: average its lanes first
 
 🧬 **qPCR**
 
