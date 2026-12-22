@@ -90,10 +90,24 @@ def test_ldh_guesses_its_columns():
     assert guess_max_group(["自发释放", "药物", "最大释放"]) == "最大释放"
     assert guess_max_group(["Control", "Drug"]) == ""
     assert guess_spontaneous_group(["Low control", "Drug", "High control"]) == "Low control"
+    assert guess_max_group(["Max_release", "Drug"]) == "Max_release"
+    # treatments named by dose are not release columns
+    assert guess_max_group(["Low dose", "High dose", "Maximum"]) == "Maximum"
+    assert guess_spontaneous_group(["Low dose", "High dose", "Spontaneous"]) == "Spontaneous"
+    assert guess_max_group(["Maxacalcitol", "Control"]) == ""
     config = PrismConfig(experiment_preset=ExperimentPreset.LDH)
     fill_preset_groups(config, ["Blank", "Spontaneous", "Drug", "Maximum"])
     assert (config.preset_control_group, config.preset_max_group, config.preset_blank_group) == (
         "Spontaneous", "Maximum", "Blank")
+
+
+def test_ldh_control_from_saved_preset_is_the_spontaneous_release():
+    """Run Analysis after an LDH run: the saved preset guesses spontaneous release."""
+    from xstars.application.analysis import guess_preset_control
+
+    groups = ["Drug", "Untreated", "Spontaneous", "Maximum"]
+    assert guess_preset_control(ExperimentPreset.LDH, groups) == "Spontaneous"
+    assert guess_preset_control(ExperimentPreset.NONE, groups) == "Untreated"
 
 
 def test_ldh_analysis_end_to_end():

@@ -46,7 +46,7 @@ from .analysis import (
     elisa_selections,
     fill_preset_groups,
     first_column_as_labels,
-    guess_control,
+    guess_preset_control,
     prepare_elisa_standard,
     split_selection_labels,
     standard_curve_selection,
@@ -327,7 +327,8 @@ def _transform_dialog(
 
     groups = DataHandler.group_names(frame)
     if not base_config.preset_control_group and groups:
-        base_config.preset_control_group = guess_control(groups)
+        base_config.preset_control_group = guess_preset_control(
+            base_config.experiment_preset, groups)
     if labels is not None:
         base_config.preset_has_reference = True
     chosen = TransformOnlyDialog(

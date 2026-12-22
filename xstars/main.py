@@ -1031,7 +1031,8 @@ def _analysis_settings(book: Any, preset_type: ExperimentPreset | None = None):
             # control (LDH: spontaneous release), blank, LDH maximum release
             _application_analysis.fill_preset_groups(base_config, groups)
         if not base_config.preset_control_group and groups:
-            base_config.preset_control_group = _guess_control(groups)
+            base_config.preset_control_group = _application_analysis.guess_preset_control(
+                base_config.experiment_preset, groups)
         if initial.has_label_column:
             if preset_type is None:
                 base_config.experiment_preset = ExperimentPreset.WB
@@ -2632,7 +2633,8 @@ def _run_transform_only_impl(book: Any) -> None:
     # Pre-configure dialog
     base_config = PrismConfig.load()
     if not base_config.preset_control_group and groups:
-        base_config.preset_control_group = _guess_control(groups)
+        base_config.preset_control_group = _application_analysis.guess_preset_control(
+                base_config.experiment_preset, groups)
     if wb_labels is not None:
         base_config.preset_has_reference = True
 

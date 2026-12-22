@@ -9,6 +9,7 @@ cancels in the ratio but is left out of the figure.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
 import numpy as np
@@ -17,25 +18,28 @@ import pandas as pd
 from ..config import ExperimentPreset
 from . import BasePreset, PresetOptions, register_preset
 
-_MAX_STARTS = ("max", "lysis", "lysed", "triton", "high", "最大", "裂解")
-_SPONTANEOUS_STARTS = ("spont", "low", "自发")
+# Names that mark a release column: a prefix (Maximum, Max release, Lysis,
+# Triton X-100, 最大释放, Spontaneous, 自发释放) or a whole name (High, Low
+# control), so that treatments such as "High dose" or "Low dose" never match.
+_MAX = re.compile(r"^(max(imum|imal)?(?![a-z])|lys(is|ed)|triton|最大|裂解|high(\s*control|\s*ctrl)?$)")
+_SPONTANEOUS = re.compile(r"^(spont|自发|low(\s*control|\s*ctrl)?$)")
 
 
-def _guess(groups: list[str], starts: tuple[str, ...]) -> str:
+def _guess(groups: list[str], pattern: re.Pattern[str]) -> str:
     for group in groups:
-        if str(group).strip().lower().startswith(starts):
+        if pattern.match(str(group).strip().lower()):
             return str(group)
     return ""
 
 
 def guess_max_group(groups: list[str]) -> str:
     """The most likely maximum release column (Max, Lysis, 最大释放), or ""."""
-    return _guess(groups, _MAX_STARTS)
+    return _guess(groups, _MAX)
 
 
 def guess_spontaneous_group(groups: list[str]) -> str:
     """The most likely spontaneous release column (Spontaneous, Low, 自发释放), or ""."""
-    return _guess(groups, _SPONTANEOUS_STARTS)
+    return _guess(groups, _SPONTANEOUS)
 
 
 @dataclass
