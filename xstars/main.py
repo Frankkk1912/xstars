@@ -2110,6 +2110,13 @@ def run_figure_setting(command: str) -> None:
         # The Data Check button shares the add-ins' run-by-id callback.
         run_data_check()
         return
+    if command == "run_bca":
+        # So do the BCA and Protocols buttons (1.8): no new VBA in the add-ins.
+        run_bca()
+        return
+    if command == "run_protocols":
+        run_protocols()
+        return
     book = xw.Book.caller()
     try:
         from .figure_settings import apply_figure_setting
@@ -2168,11 +2175,36 @@ def run_standard_curve() -> None:
         _show_error(book, traceback.format_exc(), is_unexpected=True)
 
 
-def _run_standard_curve_impl(book: Any) -> None:
+def run_protocols() -> None:
+    """Protocols window (1.8): import, export, copy and delete protocols."""
+    book = xw.Book.caller()
+    try:
+        from .tools.protocols_dialog import ProtocolsDialog
+
+        ProtocolsDialog().show()
+    except Exception:
+        _show_error(book, traceback.format_exc(), is_unexpected=True)
+
+
+def run_bca() -> None:
+    """BCA tool (1.8): BSA standards -> sample concentrations -> loading table."""
+    book = xw.Book.caller()
+    try:
+        _run_standard_curve_impl(book, bca=True)
+    except _USER_ERRORS as exc:
+        _show_error(book, str(exc))
+    except Exception:
+        _show_error(book, traceback.format_exc(), is_unexpected=True)
+
+
+def _run_standard_curve_impl(book: Any, *, bca: bool = False) -> None:
     """Read wide-format standard data, fit curve, optionally back-calculate samples.
 
     Input: wide DataFrame where column headers are concentration values and
     rows are OD replicates (same format as CCK-8 / other presets).
+
+    With *bca* (the BCA tool) the window also picks a loading protocol, the
+    samples are always back-calculated and a loading table follows them.
     """
 
     from .tools.standard_curve import back_calculate_frame, wide_to_conc_od
@@ -2213,10 +2245,16 @@ def _run_standard_curve_impl(book: Any) -> None:
     group_sizes = df_wide.count().to_dict()
 
     # Show dialog
-    dialog = StandardCurveDialog(conc, od, group_names, group_sizes)
-    config = dialog.show()
+    if bca:
+        from .tools.bca_dialog import BCADialog
+
+        config = BCADialog(conc, od, group_names, group_sizes).show()
+    else:
+        config = StandardCurveDialog(conc, od, group_names, group_sizes).show()
     if config is None or config.fit_result is None:
         return
+    loading = getattr(config, "loading", None) if bca else None
+    table_made = False
 
     fit = config.fit_result
 
@@ -2266,8 +2304,10 @@ def _run_standard_curve_impl(book: Any) -> None:
 
     # 3. Back-calculate from a second selection if requested
     range_note = ""
-    if config.back_calculate:
-        sample_df = _select_sample_data(book, sheet)
+    if bca or config.back_calculate:
+        sample_df = _select_sample_data(
+            book, sheet, "BCA — Select Sample OD" if bca else "Standard Curve — Select Sample Data"
+        )
         if sample_df is not None:
             calculation = back_calculate_frame(fit, sample_df)
             out_row = _write_transformed_data(
@@ -2278,9 +2318,21 @@ def _run_standard_curve_impl(book: Any) -> None:
                 "Back-Calculated Concentrations",
             )
             range_note = calculation.note(statistics=False)
+            if loading is not None:
+                from .tools.protein_loading import loading_table
+
+                table = loading_table(fit, sample_df, loading.settings)
+                for block in _application_analysis.loading_blocks(loading, table):
+                    width = max(len(line) for line in block)
+                    sheet.range((out_row, out_col)).value = [
+                        [*line, *[None] * (width - len(line))] for line in block
+                    ]
+                    out_row += len(block) + 1
+                table_made = True
 
     r2_str = f", R²={fit.r_squared:.4f}" if fit.r_squared else ""
-    book.app.status_bar = f"XSTARS: Standard curve fitted ({fit.method}{r2_str})" + (
+    tool = "BCA loading table made" if table_made else "Standard curve fitted"
+    book.app.status_bar = f"XSTARS: {tool} ({fit.method}{r2_str})" + (
         f" | {range_note}" if range_note else ""
     )
 
@@ -2399,9 +2451,11 @@ def _prompt_range_macos(book: Any, sheet, title: str, message: str, parent_root=
                 _ARTIFACT_LOGGER.debug("Tk range dialog cleanup failed: %s", exc)
 
 
-def _select_sample_data_macos(book: Any, sheet) -> pd.DataFrame | None:
+def _select_sample_data_macos(
+    book: Any, sheet, title: str = "Standard Curve — Select Sample Data"
+) -> pd.DataFrame | None:
     picked = _prompt_range_macos(
-        book, sheet, "Standard Curve — Select Sample Data",
+        book, sheet, title,
         "Enter the sample OD data range on the active sheet "
         "(with headers), for example A1:C6:",
     )
@@ -2417,16 +2471,18 @@ def _select_sample_data_macos(book: Any, sheet) -> pd.DataFrame | None:
     return samples
 
 
-def _select_sample_data(book: Any, sheet) -> pd.DataFrame | None:
+def _select_sample_data(
+    book: Any, sheet, title: str = "Standard Curve — Select Sample Data"
+) -> pd.DataFrame | None:
     """Prompt user for sample OD data and return a cleaned wide DataFrame."""
     if sys.platform == "darwin":
-        return _select_sample_data_macos(book, sheet)
+        return _select_sample_data_macos(book, sheet, title)
 
     try:
         # Type=8 returns a Range object; user can select with mouse
         result = book.app.api.InputBox(
             "Select the sample OD data range (with headers):",
-            "Standard Curve — Select Sample Data",
+            title,
             Type=8,
         )
     except Exception:
