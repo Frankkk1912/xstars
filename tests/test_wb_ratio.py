@@ -169,3 +169,12 @@ def test_a_saved_figure_keeps_the_membrane_design():
 
     stats_result = StatsEngine(MEMBRANES).analyze(RATIOS)
     assert _stats_from_dict(_stats_to_dict(stats_result)).log_ratios is True
+
+
+def test_a_grouped_chart_counts_the_rows_left_out():
+    akt = [["AKT", *r] for r in RATIOS.to_numpy().tolist()]
+    header, *body = labeled_rows(RATIOS)
+    akt[1][2] = body[2][3] = None  # one membrane incomplete for each protein
+    result = api.analyze([header, *akt, *body], "wb", preset_wb_membranes=True,
+                         grouped_chart=True, plot=False).analyses[0].stats
+    assert (result.paired_rows, result.excluded_rows) == (3, 2)

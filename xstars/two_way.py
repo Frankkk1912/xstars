@@ -401,6 +401,7 @@ def _per_cluster(
     within = []
     first: StatsResult | None = None
     matched_rows: set[int | None] = set()
+    excluded = 0
     for name, frame in frames:
         try:
             result = StatsEngine(cfg).analyze(frame)
@@ -408,6 +409,7 @@ def _per_cluster(
             raise ValueError(f"{name}: {exc}") from exc
         first = first or result
         matched_rows.add(result.paired_rows)
+        excluded += result.excluded_rows
         within.append(ClusterComparisons(
             name, result.pairs, result.letters, result.method, result.summary,
         ))
@@ -444,6 +446,7 @@ def _per_cluster(
         grouped=grouped,
         # One number only when every cluster used as many rows
         paired_rows=matched_rows.pop() if len(matched_rows) == 1 else None,
+        excluded_rows=excluded,
         log_ratios=first.log_ratios,
     )
 
