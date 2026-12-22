@@ -13,7 +13,8 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-from xstars.config import DataType, PrismConfig, StatsMethod
+from xstars import api
+from xstars.config import AnnotationFormat, DataType, PrismConfig, StatsMethod
 from xstars.stats_engine import StatsEngine
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -39,16 +40,57 @@ CASES = [
     for block in sheet.blocks
     for settings, method in block.expected
 ]
-CONVERT = {"stats_method": StatsMethod, "data_type": DataType}
+CONVERT = {"stats_method": StatsMethod, "data_type": DataType,
+           "annotation_format": AnnotationFormat}
+# These read the first column as labels, or go through a preset
+WHOLE_TABLE = {"grouped_chart"}
 
 
 @pytest.mark.parametrize(("block", "settings", "method"), CASES)
 def test_example_runs_the_promised_test(block, settings, method):
+    if block.preset or WHOLE_TABLE & set(settings):
+        result = api.analyze([block.header, *block.rows], block.preset, plot=False, **settings)
+        assert [a.stats.method for a in result.analyses] == [method]
+        return
     config = PrismConfig()
     for name, value in settings.items():
         setattr(config, name, CONVERT[name](value) if name in CONVERT else value)
     frame = pd.DataFrame(block.rows, columns=block.header)
     assert StatsEngine(config).analyze(frame).method == method
+
+
+def _example(sheet: str, title: str):
+    spec = next(s for s in BUILDER.SHEETS if s.name == sheet)
+    return next(b for b in spec.blocks if b.title.startswith(title))
+
+
+def _table(block):
+    return [block.header, *block.rows]
+
+
+def test_letters_example_has_the_letters_its_text_names():
+    block = _example("Statistics", "Letters")
+    result = api.analyze(_table(block), annotation_format="letters", plot=False)
+    letters = dict(result.stats.summary)["Letters"]
+    assert letters == "Control c; T1 b; T2 b; T3 a; T4 bc"
+
+
+def test_kidney_is_the_tissue_without_a_difference():
+    result = api.analyze(_table(_example("Grouped Chart", "Two columns")),
+                         grouped_chart=True, plot=False)
+    grouped = result.stats.grouped
+    significant = {name: grouped.cluster(name).pairs[0].p_value < 0.05
+                   for name in grouped.clusters}
+    assert significant == {"Liver": True, "Kidney": False, "Heart": True}
+    assert grouped.effects[-1].p < 0.05  # the interaction
+
+
+def test_paired_membranes_find_what_unpaired_ones_miss():
+    table = _table(_example("WB", "One membrane"))
+    paired = api.analyze(table, "wb", paired=True, plot=False).stats
+    unpaired = api.analyze(table, "wb", plot=False).stats
+    assert all(pair.p_value < 0.05 for pair in paired.pairs)
+    assert all(pair.p_value > 0.05 for pair in unpaired.pairs)
 
 
 def test_every_sheet_is_in_the_guide():
@@ -65,6 +107,13 @@ def test_committed_workbook_matches_the_builder():
         for block in spec.blocks:
             assert block.title in values
             assert set(block.header) <= values
+
+
+def test_the_mutated_site_brings_the_luciferase_signal_back():
+    stats = api.analyze(_table(_example("More Presets", "Dual luciferase")),
+                        "luciferase", plot=False).stats
+    significant = {pair.group_b: pair.p_value < 0.05 for pair in stats.pairs}
+    assert significant == {"miR-mimic": True, "miR-mimic+Mut": False}
 
 
 DATA_CHECK_CASES = [

@@ -6,7 +6,7 @@ and used again. It holds **settings only**: no data, no formulas, no code.
 Opening one never runs anything.
 
 The first kind is `bca-loading`: how a BCA (or Bradford) plate becomes a
-protein loading table in the BCA tool (ribbon: Tools → BCA). Protocols for
+protein loading table in the BCA tool (ribbon: Experiment Presets → More). Protocols for
 other experiments can follow, each with its own `kind`. How figures look
 (colours, fonts, sizes) is never part of a protocol.
 
