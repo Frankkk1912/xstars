@@ -35,7 +35,15 @@ _PRESET_NAMES = {
     ExperimentPreset.WB: "Western blot",
     ExperimentPreset.QPCR: "qPCR",
     ExperimentPreset.CCK8: "Viability / inhibition",
+    ExperimentPreset.LDH: "LDH cytotoxicity",
+    ExperimentPreset.LUCIFERASE: "Dual luciferase",
+    ExperimentPreset.MIGRATION: "Migration / invasion / colony",
 }
+# Presets that divide by a control column
+_CONTROL_PRESETS = (
+    ExperimentPreset.WB, ExperimentPreset.QPCR, ExperimentPreset.CCK8,
+    ExperimentPreset.LDH, ExperimentPreset.LUCIFERASE, ExperimentPreset.MIGRATION,
+)
 
 
 @dataclass
@@ -112,8 +120,13 @@ def describe(config: PrismConfig) -> str:
     """What Quick Run repeats, for the status bar."""
     preset = config.experiment_preset
     parts = [_PRESET_NAMES.get(preset, preset.value)]
-    if preset in (ExperimentPreset.WB, ExperimentPreset.QPCR, ExperimentPreset.CCK8):
+    if preset is ExperimentPreset.LDH:
+        parts.append(f"spontaneous {config.preset_control_group or 'first column'}")
+        parts.append(f"maximum {config.preset_max_group}")
+    elif preset in _CONTROL_PRESETS:
         parts.append(f"control {config.preset_control_group or 'first column'}")
+    if preset is ExperimentPreset.MIGRATION:
+        parts.append(config.preset_count_readout.value)
     if preset is ExperimentPreset.CCK8:
         parts.append(f"blank {config.preset_blank_group or 'none'}")
         if config.preset_readout is ViabilityReadout.INHIBITION:
@@ -162,10 +175,12 @@ def quick_run_config(
 
     preset = config.experiment_preset
     needed = []
-    if preset in (ExperimentPreset.WB, ExperimentPreset.QPCR, ExperimentPreset.CCK8):
+    if preset in _CONTROL_PRESETS:
         needed.append(config.preset_control_group)
-    if preset is ExperimentPreset.CCK8:
+    if preset in (ExperimentPreset.CCK8, ExperimentPreset.LDH):
         needed.append(config.preset_blank_group)
+    if preset is ExperimentPreset.LDH:
+        needed.append(config.preset_max_group)
     needed.append(config.control_group or "")
     for name in needed:
         if name and name not in groups:

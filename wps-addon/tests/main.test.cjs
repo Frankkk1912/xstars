@@ -254,6 +254,13 @@ test("Ribbon callbacks expose the approved controls and self-owned icon paths", 
   assert.equal(controls.xstarsQPCR, "run_qpcr");
   assert.equal(controls.xstarsCCK8, "run_cck8");
   assert.equal(controls.xstarsELISA, "run_elisa");
+  assert.equal(controls.xstarsLDH, "run_ldh");
+  assert.equal(controls.xstarsLuciferase, "run_luciferase");
+  assert.equal(controls.xstarsMigration, "run_migration");
+  assert.equal(
+    context.window.GetImage({ Id: "xstarsMorePresetsMenu" }),
+    "assets/more-presets.svg",
+  );
   assert.equal(controls.xstarsTransform, "run_transform_only");
   assert.equal(controls.xstarsStandardCurve, "run_standard_curve");
   assert.equal(controls.xstarsExport, "run_export");
@@ -610,7 +617,10 @@ function emptyPlanResponse() {
   return jsonResponse({ ok: true, writebackPlan: { version: "1.0", tables: [], images: [], statusMessage: "done" } });
 }
 
-for (const command of ["run", "run_quick", "run_wb", "run_qpcr", "run_cck8"]) {
+for (const command of [
+  "run", "run_quick", "run_wb", "run_qpcr", "run_cck8",
+  "run_ldh", "run_luciferase", "run_migration",
+]) {
   test(`${command} missing selection uses provisional preprompt and cancellation is clean`, async () => {
     const host = makeHost();
     const picked = host.application.Selection;
@@ -863,7 +873,10 @@ test("short WPS ribbon labels are padded so the icons sit evenly", () => {
   for (const id of ["xstarsQPCR", "xstarsCCK8", "xstarsELISA", "xstarsAbout"]) {
     assert.match(label(id), /^&#8203;(&#160;)+[^&]+(&#160;)+&#8203;$/);
   }
-  for (const id of ["xstarsFigureStyleMenu", "xstarsFigureSizeMenu", "xstarsFigurePaletteMenu"]) {
+  for (const id of [
+    "xstarsFigureStyleMenu", "xstarsFigureSizeMenu", "xstarsFigurePaletteMenu",
+    "xstarsMorePresetsMenu",
+  ]) {
     assert.match(label(id), /^&#8203;(&#160;)+[A-Za-z]+$/);
   }
   assert.equal(label("xstarsQuickRun"), "Quick Run");

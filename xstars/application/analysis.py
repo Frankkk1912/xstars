@@ -19,6 +19,7 @@ from matplotlib.figure import Figure
 
 from ..annotations import layout_notice
 from ..config import (
+    CountReadout,
     DoseFigure,
     ExperimentPreset,
     PrismConfig,
@@ -43,6 +44,9 @@ from ..fingerprint import data_fingerprint
 from ..provenance import attach, curve_provenance, source_location, workbook_file_name
 from ..presets.cck8 import CCK8FitInfo, CCK8Options, CCK8Preset
 from ..presets.elisa import ELISAOptions, ELISAPreset
+from ..presets.ldh import LDHOptions, guess_max_group, guess_spontaneous_group
+from ..presets.luciferase import LuciferaseOptions
+from ..presets.migration import MigrationOptions
 from ..presets.qpcr import QPCROptions, QPCRPreset
 from ..presets.reference import is_reference_name, resolve_reference
 from ..presets.wb import WBOptions
@@ -294,6 +298,37 @@ def guess_blank(groups: list[str]) -> str:
     return ""
 
 
+def guess_max(groups: list[str]) -> str:
+    """Pick the most likely LDH maximum release column, or an empty string."""
+    return guess_max_group(groups)
+
+
+def guess_preset_control(kind: ExperimentPreset, groups: list[str]) -> str:
+    """The control a preset starts from: for LDH the spontaneous release."""
+    if kind is ExperimentPreset.LDH:
+        spontaneous = guess_spontaneous_group(groups)
+        if spontaneous:
+            return spontaneous
+    return guess_control(groups)
+
+
+def fill_preset_groups(config: PrismConfig, groups: list[str]) -> None:
+    """Fill the columns a preset needs and the user left empty, in place.
+
+    The control (for LDH the spontaneous release), a CCK-8 or LDH blank
+    and the LDH maximum release are guessed from the group names.
+    """
+    kind = config.experiment_preset
+    if kind is ExperimentPreset.NONE or not groups:
+        return
+    if not config.preset_control_group:
+        config.preset_control_group = guess_preset_control(kind, groups)
+    if kind in (ExperimentPreset.CCK8, ExperimentPreset.LDH) and not config.preset_blank_group:
+        config.preset_blank_group = guess_blank(groups)
+    if kind is ExperimentPreset.LDH and not config.preset_max_group:
+        config.preset_max_group = guess_max(groups)
+
+
 def wb_each_row(config: PrismConfig) -> bool:
     """Whether WB fold changes divide each row by its own control.
 
@@ -309,7 +344,10 @@ def wb_each_row(config: PrismConfig) -> bool:
 
 def build_preset_options(
     config: PrismConfig,
-) -> WBOptions | QPCROptions | CCK8Options | ELISAOptions | None:
+) -> (
+    WBOptions | QPCROptions | CCK8Options | ELISAOptions
+    | LDHOptions | LuciferaseOptions | MigrationOptions | None
+):
     """Map flat PrismConfig fields to the selected preset options DTO."""
     preset_type = config.experiment_preset
     if preset_type == ExperimentPreset.WB:
@@ -358,7 +396,27 @@ def build_preset_options(
             control_group=config.preset_control_group,
             fit_result=cast(CurveFitResult | None, config.elisa_fit_result),
         )
+    if preset_type == ExperimentPreset.LDH:
+        return LDHOptions(
+            control_group=config.preset_control_group,
+            max_group=config.preset_max_group,
+            blank_group=config.preset_blank_group,
+        )
+    if preset_type == ExperimentPreset.LUCIFERASE:
+        return LuciferaseOptions(control_group=config.preset_control_group)
+    if preset_type == ExperimentPreset.MIGRATION:
+        return MigrationOptions(
+            control_group=config.preset_control_group,
+            readout=config.preset_count_readout,
+        )
     return None
+
+
+# Presets whose transform uses the first column when no control is chosen.
+_FIRST_COLUMN_CONTROL = (
+    ExperimentPreset.CCK8, ExperimentPreset.LDH, ExperimentPreset.LUCIFERASE,
+    ExperimentPreset.MIGRATION,
+)
 
 
 def preset_config(
@@ -373,7 +431,7 @@ def preset_config(
     if preset is None:
         return replace(config)
     changes: dict[str, Any] = {}
-    if config.experiment_preset is ExperimentPreset.CCK8 and not config.preset_control_group:
+    if config.experiment_preset in _FIRST_COLUMN_CONTROL and not config.preset_control_group:
         # The preset uses the first column; the result tables name it.
         changes["preset_control_group"] = str(df_wide.columns[0])
     if config.y_label == "Value":
@@ -540,6 +598,19 @@ def processed_data_suffix(config: PrismConfig) -> str:
             f"Control: {config.preset_control_group}; "
             f"Blank: {config.preset_blank_group or 'none'})"
         )
+    if config.experiment_preset is ExperimentPreset.LDH:
+        return (
+            f" (Cytotoxicity %; Spontaneous: {config.preset_control_group}; "
+            f"Maximum: {config.preset_max_group})"
+        )
+    if config.experiment_preset is ExperimentPreset.LUCIFERASE:
+        return f" (Firefly / Renilla; Control: {config.preset_control_group} = 1)"
+    if config.experiment_preset is ExperimentPreset.MIGRATION:
+        readout = config.preset_count_readout
+        if readout is CountReadout.RELATIVE:
+            return f" (% of {config.preset_control_group})"
+        if readout is CountReadout.CLOSURE:
+            return " (Wound closure %)"
     return ""
 
 

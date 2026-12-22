@@ -44,9 +44,9 @@ from .analysis import (
     StandardCurveResult,
     analyze_selection,
     elisa_selections,
+    fill_preset_groups,
     first_column_as_labels,
-    guess_blank,
-    guess_control,
+    guess_preset_control,
     prepare_elisa_standard,
     split_selection_labels,
     standard_curve_selection,
@@ -327,7 +327,8 @@ def _transform_dialog(
 
     groups = DataHandler.group_names(frame)
     if not base_config.preset_control_group and groups:
-        base_config.preset_control_group = guess_control(groups)
+        base_config.preset_control_group = guess_preset_control(
+            base_config.experiment_preset, groups)
     if labels is not None:
         base_config.preset_has_reference = True
     chosen = TransformOnlyDialog(
@@ -477,6 +478,9 @@ _SELECTION_COMMANDS = {
     Command.WB,
     Command.QPCR,
     Command.CCK8,
+    Command.LDH,
+    Command.LUCIFERASE,
+    Command.MIGRATION,
     Command.TRANSFORM_ONLY,
     Command.STANDARD_CURVE,
     Command.BCA,
@@ -488,11 +492,17 @@ _DIALOG_COMMANDS = {
     Command.WB,
     Command.QPCR,
     Command.CCK8,
+    Command.LDH,
+    Command.LUCIFERASE,
+    Command.MIGRATION,
 }
 _PRESET_COMMANDS = {
     Command.WB: ExperimentPreset.WB,
     Command.QPCR: ExperimentPreset.QPCR,
     Command.CCK8: ExperimentPreset.CCK8,
+    Command.LDH: ExperimentPreset.LDH,
+    Command.LUCIFERASE: ExperimentPreset.LUCIFERASE,
+    Command.MIGRATION: ExperimentPreset.MIGRATION,
 }
 _SETTING_VALUES: dict[Command, tuple[str, Enum]] = {
     Command.BASE_THEME_CLASSIC: ("base_theme", BaseTheme.CLASSIC),
@@ -576,12 +586,9 @@ def _configure_preset(
     config.experiment_preset = preset
     labels, frame = split_selection_labels(selection)
     groups = DataHandler.group_names(frame)
-    if not config.preset_control_group and groups:
-        config.preset_control_group = guess_control(groups)
+    fill_preset_groups(config, groups)
     if labels is not None and preset in (ExperimentPreset.WB, ExperimentPreset.QPCR):
         config.preset_has_reference = True
-    if preset is ExperimentPreset.CCK8 and not config.preset_blank_group:
-        config.preset_blank_group = guess_blank(groups)
 
 
 def _finalize_analysis(

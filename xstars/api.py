@@ -225,13 +225,15 @@ def analyze(
     names (protein or gene) makes WB and qPCR tables "labeled": each target
     is analyzed against the reference, as in Excel.
 
-    *preset* is ``"none"``, ``"wb"``, ``"qpcr"``, ``"cck8"`` or ``"elisa"``.
+    *preset* is ``"none"``, ``"wb"``, ``"qpcr"``, ``"cck8"``, ``"elisa"``,
+    ``"ldh"``, ``"luciferase"`` or ``"migration"`` (the last three from 1.8).
     ELISA also needs *standards*: the standard table, concentrations as the
     header row and OD values below.
 
     *settings* and keyword *options* are ``PrismConfig`` fields (see
     ``make_settings``). As in the Excel dialog, an empty control group is
-    guessed from the group names and a CCK-8 blank from "Blank"-like names.
+    guessed from the group names and a CCK-8 blank from "Blank"-like names
+    (for LDH: the spontaneous release, blank and maximum release columns).
 
     With ``plot=False`` only the numbers are computed (faster; no figures).
     """
@@ -257,10 +259,8 @@ def analyze(
         set(settings) if isinstance(settings, Mapping) else set()
     )
     kind = config.experiment_preset
-    if kind is not ExperimentPreset.NONE and not config.preset_control_group and groups:
-        config = replace(config, preset_control_group=engine.guess_control(groups))
-    if kind is ExperimentPreset.CCK8 and not config.preset_blank_group:
-        config = replace(config, preset_blank_group=engine.guess_blank(groups))
+    config = replace(config)
+    engine.fill_preset_groups(config, groups)
     if (
         labels is not None
         and kind in (ExperimentPreset.WB, ExperimentPreset.QPCR)

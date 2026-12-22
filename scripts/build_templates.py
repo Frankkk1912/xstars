@@ -402,6 +402,58 @@ def _sheets() -> list[Sheet]:
     sheets.append(Sheet("ELISA", "ELISA: standard curve, sample concentrations "
                         "and a group comparison.", [elisa_std, elisa_samples]))
 
+    # The three smaller presets (1.8): Experiment Presets → More. Synthetic.
+    ldh = Block(
+        "LDH release (OD 490 nm)",
+        ["1. Select → Experiment Presets → More → LDH Cytotoxicity.",
+         "2. Spontaneous release = Spontaneous, Maximum release =",
+         "   Maximum, Blank = Blank (medium only; found from the names).",
+         "Cytotoxicity % = (sample − spontaneous) ÷ (maximum − spontaneous)",
+         "× 100. Maximum and Blank are not plotted."],
+        ["Blank", "Spontaneous", "Drug_1uM", "Drug_10uM", "Maximum"],
+        [[0.061, 0.212, 0.455, 0.802, 1.231],
+         [0.058, 0.225, 0.498, 0.851, 1.254],
+         [0.064, 0.208, 0.472, 0.829, 1.219],
+         [0.060, 0.219, 0.481, 0.815, 1.242]],
+        new=True,
+    )
+    luciferase = Block(
+        "Dual luciferase (4 wells per group)",
+        ["Top 4 rows: firefly. Bottom 4 rows: Renilla of the same",
+         "wells, in the same order.",
+         "1. Select → Experiment Presets → More → Dual Luciferase.",
+         "Firefly ÷ Renilla per well, then ÷ the Vector mean (Vector = 1)."],
+        ["Vector", "miR-mimic", "miR-mimic+Mut"],
+        [[15230, 7810, 14120], [14870, 8125, 13980], [15510, 7590, 14630],
+         [15020, 7960, 14310],
+         [5120, 5210, 4980], [4985, 5330, 5040], [5210, 5105, 5115],
+         [5060, 5270, 5010]],
+        new=True,
+    )
+    transwell = Block(
+        "Transwell: migrated cells per field",
+        ["1. Select → Experiment Presets → More → Migration / Invasion /",
+         "   Colony. Readout Count: the counts as they are;",
+         "   % of control: each value ÷ the Control mean × 100.",
+         "Colonies per well work the same way."],
+        ["Control", "siRNA_1", "siRNA_2"],
+        [[182, 96, 104], [175, 88, 115], [193, 101, 98], [188, 92, 109]],
+        new=True,
+    )
+    wound = Block(
+        "Wound healing: wound area (µm²)",
+        ["Top 4 rows: 0 h. Bottom 4 rows: 24 h, same wounds, same order.",
+         "1. Select → More → Migration / Invasion / Colony.",
+         "2. Readout: Wound closure (%) = (A0 − At) ÷ A0 × 100."],
+        ["Control", "Drug"],
+        [[412000, 405000], [398000, 421000], [425000, 410000], [405000, 399000],
+         [151000, 298000], [139000, 322000], [162000, 305000], [147000, 291000]],
+        new=True,
+    )
+    sheets.append(Sheet("More Presets", "LDH cytotoxicity, dual luciferase, and "
+                        "migration / invasion / colony formation (Experiment Presets → "
+                        "More).", [ldh, luciferase, transwell, wound], new=True))
+
     t_wb = Block(
         "Western Blot values only",
         ["Select → Tools → Transform Only → Western Blot.",
@@ -478,6 +530,10 @@ RIBBON = [
     ("Experiment Presets", "Western Blot · qPCR · CCK-8 · ELISA", False,
      "Assay workflows: normalisation, fold change, viability, IC50, standard curve.",
      "实验流程：归一化、倍数变化、存活率、IC50、标准曲线。"),
+    ("Experiment Presets", "More", True,
+     ("LDH Cytotoxicity, Dual Luciferase, Migration / Invasion / Colony "
+      "(counts, % of control or wound closure)."),
+     "LDH 细胞毒性、双荧光素酶、迁移/侵袭/克隆形成（计数、相对对照 % 或划痕愈合率）。"),
     ("Tools", "Transform Only", False,
      "Writes the processed values without a figure.",
      "只写出处理后的数值，不画图。"),
@@ -532,6 +588,8 @@ SHEET_GUIDE = {
              "存活率或抑制率、剂量反应曲线和 IC50。"),
     "ELISA": ("Standard curve, sample concentrations and group comparison.",
               "标准曲线、样本浓度和组间比较。"),
+    "More Presets": ("LDH cytotoxicity, dual luciferase, Transwell, colonies, wound healing.",
+                     "LDH 细胞毒性、双荧光素酶、Transwell、克隆形成、划痕愈合。"),
     "Transform": ("Processed WB and qPCR values without a figure.",
                   "只要 WB、qPCR 的处理结果，不画图。"),
     "Standard Curve": ("Any standard curve and back-calculation.",

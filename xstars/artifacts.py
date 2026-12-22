@@ -33,6 +33,7 @@ from .config import (
     CanvasMode,
     ChartType,
     ComparisonMode,
+    CountReadout,
     DataType,
     DoseAxisScale,
     DoseFigure,
@@ -593,6 +594,7 @@ def _config_from_dict(snapshot: Any) -> PrismConfig:
         "source_workbook", "source_sheet", "source_range",
         "check_updates",
         "grouped_chart", "grouped_stats", "swap_factors", "cluster_letters",
+        "preset_max_group", "preset_count_readout",
     })
     missing = sorted(expected_fields - snapshot.keys() - optional_fields)
     if missing:
@@ -618,6 +620,7 @@ def _config_from_dict(snapshot: Any) -> PrismConfig:
         "preset_dose_figure": DoseFigure,
         "preset_qpcr_error_space": QPCRErrorSpace,
         "preset_wb_normalize": WBNormalize,
+        "preset_count_readout": CountReadout,
         "stats_method": StatsMethod,
         "data_type": DataType,
         "posthoc": PostHoc,

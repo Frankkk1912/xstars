@@ -266,3 +266,13 @@ def test_elisa_needs_standards():
 def test_stdout_stays_clean(capsys):
     ok("analyze", {"table": CASES["generic_two_groups"]["table"], "figure": False})
     assert capsys.readouterr().out == ""
+
+
+def test_ldh_preset_notes_the_guessed_release_columns():
+    table = [["Spontaneous", "Drug", "Maximum"], [0.21, 0.46, 1.23], [0.22, 0.50, 1.25],
+             [0.21, 0.47, 1.22]]
+    data = ok("analyze", {"table": table, "preset": "ldh", "figure": False})
+    analysis = data["analyses"][0]
+    assert [group["name"] for group in analysis["groups"]] == ["Spontaneous", "Drug"]
+    assert "maximum release" in analysis["methods_text"]
+    assert any("Maximum release taken as 'Maximum'" in note for note in data["notes"])
