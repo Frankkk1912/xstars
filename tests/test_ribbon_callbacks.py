@@ -51,8 +51,8 @@ def test_figure_menu_items_are_the_figure_commands():
     ids = [node.get("id") for node in _controls() if node.get("onAction").endswith(".SetFigure")]
     # Data Check, BCA, Protocols and the More presets menu run by id through the
     # same callback (no new VBA in the add-ins).
-    for tool in ("run_ldh", "run_luciferase", "run_migration",
-                 "run_data_check", "run_bca", "run_protocols"):
+    for tool in ("run_bca", "run_ldh", "run_luciferase", "run_migration",
+                 "run_data_check", "run_protocols"):
         assert tool in ids
         ids.remove(tool)
     assert ids == list(FIGURE_COMMANDS)
@@ -69,12 +69,12 @@ def test_figure_commands_have_exe_entry_points():
         assert callable(getattr(main, command))  # xstars.exe runs it by name
 
 
-def test_more_presets_menu_runs_the_three_presets():
+def test_more_presets_menu_runs_bca_and_the_three_presets():
     root = ET.parse(RIBBON / "customUI14.xml").getroot()
     menu = root.find(".//ui:menu[@id='mnuMorePresets']", NS)
     assert menu is not None and menu.get("size") == "large"
     ids = [node.get("id") for node in menu]
-    assert ids == ["run_ldh", "run_luciferase", "run_migration"]
+    assert ids == ["run_bca", "run_ldh", "run_luciferase", "run_migration"]
     for command in ids:
         assert Command(command).value == command  # the WPS worker knows it
 
@@ -85,7 +85,7 @@ def test_more_presets_have_exe_and_runpython_entry_points():
 
     from xstars import main
 
-    for command in ("run_ldh", "run_luciferase", "run_migration"):
+    for command in ("run_bca", "run_ldh", "run_luciferase", "run_migration"):
         assert callable(getattr(main, command))  # xstars.exe runs it by name
         with mock.patch.object(main, command) as run:  # the dev add-in's RunPython
             main.run_figure_setting(command)

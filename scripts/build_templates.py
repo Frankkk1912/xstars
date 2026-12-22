@@ -628,7 +628,8 @@ def _sheets() -> list[Sheet]:
     # 2 µg/µL in 100 µL, so its row shows what it can reach instead.
     bca_std = Block(
         "BSA standards (mg/mL)",
-        ["1. Select the standards → Tools → BCA.",
+        ["1. Select the standards → Experiment Presets → More →",
+         "   BCA Protein Loading.",
          "2. Confirm the protocol (built-in: 2 µg/µL in 100 µL, 5× buffer,",
          "   PBS) and click OK. Edit… changes its settings.",
          "3. Select the sample OD table on the right."],
@@ -664,6 +665,10 @@ RIBBON = [
     ("Experiment Presets", "Western Blot · qPCR · CCK-8 · ELISA", False,
      "Assay workflows: normalisation, fold change, viability, IC50, standard curve.",
      "实验流程：归一化、倍数变化、存活率、IC50、标准曲线。"),
+    ("Experiment Presets", "More → BCA Protein Loading", True,
+     ("BCA protein assay: sample concentrations and a loading table (µL of sample, "
+      "buffer and diluent for equal protein)."),
+     "BCA 蛋白定量：样本浓度和上样表（每个样本取多少 µL 蛋白液、缓冲液和稀释液）。"),
     ("Experiment Presets", "More", True,
      ("LDH Cytotoxicity, Dual Luciferase, Migration / Invasion / Colony "
       "(counts, % of control or wound closure)."),
@@ -674,10 +679,6 @@ RIBBON = [
     ("Tools", "Standard Curve", False,
      "Fits a 4PL or linear curve and back-calculates samples.",
      "拟合 4PL 或线性标准曲线并反算样本浓度。"),
-    ("Tools", "BCA", True,
-     ("BCA protein assay: sample concentrations and a loading table (µL of sample, "
-      "buffer and diluent for equal protein)."),
-     "BCA 蛋白定量：样本浓度和上样表（每个样本取多少 µL 蛋白液、缓冲液和稀释液）。"),
     ("Tools", "Protocols", True,
      "Imports, exports and manages protocols: a lab's settings for an experiment, as a file.",
      "导入、导出和管理实验方案：把课题组的实验设置存成文件分享（目前用于 BCA）。"),
