@@ -46,7 +46,7 @@
           <menu id="mnuMorePresets"
                 label="More"
                 size="large"
-                imageMso="ChartTypeOtherInsertGallery"
+                imageMso="ApplicationOptionsDialog"
                 screentip="More experiment presets: BCA protein loading, LDH cytotoxicity, dual luciferase, migration / invasion / colony formation">
             <button id="run_bca"
                     label="BCA Protein Loading"
