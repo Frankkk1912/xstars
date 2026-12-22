@@ -154,10 +154,17 @@ def _shown_as(settings: PrismConfig, n_text: str) -> str:
     return f"{shown} ({n_text})." if n_text else f"{shown}."
 
 
+def _log_text(stats: Any, method: str) -> str:
+    """Names the scale and matching, unless the test's own name already does."""
+    if not getattr(stats, "log_ratios", False) or method == "Ratio paired t-test":
+        return ""
+    return (" Tests were run on log-transformed ratios, matched by membrane "
+            "(each membrane one experiment).")
+
+
 def _tests(stats: Any) -> str:
     method = stats.method or ""
-    logs = (" Tests were run on log-transformed ratios, matched by membrane (each membrane one experiment)."
-            if getattr(stats, "log_ratios", False) and method != "Ratio paired t-test" else "")
+    logs = _log_text(stats, method)
     if stats.omnibus_test is None:
         test = _TWO_GROUP_TEXT.get(method, method)
         exact = " Exact P values were computed." if stats.p_exact else ""
@@ -198,13 +205,14 @@ def _grouped_tests(stats: Any, settings: PrismConfig) -> str:
         methods = list(dict.fromkeys(item.method for item in grouped.within if item.method))
         if len(methods) != 1:
             return (f"{many[0].upper()}{many[1:]} were compared within each {factor} "
-                    f"separately ({stats.method}).")
+                    f"separately ({stats.method})." + _log_text(stats, stats.method))
         test, follow = _split_method(methods[0])
         if not follow:
             test = _TWO_GROUP_TEXT.get(methods[0], methods[0])
-            return f"Within each {factor} separately, the two {many} were compared with {test}."
+            return (f"Within each {factor} separately, the two {many} were compared with {test}."
+                    + _log_text(stats, methods[0]))
         return (f"Within each {factor} separately, {many} were compared with {test}, "
-                f"followed by {follow} {family}.")
+                f"followed by {follow} {family}." + _log_text(stats, methods[0]))
     _, _, posthoc = (stats.method or "").partition(" + ")
     follow = _POSTHOC_TEXT.get(posthoc, posthoc)
     text = (f"Data were analysed by two-way ANOVA with {factor} and {series} as factors and "

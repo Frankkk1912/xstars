@@ -724,7 +724,7 @@ class StatsEngine:
         if result.p_exact is not None:
             rows.append(["P value", _P_KIND[(k > 2, result.p_exact)]])
         if result.log_ratios:
-            rows.append(["Scale", "Log of the ratios, matched by row (each row one membrane)"])
+            rows.append(["Scale", LOG_SCALE_NOTE])
         if result.paired_rows is not None:
             used = f"{result.paired_rows} used"
             if result.excluded_rows:
@@ -782,6 +782,10 @@ def _ordinal_tag(ordinal: bool) -> str:
 
 def _design_tag(paired: bool, membranes: bool) -> str:
     return ", one membrane per row" if membranes else ", paired" if paired else ""
+
+
+# How the result table names the scale when each row is one membrane
+LOG_SCALE_NOTE = "Log of the ratios, matched by row (each row one membrane)"
 
 
 def _log_tag(log_ratios: bool) -> str:

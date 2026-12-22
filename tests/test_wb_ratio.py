@@ -147,3 +147,25 @@ def test_methods_text_names_the_ratio_test():
     text = methods_paragraph(many.analyses[0], reference="GAPDH")
     assert "matched by membrane (each membrane one experiment)." in text
     assert "n = 4 membranes" in text
+
+
+def test_a_grouped_chart_names_the_membrane_design():
+    """Each protein is tested on its own; the record and methods text say how."""
+    akt = [["AKT", *r] for r in RATIOS.to_numpy().tolist()]
+    header, *body = labeled_rows(RATIOS)
+    result = api.analyze([header, *akt, *body], "wb", preset_wb_membranes=True,
+                         grouped_chart=True, plot=False)
+    analysis = result.analyses[0]
+    assert analysis.provenance["wb_membranes"] is True and analysis.provenance["paired"] is True
+    assert "one membrane per row, log ratios" in analysis.stats.decision_path
+    assert any(row[0] == "Scale" for row in analysis.stats.summary)
+    text = methods_paragraph(analysis, reference="GAPDH")
+    assert "n = 4 membranes" in text
+    assert "matched by membrane (each membrane one experiment)." in text
+
+
+def test_a_saved_figure_keeps_the_membrane_design():
+    from xstars.artifacts import _stats_from_dict, _stats_to_dict
+
+    stats_result = StatsEngine(MEMBRANES).analyze(RATIOS)
+    assert _stats_from_dict(_stats_to_dict(stats_result)).log_ratios is True

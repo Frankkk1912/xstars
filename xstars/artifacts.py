@@ -710,6 +710,7 @@ def _stats_to_dict(stats_result: StatsResult | None) -> dict[str, Any] | None:
         "data_type": stats_result.data_type,
         "auto_reason": stats_result.auto_reason,
         "letters": dict(stats_result.letters),
+        "log_ratios": stats_result.log_ratios,
         "grouped": None if stats_result.grouped is None else stats_result.grouped.to_dict(),
     }
 
@@ -793,6 +794,7 @@ def _stats_from_dict(snapshot: Any) -> StatsResult | None:
             auto_reason=snapshot.get("auto_reason", ""),
             # Added in 1.8
             letters=dict(snapshot.get("letters", {})),
+            log_ratios=bool(snapshot.get("log_ratios", False)),
             grouped=_grouped_from_dict(snapshot.get("grouped")),
         )
     except (KeyError, TypeError, ValueError) as exc:
