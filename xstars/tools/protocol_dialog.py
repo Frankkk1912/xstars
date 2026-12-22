@@ -1,14 +1,15 @@
 """Tk pieces for protein loading protocols (from 1.8).
 
-``EditProtocolDialog`` opens from the BCA window's Edit… button and shows a
-protocol's settings as fields (``ProtocolForm``): use them for this run, or
-keep them as a new protocol. ``SaveProtocolDialog`` asks for its name, author
+``EditProtocolDialog`` opens from the Edit… buttons of the BCA and Protocols
+windows and shows a protocol's settings as fields (``ProtocolForm``): use them
+for this run (BCA), save them, or keep them as a new protocol. ``SaveProtocolDialog`` asks for its name, author
 and description.
 """
 
 from __future__ import annotations
 
 import tkinter as tk
+from dataclasses import replace
 from tkinter import messagebox, ttk
 from typing import Callable
 
@@ -222,20 +223,23 @@ def close_modal(window: tk.Toplevel, parent: tk.Misc) -> None:
 
 
 class EditProtocolDialog:
-    """A protocol's settings as fields, over the BCA window.
+    """A protocol's settings as fields, over the window it was opened from.
 
-    *on_use* gets the settings for this run only; *on_save* gets a protocol
-    to keep. Cancel changes nothing.
+    With *on_use* (the BCA window) they can be used for this run only. Without
+    it (the Protocols window) a saved protocol can be changed in place; the
+    built-in one only becomes a new protocol. *on_save* gets a protocol to
+    keep. Cancel changes nothing.
     """
 
     def __init__(
         self, parent: tk.Misc, protocol: ProtocolFile, *,
         settings: LoadingProtocol | None = None,
-        on_use: Callable[[LoadingProtocol], None],
+        on_use: Callable[[LoadingProtocol], None] | None = None,
         on_save: Callable[[ProtocolFile], None],
     ) -> None:
         self.parent = parent
         self.protocol = protocol
+        self._builtin = protocol.name == protocol_file.BUILTIN_NAME
         self.on_use = on_use
         self.on_save = on_save
         self.window = tk.Toplevel(parent)
@@ -252,11 +256,21 @@ class EditProtocolDialog:
         bottom.pack(side="bottom", fill="x")
         self._status = ttk.Label(bottom, text="", wraplength=600)
         self._status.pack(anchor="w", pady=(0, 6))
-        ttk.Button(bottom, text="Use for this run", command=self._on_use).pack(
-            side="right", padx=(6, 0))
-        ttk.Button(bottom, text="Save as new protocol…", command=self._on_save_as).pack(
-            side="right", padx=(6, 0))
-        ttk.Button(bottom, text="Cancel", command=self._close).pack(side="right")
+        actions: list[tuple[str, Callable[[], None]]] = [
+            ("Save as new protocol…", self._on_save_as), ("Cancel", self._close)]
+        if on_use is not None:
+            self._hint = "Changes are used for this run only, unless you save them."
+            actions.insert(0, ("Use for this run", self._on_use))
+        elif self._builtin:
+            self._hint = "The built-in protocol stays as it is. Save yours as a new one."
+        else:
+            self._hint = f"Save changes '{protocol.name}' on this computer."
+            actions.insert(0, ("Save", self._on_save))
+        self.buttons: dict[str, ttk.Button] = {}
+        for label, command in actions:  # from the right
+            button = ttk.Button(bottom, text=label, command=command)
+            button.pack(side="right", padx=(6, 0))
+            self.buttons[label] = button
 
         # The settings scroll when the screen is too short for all of them.
         middle = ttk.Frame(self.window, padding=(12, 8, 12, 4))
@@ -296,10 +310,7 @@ class EditProtocolDialog:
         except ValueError as exc:
             self._status.configure(text=str(exc), foreground="red")
         else:
-            self._status.configure(
-                text="Changes are used for this run only, unless you save them.",
-                foreground="gray",
-            )
+            self._status.configure(text=self._hint, foreground="gray")
 
     def _read(self) -> LoadingProtocol | None:
         try:
@@ -310,16 +321,21 @@ class EditProtocolDialog:
 
     def _on_use(self) -> None:
         settings = self._read()
-        if settings is not None:
+        if settings is not None and self.on_use is not None:
             self._close()
             self.on_use(settings)
+
+    def _on_save(self) -> None:
+        """Change the protocol itself; its name, author and license stay."""
+        settings = self._read()
+        if settings is not None:
+            self._saved(replace(self.protocol, settings=settings, created_with="", skipped=[]))
 
     def _on_save_as(self) -> None:
         settings = self._read()
         if settings is None:
             return
-        base = self.protocol
-        builtin = base.name == protocol_file.BUILTIN_NAME
+        base, builtin = self.protocol, self._builtin
         SaveProtocolDialog(
             self.window, settings,
             name="My lab's BCA protocol" if builtin else base.name,

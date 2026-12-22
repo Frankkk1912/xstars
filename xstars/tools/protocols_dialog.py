@@ -1,8 +1,8 @@
 """The Protocols window (from 1.8): every protocol on this computer, of any kind.
 
 Opens from its own ribbon button (Tools → Protocols) and from the last item of
-a tool's protocol list. It imports, exports, duplicates and deletes protocols;
-their settings are edited in the tool that uses them. Protocols describe
+a tool's protocol list. It edits, imports, exports, duplicates and deletes
+protocols; Edit… is the same window as in the tool. Protocols describe
 experiments only: how figures look is set in the Figure menus.
 """
 
@@ -24,7 +24,7 @@ except ImportError:
 
 from .. import protocol_file
 from ..protocol_file import KIND_LABELS, ProtocolFile
-from .protocol_dialog import center_on, close_modal
+from .protocol_dialog import EditProtocolDialog, center_on, close_modal
 
 TITLE = "XSTARS Protocols"
 COMMUNITY_URL = ""  # the public protocol library; its button shows once this is set
@@ -44,8 +44,8 @@ def details(protocol: ProtocolFile) -> str:
 
 class ProtocolsDialog:
     """The window. With *parent* it opens over that window; *on_close* gets the
-    name of the protocol imported last, or "": looking around, copying and
-    deleting never change which protocol the tool uses. Without *parent*,
+    name of the protocol imported or made with Edit… last, or "": looking
+    around, copying and deleting never change which protocol the tool uses. Without *parent*,
     :meth:`show` runs it alone."""
 
     def __init__(
@@ -55,7 +55,7 @@ class ProtocolsDialog:
         self.parent = parent
         self.on_close = on_close
         self._chosen = chosen  # the one the tool uses
-        self._imported = ""
+        self._added = ""
         self._items: dict[str, ProtocolFile] = {}  # tree item -> protocol
         if parent is not None:
             self.window: tk.Misc = tk.Toplevel(parent)
@@ -107,7 +107,7 @@ class ProtocolsDialog:
         actions.pack(fill="x")
         self.buttons: dict[str, ttk.Button] = {}
         for label, command in (
-            ("Import…", self._on_import), ("Export…", self._on_export),
+            ("Edit…", self._on_edit), ("Import…", self._on_import), ("Export…", self._on_export),
             ("Duplicate", self._on_duplicate), ("Delete", self._on_delete),
         ):
             button = ttk.Button(actions, text=label, command=command)
@@ -158,7 +158,7 @@ class ProtocolsDialog:
         self._details.delete("1.0", "end")
         self._details.insert("1.0", details(protocol) if protocol else "")
         self._details.configure(state="disabled")
-        for label in ("Export…", "Duplicate"):
+        for label in ("Edit…", "Export…", "Duplicate"):
             self.buttons[label].configure(state="normal" if protocol else "disabled")
         # The built-in protocol has no file to delete.
         deletable = protocol is not None and self._is_saved(protocol)
@@ -177,6 +177,16 @@ class ProtocolsDialog:
             return False
         self._load(protocol.name)
         return True
+
+    def _on_edit(self) -> None:
+        protocol = self.selected()
+        if protocol is not None:
+            self._editor = EditProtocolDialog(self.window, protocol, on_save=self._on_edited)
+
+    def _on_edited(self, protocol: ProtocolFile) -> None:
+        before = self.selected()
+        if self._keep(protocol) and (before is None or before.name != protocol.name):
+            self._added = protocol.name  # a new protocol is there to be used
 
     def _on_import(self) -> None:
         path = filedialog.askopenfilename(
@@ -217,13 +227,13 @@ class ProtocolsDialog:
             parent=self.window,
         ):
             if self._keep(replace(protocol, skipped=[])):
-                self._imported = protocol.name
+                self._added = protocol.name
 
     def _already_here(self, protocol: ProtocolFile, message: str) -> None:
         """Nothing to add, but importing it still chooses it."""
         messagebox.showinfo("Import protocol", message, parent=self.window)
         self._load(protocol.name)
-        self._imported = protocol.name
+        self._added = protocol.name
 
     def _on_export(self) -> None:
         protocol = self.selected()
@@ -274,4 +284,4 @@ class ProtocolsDialog:
         else:
             close_modal(self.window, self.parent)
         if self.on_close is not None:
-            self.on_close(self._imported)
+            self.on_close(self._added)
