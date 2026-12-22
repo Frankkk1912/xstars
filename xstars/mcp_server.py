@@ -1021,9 +1021,9 @@ def configure(mode: Mode) -> None:
     before, after = tools(_mode), tools(mode)
     for name in before.keys() - after.keys():
         server.remove_tool(name)
-    for name, (tool, annotations) in after.items():
+    for name, (tool, hints) in after.items():
         if name not in before:
-            server.add_tool(tool, annotations=annotations)
+            server.add_tool(tool, annotations=hints)
     server._lowlevel_server.instructions = _instructions(mode)
     _mode = mode
 
