@@ -12,7 +12,7 @@
 from __future__ import annotations
 
 import tkinter as tk
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from contextlib import suppress
 from dataclasses import dataclass, field
 from tkinter import filedialog, messagebox
@@ -62,6 +62,7 @@ from .config import (
 from .control import find_control_group, is_control_name
 from .last_run import save_last_run
 from .presets.reference import find_reference
+from .tools import reshape
 from .tools.concentration import DoseHeaders, parse_dose_headers
 from .update_check import notice as update_notice
 from .update_check import start_background_check
@@ -133,7 +134,7 @@ def _count_readout_label(readout: CountReadout) -> str:
 class SimplePresetControls:
     """The settings of the LDH, dual luciferase and migration presets (1.8).
 
-    Shared by the settings window and Transform Only. Each preset has its
+    Shared by the settings window and Transform Data. Each preset has its
     own frame; the caller packs the one that is chosen.
     """
 
@@ -1939,35 +1940,45 @@ def fit_window_to_screen(
 
 
 class TransformOnlyDialog:
-    """Simplified dialog for transform-only mode.
+    """The Transform Data window (called Transform Only before 1.8).
 
-    Shows only experiment preset selection and an option to include statistics.
-    Returns an updated ``PrismConfig`` or ``None`` on cancel.
+    Applies an experiment preset (optionally with statistics) or, from 1.8,
+    turns a long table wide or a wide table long. Returns a ``PrismConfig``
+    or ``None`` on cancel; a reshape rides on it as ``_reshape``.
     """
+
+    MODE_LABELS = {
+        "preset": "Experiment preset",
+        reshape.LONG_TO_WIDE: "Long → wide",
+        reshape.WIDE_TO_LONG: "Wide → long",
+    }
 
     def __init__(
         self,
         group_names: list[str],
         group_sizes: dict[str, int],
         base_config: PrismConfig | None = None,
+        table: Sequence[Sequence[Any]] | None = None,
     ) -> None:
         self.group_names = group_names
         self.group_sizes = group_sizes
         saved = PrismConfig.load()
         self.config = base_config if base_config is not None else saved
         self.result: PrismConfig | None = None
+        self.table = [list(row) for row in table] if table else None
+        self._long = self.table is not None and reshape.looks_long(self.table)
 
     def show(self) -> PrismConfig | None:
         if HAS_TTKB:
             self._root = ttkb.Window(
-                title="XSTARS — Transform Only",
+                title="XSTARS — Transform Data",
                 themename="cosmo",
                 resizable=(False, False),
                 minsize=(460, 400),
             )
         else:
             self._root = tk.Tk()
-            self._root.title("XSTARS — Transform Only")
+            self._root.title("XSTARS — Transform Data")
             self._root.resizable(False, False)
             self._root.minsize(420, 380)
         self._build_ui()
@@ -1987,13 +1998,29 @@ class TransformOnlyDialog:
         # --- Data summary ---
         summary_frame = ttk.Labelframe(root, text="Detected Data", padding=8)
         summary_frame.pack(fill="x", **pad)
-        summary_text = "  |  ".join(
-            f"{g}: n={self.group_sizes.get(g, 0)}" for g in self.group_names
+        self._summary_var = tk.StringVar()
+        ttk.Label(
+            summary_frame, textvariable=self._summary_var, wraplength=380
+        ).pack(anchor="w")
+
+        # --- What to do (from 1.8: long ↔ wide next to the presets) ---
+        self._mode_var = tk.StringVar(
+            value=reshape.LONG_TO_WIDE if self._long else "preset"
         )
-        ttk.Label(summary_frame, text=summary_text, wraplength=380).pack(anchor="w")
+        if self.table is not None:
+            mode_frame = ttk.Labelframe(root, text="Transform", padding=6)
+            mode_frame.pack(fill="x", **pad)
+            for mode, label in self.MODE_LABELS.items():
+                ttk.Radiobutton(
+                    mode_frame, text=label, variable=self._mode_var, value=mode,
+                ).pack(side="left", padx=8)
+        self._body = ttk.Frame(root)
+        self._body.pack(fill="x")
+        self._preset_part = ttk.Frame(self._body)
+        self._build_reshape_parts(ttk, pad)
 
         # --- Experiment Preset ---
-        exp_frame = ttk.Labelframe(root, text="Experiment Type", padding=6)
+        exp_frame = ttk.Labelframe(self._preset_part, text="Experiment Type", padding=6)
         exp_frame.pack(fill="x", **pad)
 
         self._exp_var = tk.StringVar(value=self.config.experiment_preset.value)
@@ -2013,7 +2040,7 @@ class TransformOnlyDialog:
         self._wb_frame = ttk.Frame(exp_frame)
         ttk.Label(self._wb_frame, text="Control group:").pack(anchor="w", padx=8)
         self._wb_control_var = tk.StringVar(
-            value=self.config.preset_control_group or self.group_names[0]
+            value=self.config.preset_control_group or (self.group_names[0] if self.group_names else "")
         )
         ttk.Combobox(
             self._wb_frame, textvariable=self._wb_control_var,
@@ -2029,7 +2056,7 @@ class TransformOnlyDialog:
         self._qpcr_frame = ttk.Frame(exp_frame)
         ttk.Label(self._qpcr_frame, text="Control group:").pack(anchor="w", padx=8)
         self._qpcr_control_var = tk.StringVar(
-            value=self.config.preset_control_group or self.group_names[0]
+            value=self.config.preset_control_group or (self.group_names[0] if self.group_names else "")
         )
         ttk.Combobox(
             self._qpcr_frame, textvariable=self._qpcr_control_var,
@@ -2057,7 +2084,7 @@ class TransformOnlyDialog:
         self._cck8_frame = ttk.Frame(exp_frame)
         ttk.Label(self._cck8_frame, text="Control group:").pack(anchor="w", padx=8)
         self._cck8_control_var = tk.StringVar(
-            value=self.config.preset_control_group or self.group_names[0]
+            value=self.config.preset_control_group or (self.group_names[0] if self.group_names else "")
         )
         ttk.Combobox(
             self._cck8_frame, textvariable=self._cck8_control_var,
@@ -2102,7 +2129,7 @@ class TransformOnlyDialog:
         self._on_preset_change()
 
         # --- Options ---
-        opts_frame = ttk.Labelframe(root, text="Options", padding=6)
+        opts_frame = ttk.Labelframe(self._preset_part, text="Options", padding=6)
         opts_frame.pack(fill="x", **pad)
 
         self._stats_var = tk.BooleanVar(value=False)
@@ -2131,6 +2158,106 @@ class TransformOnlyDialog:
                 side="right", padx=4
             )
 
+        self._mode_var.trace_add("write", lambda *_: self._on_mode_change())
+        self._on_mode_change()
+
+    # -- long ↔ wide ---------------------------------------------------
+
+    def _build_reshape_parts(self, ttk: Any, pad: dict[str, int]) -> None:
+        headers = reshape.headers_of(self.table) if self.table else []
+        # Two columns with the same name stay apart in the lists.
+        self._column_names = [
+            f"{name} ({index + 1})" if headers.count(name) > 1 else name
+            for index, name in enumerate(headers)
+        ]
+        none = "(none)"
+        try:
+            layout = reshape.guess_long_layout(self.table) if self.table else None
+        except ValueError:
+            layout = None
+
+        def name(column: int | None) -> str:
+            return self._column_names[column] if column is not None else none
+
+        self._long_part = ttk.Labelframe(self._body, text="Long → Wide", padding=6)
+        self._long_part.columnconfigure(1, weight=1)
+        self._long_vars: dict[str, tk.StringVar] = {}
+        roles = [
+            ("groups", "Groups:", False),
+            ("values", "Values:", False),
+            ("rows", "Row names:", True),
+            ("pair_by", "Pair rows by:", True),
+        ]
+        for row, (role, text, optional) in enumerate(roles):
+            column = getattr(layout, role) if layout is not None else None
+            if column is None and not optional and self._column_names:
+                column = len(self._column_names) - 1 if role == "values" else 0
+            var = tk.StringVar(value=name(column))
+            self._long_vars[role] = var
+            ttk.Label(self._long_part, text=text).grid(
+                row=row, column=0, sticky="w", padx=8, pady=2)
+            ttk.Combobox(
+                self._long_part, textvariable=var, state="readonly", width=24,
+                values=([none] if optional else []) + self._column_names,
+            ).grid(row=row, column=1, sticky="ew", padx=8, pady=2)
+
+        self._wide_part = ttk.Labelframe(self._body, text="Wide → Long", padding=6)
+        self._names_var = tk.BooleanVar(
+            value=bool(self.table) and reshape.first_column_is_names(self.table)
+        )
+        ttk.Checkbutton(
+            self._wide_part, text="First column is row names", variable=self._names_var,
+        ).pack(anchor="w", padx=8)
+        self._replicate_var = tk.BooleanVar(value=False)
+        ttk.Checkbutton(
+            self._wide_part, text="Add replicate number", variable=self._replicate_var,
+        ).pack(anchor="w", padx=8)
+        self._pad = pad
+
+    def _on_mode_change(self) -> None:
+        mode = self._mode_var.get()
+        parts = {
+            "preset": self._preset_part,
+            reshape.LONG_TO_WIDE: self._long_part,
+            reshape.WIDE_TO_LONG: self._wide_part,
+        }
+        for part in parts.values():
+            part.pack_forget()
+        if mode == "preset":
+            parts[mode].pack(fill="x")
+        else:
+            parts[mode].pack(fill="x", **self._pad)
+        if mode == "preset" or self.table is None:
+            self._summary_var.set("  |  ".join(
+                f"{g}: n={self.group_sizes.get(g, 0)}" for g in self.group_names
+            ))
+        else:
+            rows = sum(
+                1 for row in self.table[1:]
+                if not all(reshape.is_blank(cell) for cell in row)
+            )
+            self._summary_var.set(f"{rows} rows × {len(self.table[0])} columns")
+
+    def _reshape_choice(self) -> reshape.ReshapeChoice:
+        mode = self._mode_var.get()
+        if mode == reshape.WIDE_TO_LONG:
+            return reshape.ReshapeChoice(
+                mode, first_column_names=self._names_var.get(),
+                replicate=self._replicate_var.get(),
+            )
+        index = {name: i for i, name in enumerate(self._column_names)}
+        picked = {role: index.get(var.get()) for role, var in self._long_vars.items()}
+        if picked["groups"] is None or picked["values"] is None:
+            raise ValueError("Choose the Groups and Values columns.")
+        layout = reshape.LongLayout(
+            groups=picked["groups"], values=picked["values"],
+            rows=picked["rows"], pair_by=picked["pair_by"],
+        )
+        used = layout.columns()
+        if len(set(used)) != len(used):
+            raise ValueError("Choose a different column for each role.")
+        return reshape.ReshapeChoice(mode, layout=layout)
+
     def _on_preset_change(self) -> None:
         label = self._exp_var.get()
         val = self._exp_value_map.get(label, "none")
@@ -2156,6 +2283,17 @@ class TransformOnlyDialog:
             self._qpcr_format_frame.pack(fill="x", pady=2)
 
     def _on_ok(self) -> None:
+        if self._mode_var.get() != "preset":
+            try:
+                choice = self._reshape_choice()
+            except ValueError as exc:
+                messagebox.showwarning("XSTARS", str(exc), parent=self._root)
+                return
+            self.result = PrismConfig.load()
+            self.result._reshape = choice  # type: ignore[attr-defined]
+            self.result._include_stats = False  # type: ignore[attr-defined]
+            self._root.destroy()
+            return
         exp_label = self._exp_var.get()
         exp_val = self._exp_value_map.get(exp_label, "none")
         exp_preset = ExperimentPreset(exp_val)

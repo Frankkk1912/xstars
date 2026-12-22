@@ -24,7 +24,7 @@
                     </menu>
                 </group>
                 <group id="xstarsToolsGroup" label="Tools">
-                    <button id="xstarsTransform" label="Transform Only" screentip="只做数据转换，不出图" onAction="OnAction" getImage="GetImage" size="large"/>
+                    <button id="xstarsTransform" label="Transform Data" screentip="数据转换：按实验预设处理数据，或长表↔宽表互转，不出图" onAction="OnAction" getImage="GetImage" size="large"/>
                     <button id="xstarsStandardCurve" label="Standard Curve" screentip="拟合标准曲线并反算" onAction="OnAction" getImage="GetImage" size="large"/>
                     <button id="xstarsDataCheck" label="Data Check" screentip="检查选中的数据里有没有重复录入的组或数值（不改数据）" onAction="OnAction" getImage="GetImage" size="large"/>
                     <button id="xstarsProtocols" label="&#8203;&#160;&#160;Protocols&#160;&#160;&#8203;" screentip="实验方案：导入、导出、复制和删除（目前用于 BCA）" onAction="OnAction" getImage="GetImage" size="large"/>

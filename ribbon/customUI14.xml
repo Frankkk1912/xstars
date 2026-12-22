@@ -72,10 +72,10 @@
         </group>
         <group id="grpTools" label="Tools">
           <button id="btnTransformOnly"
-                  label="Transform Only"
+                  label="Transform Data"
                   size="large"
                   imageMso="ConvertTextToTable"
-                  screentip="Apply preset data processing and write results (no stats or chart)"
+                  screentip="Apply a preset's data processing, or turn a long table wide (or wide long), and write the result under the data (no chart)"
                   onAction="RibbonCallbacks.TransformOnly"/>
           <button id="btnStandardCurve"
                   label="Standard Curve"
