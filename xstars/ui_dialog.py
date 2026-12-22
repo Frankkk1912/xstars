@@ -774,13 +774,17 @@ class SettingsDialog:
         self._wb_reference_row, self._wb_reference_var, self._wb_reference_combo = (
             self._reference_row(ttk, self._wb_frame, self.config.preset_reference_protein)
         )
-        # One membrane = one experiment (from 1.8): its own design, not Paired
+        # What the rows are (from 1.8). For WB this replaces Paired.
         self._wb_membranes_var = tk.BooleanVar(value=self.config.preset_wb_membranes)
-        self._wb_membranes_check = ttk.Checkbutton(
-            self._wb_frame, text="Each row is one membrane",
-            variable=self._wb_membranes_var, command=self._on_membranes_toggle,
-        )
-        self._wb_membranes_check.pack(anchor="w", padx=8, pady=(2, 0))
+        ttk.Label(self._wb_frame, text="Replicates are:").pack(anchor="w", padx=8, pady=(6, 0))
+        self._wb_design_radios = []
+        for text, matched in (("Independent samples", False), ("One experiment per row", True)):
+            radio = ttk.Radiobutton(
+                self._wb_frame, text=text, value=matched,
+                variable=self._wb_membranes_var, command=self._on_membranes_toggle,
+            )
+            radio.pack(anchor="w", padx=(16, 8), pady=(2, 0))
+            self._wb_design_radios.append(radio)
         self._wb_normalize_frame = ttk.Frame(self._wb_frame)
         ttk.Label(self._wb_normalize_frame, text="Divide each row by:").pack(anchor="w", padx=(32, 8))
         self._wb_normalize_var = tk.StringVar(value=self.config.preset_wb_normalize.value)
@@ -1363,11 +1367,13 @@ class SettingsDialog:
         two_way = self._grouped() and self._grouped_mode() is GroupedStats.TWO_WAY
         if two_way:  # for unpaired data only
             self._wb_membranes_var.set(False)
-        self._wb_membranes_check.configure(state="disabled" if two_way else "normal")
+        self._wb_design_radios[1].configure(state="disabled" if two_way else "normal")
         membranes = self._membranes()
-        if membranes:
+        if self._preset_value() == "wb":  # decided by "Replicates are" alone
             self._paired_var.set(False)
-        self._paired_check.configure(state="disabled" if two_way or membranes else "normal")
+            self._paired_check.grid_remove()
+        elif len(self.group_names) >= 2:
+            self._paired_check.grid()
         if membranes:
             self._wb_normalize_frame.pack(fill="x", pady=(2, 0))
         else:
