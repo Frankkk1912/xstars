@@ -95,6 +95,9 @@ def test_ldh_guesses_its_columns():
     assert guess_max_group(["Low dose", "High dose", "Maximum"]) == "Maximum"
     assert guess_spontaneous_group(["Low dose", "High dose", "Spontaneous"]) == "Spontaneous"
     assert guess_max_group(["Maxacalcitol", "Control"]) == ""
+    for sep in (" ", "_", "-", ".", ""):
+        assert guess_spontaneous_group(["Drug", f"Low{sep}control"]) == f"Low{sep}control"
+        assert guess_max_group(["Drug", f"High{sep}ctrl"]) == f"High{sep}ctrl"
     config = PrismConfig(experiment_preset=ExperimentPreset.LDH)
     fill_preset_groups(config, ["Blank", "Spontaneous", "Drug", "Maximum"])
     assert (config.preset_control_group, config.preset_max_group, config.preset_blank_group) == (

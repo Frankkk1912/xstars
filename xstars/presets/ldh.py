@@ -21,8 +21,8 @@ from . import BasePreset, PresetOptions, register_preset
 # Names that mark a release column: a prefix (Maximum, Max release, Lysis,
 # Triton X-100, 最大释放, Spontaneous, 自发释放) or a whole name (High, Low
 # control), so that treatments such as "High dose" or "Low dose" never match.
-_MAX = re.compile(r"^(max(imum|imal)?(?![a-z])|lys(is|ed)|triton|最大|裂解|high(\s*control|\s*ctrl)?$)")
-_SPONTANEOUS = re.compile(r"^(spont|自发|low(\s*control|\s*ctrl)?$)")
+_MAX = re.compile(r"^(max(imum|imal)?(?![a-z])|lys(is|ed)|triton|最大|裂解|high([\s_.-]*(control|ctrl))?$)")
+_SPONTANEOUS = re.compile(r"^(spont|自发|low([\s_.-]*(control|ctrl))?$)")
 
 
 def _guess(groups: list[str], pattern: re.Pattern[str]) -> str:
