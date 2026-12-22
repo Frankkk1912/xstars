@@ -28,7 +28,20 @@ from .fingerprint import data_fingerprint
 from .plot_engine import PlotEngine, canvas_export_options, export_figure
 from .provenance import SOURCE_KEYS, set_source_workbook, source_location
 from .stats_engine import StatsEngine
-from .ui_dialog import SettingsDialog, SelectionSummary, TransformOnlyDialog
+
+try:
+    from .ui_dialog import SettingsDialog, SelectionSummary, TransformOnlyDialog
+except ModuleNotFoundError as _exc:
+    # A Python without tkinter (Homebrew's, for one) opens no windows. The
+    # MCP server's Excel tools use this module and need none.
+    if "tkinter" not in str(_exc):
+        raise
+    _NO_WINDOWS = f"XSTARS windows need tkinter, which this Python does not have ({_exc})."
+
+    def _no_window(*_args: Any, **_kwargs: Any) -> Any:
+        raise RuntimeError(_NO_WINDOWS)
+
+    SettingsDialog = SelectionSummary = TransformOnlyDialog = cast(Any, _no_window)
 
 xw = import_module("xlwings")
 _application_analysis = import_module(".application.analysis", __package__)

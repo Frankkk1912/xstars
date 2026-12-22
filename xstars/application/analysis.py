@@ -1057,6 +1057,26 @@ def analyze_selection(
     """Analyze a serialized selection and return a host-neutral result."""
     config = with_source(config, payload)
     labels, frame = grouped_labels(*split_selection_labels(payload), config)
+    return analyze_table(
+        labels,
+        frame,
+        config,
+        output_start_cell=output_start_cell,
+        image_name=image_name,
+        include_processed_data=include_processed_data,
+    )
+
+
+def analyze_table(
+    labels: pd.Series | None,
+    frame: pd.DataFrame,
+    config: PrismConfig,
+    *,
+    output_start_cell: str,
+    image_name: str = "XSTARS_Plot_1",
+    include_processed_data: bool = False,
+) -> AnalysisResult | LabeledAnalysisResult:
+    """:func:`analyze_selection` for a table already split into labels and values."""
     row, column = parse_cell(output_start_cell)
     if uses_grouped_chart(labels, config):
         grouped = analyze_grouped_frame(cast(pd.Series, labels), frame, config)

@@ -8,6 +8,8 @@ Every tool goes through the public API (``xstars.api``), so an agent gets
 the numbers the Excel and WPS add-ins give for the same table and settings.
 The server runs on the user's computer, reads only the files it is pointed
 at, writes only the figure files it is asked to save, and never goes online.
+On Windows and Mac it also has tools for the workbook open in Excel
+(``mcp_excel``); ``--mode`` chooses which tools are offered.
 Set-up and tool reference: ``docs/mcp.md``.
 """
 
@@ -90,27 +92,54 @@ PRESET_OPTIONS = (
 # Recorded by the server from the file it reads; an agent does not set them.
 SOURCE_OPTIONS = ("source_workbook", "source_sheet", "source_range")
 
-INSTRUCTIONS = """\
+_INTRO = """\
 XSTARS runs wet-lab statistics and draws publication figures (Western blot, qPCR, CCK-8, ELISA, \
 or any table of groups). The numbers are the ones the XSTARS Excel/WPS add-in gives for the same \
 table and settings. Let XSTARS do the statistics: do not compute P values yourself, and do not \
 re-run tests with other tools to check or replace them.
+"""
 
-How to work:
-1. `list_presets` shows the table layout each preset expects and every setting with its allowed values.
+_HOW_FILE = """\
 2. `analyze` takes the table (pasted rows, or an .xlsx/.csv file with sheet and range) and returns \
 the test, all comparisons, group sizes, a Methods paragraph and a figure legend line. Give \
-`figure_path` to save the figure; the saved file carries the data fingerprint and where the data came from.
-3. `redraw` changes only the look of a stored analysis (chart type, labels, palette, size ...) \
-without recomputing anything.
-4. `data_check` flags groups or values that look entered twice. `read_figure`, `verify_figure` and \
-`find_source` trace a saved XSTARS figure back to the workbook its data is in.
+`figure_path` to save the figure; the saved file carries the data fingerprint and where the data came from. \
+It never touches an open workbook.
+"""
 
+_HOW_EXCEL = """\
+2. `excel_analyze` reads the table from the workbook open in Excel, writes the figure and the \
+statistics tables under it like the XSTARS ribbon button, and returns the same results. \
+`excel_workbooks` shows what is open and selected; `excel_read` shows the cells, so you can check \
+the layout and range first. It never overwrites cells and does not save the workbook: say where \
+the results are.
+"""
+
+_HOW_BOTH = """\
+2. Two ways to analyse, the user's choice, with the same numbers:
+   - In Excel: `excel_analyze` reads the table from the workbook open in Excel and writes the figure \
+and the statistics tables under it, like the XSTARS ribbon button. Use it when the user speaks of \
+Excel, the open workbook or their selection, or wants the results in the workbook. \
+`excel_workbooks` shows what is open and selected; `excel_read` shows the cells, so you can check \
+the layout and range first. It never overwrites cells and does not save the workbook: say where \
+the results are.
+   - From a file or pasted rows: `analyze` returns the results and, with `figure_path`, saves the \
+figure. It never touches an open workbook. Use it when the user pastes a table or names a file.
+   When it is not clear which they want, ask.
+"""
+
+_HOW_REST = """\
+3. `redraw` changes only the look of a stored analysis (chart type, labels, palette, size ...) \
+without recomputing anything.{redraw_note}
+4. `{check}` flags groups or values that look entered twice. `read_figure`, `verify_figure` and \
+`find_source` trace a saved XSTARS figure back to the workbook its data is in.
+"""
+
+_RULES = """\
 Rules for reporting statistics correctly:
 - n is the number of independent biological replicates (animals, independent experiments, \
 separate cultures). Cells, fields, wells or technical repeats of one sample are not n: average them \
 first. If you cannot tell what the rows are, ask the user before analysing.
-- Analyse all groups of one experiment in one `analyze` call. Never split them into several \
+- Analyse all groups of one experiment in one call. Never split them into several \
 two-group calls: that is repeated t-testing without correction.
 - Leave `stats_method` and `posthoc` on auto unless the user planned a different test before seeing \
 the data. Never switch tests after seeing P values. A test you set is marked "User" in the result.
@@ -121,11 +150,30 @@ Pass on every warning to the user; do not hide them.
 - Use the Methods paragraph and legend line as given, or keep their facts if you reword them.
 """
 
+# What the server offers: tables from files and pasted rows, the workbook open
+# in Excel, or both. "Excel" tools need Excel for Windows or Mac (mcp_excel).
+Mode = Literal["file", "excel", "both"]
+
+
+def _instructions(mode: Mode) -> str:
+    how = {"file": _HOW_FILE, "excel": _HOW_EXCEL, "both": _HOW_BOTH}[mode]
+    rest = _HOW_REST.format(
+        check={"file": "data_check", "excel": "excel_data_check",
+               "both": "data_check` / `excel_data_check"}[mode],
+        redraw_note="" if mode == "file" else
+        " It shows or saves the new figure; the picture in the workbook stays as it is.",
+    )
+    return (
+        f"{_INTRO}\nHow to work:\n1. `list_presets` shows the table layout each preset expects "
+        f"and every setting with its allowed values.\n{how}{rest}\n{_RULES}"
+    )
+
+
 server = MCPServer(
     "xstars",
     title="XSTARS",
     description="Wet-lab statistics and publication figures with a record of how they were made.",
-    instructions=INSTRUCTIONS,
+    instructions=_instructions("file"),
     website_url="https://github.com/Frankkk1912/xstars",
     version=api.version(),
 )
@@ -133,6 +181,9 @@ server = MCPServer(
 READ_ONLY = ToolAnnotations(read_only_hint=True, open_world_hint=False)
 WRITES_FILES = ToolAnnotations(read_only_hint=False, destructive_hint=False,
                                idempotent_hint=True, open_world_hint=False)
+# Each call adds a figure and tables to the workbook; nothing there is replaced.
+WRITES_WORKBOOK = ToolAnnotations(read_only_hint=False, destructive_hint=False,
+                                  idempotent_hint=False, open_world_hint=False)
 
 _LOCK = threading.RLock()  # matplotlib is not thread-safe
 _STORE: OrderedDict[str, dict[str, Any]] = OrderedDict()
@@ -686,62 +737,20 @@ def list_presets() -> dict[str, Any]:
     }
 
 
-@server.tool(annotations=WRITES_FILES)
-@_tool
-def analyze(
-    preset: Preset = "none",
-    table: Table | None = None,
-    file: str | None = None,
-    sheet: str | None = None,
-    cell_range: str | None = None,
-    standards: Table | None = None,
-    standards_range: str | None = None,
-    settings: dict[str, Any] | None = None,
-    figure: bool = True,
-    figure_path: str | None = None,
-    dpi: int = 300,
-    overwrite: bool = False,
-) -> CallToolResult:
-    """Run the XSTARS analysis of one experiment: preset processing, test choice, all comparisons.
-
-    Give the table either as `table` (rows with the header row first, or tab/comma-separated
-    text) or as `file` (.xlsx/.xlsm/.csv/.tsv) with optional `sheet` and `cell_range` (A1, e.g.
-    "B2:E9"; default: the sheet's used area). ELISA also needs `standards` (rows) or, from the
-    same file, `standards_range`. `settings` takes the names listed by `list_presets`.
-
-    Returns the test and why it was chosen, every comparison with its P value, n/mean/SD/SEM per
-    group, the processed data, a Methods paragraph, a legend line, warnings and an `analysis_id`
-    for `redraw`. With `figure` the figure is shown to you; with `figure_path` it is also saved
-    (PNG, SVG, PDF, TIFF or JPEG) with the data fingerprint and source recorded in the file. A
-    labeled table gives one analysis and one figure per target (file name gets _<target>).
-    """
-    options = dict(settings or {})
-    for name in SOURCE_OPTIONS:
-        options.pop(name, None)
-    rows, source = _load_table(table, file, sheet, cell_range)
-    standard_rows = None
-    if preset == "elisa":
-        if standards_range:
-            if not file:
-                raise ToolError("standards_range reads from `file`; give the file, or pass "
-                                "`standards` as rows.")
-            standard_rows, _ = _read_file_table(file, sheet, standards_range)
-        elif standards is not None:
-            standard_rows, _ = _load_table(standards, None, None, None, "standards table")
-        else:
-            raise ToolError("ELISA needs the standards: `standards` rows (concentrations as "
-                            "header, OD below) or `standards_range` in the same file.")
-    save_base = _check_figure_path(figure_path) if figure_path else None
+def _report(result: api.Result, rows: list[list[Any]], options: dict[str, Any],
+            source: dict[str, str], *, figure: bool, save_base: Path | None = None,
+            overwrite: bool = False, dpi: int = 300,
+            extra: dict[str, Any] | None = None,
+            more_notes: list[str] | None = None) -> CallToolResult:
+    """What an analysis tells the agent; stores it for `redraw` and closes its figures."""
     draw = bool(figure or save_base)
-
-    result = api.analyze(rows, preset, plot=draw, standards=standard_rows,
-                         **options, **source)
     try:
         findings = api.data_check(rows)
     except ValueError:
         findings = []
     reference = _labeled_reference(rows, options, result)
     warnings, notes = _warnings(result, options, findings, reference)
+    notes += more_notes or []
 
     analyses = []
     for analysis in result.analyses:
@@ -794,7 +803,62 @@ def analyze(
         payload["standard_curve"] = {"method": fit.method, "equation": fit.equation_str,
                                      "r_squared": fit.r_squared, "params": fit.params,
                                      "concentration_range": list(fit.conc_range)}
+    payload.update(extra or {})
     return _result(payload, images)
+
+
+@server.tool(annotations=WRITES_FILES)
+@_tool
+def analyze(
+    preset: Preset = "none",
+    table: Table | None = None,
+    file: str | None = None,
+    sheet: str | None = None,
+    cell_range: str | None = None,
+    standards: Table | None = None,
+    standards_range: str | None = None,
+    settings: dict[str, Any] | None = None,
+    figure: bool = True,
+    figure_path: str | None = None,
+    dpi: int = 300,
+    overwrite: bool = False,
+) -> CallToolResult:
+    """Run the XSTARS analysis of one experiment: preset processing, test choice, all comparisons.
+
+    Give the table either as `table` (rows with the header row first, or tab/comma-separated
+    text) or as `file` (.xlsx/.xlsm/.csv/.tsv) with optional `sheet` and `cell_range` (A1, e.g.
+    "B2:E9"; default: the sheet's used area). ELISA also needs `standards` (rows) or, from the
+    same file, `standards_range`. `settings` takes the names listed by `list_presets`.
+
+    Returns the test and why it was chosen, every comparison with its P value, n/mean/SD/SEM per
+    group, the processed data, a Methods paragraph, a legend line, warnings and an `analysis_id`
+    for `redraw`. With `figure` the figure is shown to you; with `figure_path` it is also saved
+    (PNG, SVG, PDF, TIFF or JPEG) with the data fingerprint and source recorded in the file. A
+    labeled table gives one analysis and one figure per target (file name gets _<target>).
+    """
+    options = dict(settings or {})
+    for name in SOURCE_OPTIONS:
+        options.pop(name, None)
+    rows, source = _load_table(table, file, sheet, cell_range)
+    standard_rows = None
+    if preset == "elisa":
+        if standards_range:
+            if not file:
+                raise ToolError("standards_range reads from `file`; give the file, or pass "
+                                "`standards` as rows.")
+            standard_rows, _ = _read_file_table(file, sheet, standards_range)
+        elif standards is not None:
+            standard_rows, _ = _load_table(standards, None, None, None, "standards table")
+        else:
+            raise ToolError("ELISA needs the standards: `standards` rows (concentrations as "
+                            "header, OD below) or `standards_range` in the same file.")
+    save_base = _check_figure_path(figure_path) if figure_path else None
+    draw = bool(figure or save_base)
+
+    result = api.analyze(rows, preset, plot=draw, standards=standard_rows,
+                         **options, **source)
+    return _report(result, rows, options, source, figure=figure, save_base=save_base,
+                   overwrite=overwrite, dpi=dpi)
 
 
 @server.tool(annotations=WRITES_FILES)
@@ -935,25 +999,92 @@ def find_source(figure: str, folder: str, recursive: bool = True) -> dict[str, A
 # Entry point
 # ---------------------------------------------------------------------------
 
+_mode: Mode = "file"
+
+
+def configure(mode: Mode) -> None:
+    """Offer the tools and instructions of *mode*. The module starts in "file"."""
+    global _mode
+
+    def tools(of: Mode) -> dict[str, tuple[Any, ToolAnnotations]]:
+        chosen: dict[str, tuple[Any, ToolAnnotations]] = {}
+        if of != "excel":
+            chosen.update(analyze=(analyze, WRITES_FILES), data_check=(data_check, READ_ONLY))
+        if of != "file":
+            from . import mcp_excel
+
+            chosen.update({tool.__name__: (tool, READ_ONLY) for tool in mcp_excel.READING_TOOLS})
+            chosen.update({tool.__name__: (tool, WRITES_WORKBOOK)
+                           for tool in mcp_excel.WRITING_TOOLS})
+        return chosen
+
+    before, after = tools(_mode), tools(mode)
+    for name in before.keys() - after.keys():
+        server.remove_tool(name)
+    for name, (tool, annotations) in after.items():
+        if name not in before:
+            server.add_tool(tool, annotations=annotations)
+    server._lowlevel_server.instructions = _instructions(mode)
+    _mode = mode
+
+
+USAGE = """\
+Usage: xstars mcp [--mode both|file|excel] [--check]
+       xstars mcp install [--client claude|cursor] [--mode ...] [--print]
+
+Serves XSTARS to an MCP client over stdio.
+  --mode both    tables from files and pasted rows, and the workbook open in Excel (default)
+  --mode file    files and pasted rows only; Excel is never contacted
+  --mode excel   the workbook open in Excel only (Windows and Mac)
+  --check        list the tools and exit
+  install        add XSTARS to the client's settings file (a backup is kept)
+"""
+
+
+def _arguments(arguments: list[str]) -> Any:
+    import argparse
+
+    parser = argparse.ArgumentParser(prog="xstars mcp", usage=USAGE, add_help=False)
+    parser.add_argument("--mode", choices=("both", "file", "excel"), default="both")
+    parser.add_argument("--check", action="store_true")
+    parser.add_argument("-h", "--help", action="store_true")
+    return parser.parse_args(arguments)
+
 
 def main(arguments: list[str] | None = None) -> int:
     """``xstars mcp``: serve over stdio. ``--check`` lists the tools and exits."""
     arguments = list(sys.argv[1:] if arguments is None else arguments)
+    if arguments[:1] == ["install"]:
+        from .mcp_install import main as install
+
+        return install(arguments[1:])
+    options = _arguments(arguments)
+    if options.help:
+        print(USAGE, file=sys.stderr)
+        return 0
     os.environ.setdefault("MPLBACKEND", "Agg")
     import matplotlib
 
     matplotlib.use("Agg")
-    if "--check" in arguments:
+    mode = options.mode
+    if mode != "file":
+        from .mcp_excel import unavailable_reason
+
+        reason = unavailable_reason()
+        if reason and mode == "excel":
+            print(f"XSTARS MCP server: {reason}.", file=sys.stderr)
+            return 2
+        if reason:
+            print(f"XSTARS MCP server: files and pasted tables only; {reason}.", file=sys.stderr)
+            mode = "file"
+    configure(mode)
+    if options.check:
         import asyncio
 
         tools = asyncio.run(server.list_tools())
         print(f"XSTARS {api.version()} MCP server: {len(tools)} tools", file=sys.stderr)
         for tool in tools:
             print(f"  {tool.name}", file=sys.stderr)
-        return 0
-    if arguments and arguments[0] in ("-h", "--help"):
-        print("Usage: xstars mcp [--check]\nServes XSTARS to an MCP client over stdio.",
-              file=sys.stderr)
         return 0
     server.run("stdio")
     return 0
