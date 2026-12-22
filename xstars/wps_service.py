@@ -41,6 +41,9 @@ _SELECTION_COMMANDS = {
     Command.WB,
     Command.QPCR,
     Command.CCK8,
+    Command.LDH,
+    Command.LUCIFERASE,
+    Command.MIGRATION,
     Command.ELISA,
     Command.TRANSFORM_ONLY,
     Command.STANDARD_CURVE,
@@ -48,6 +51,11 @@ _SELECTION_COMMANDS = {
     Command.DATA_CHECK,
 }
 _CURVE_COMMANDS = {Command.STANDARD_CURVE, Command.BCA}
+# Commands that open the settings window (and may choose their data there)
+_DIALOG_COMMANDS = {
+    Command.RUN, Command.WB, Command.QPCR, Command.CCK8,
+    Command.LDH, Command.LUCIFERASE, Command.MIGRATION,
+}
 
 
 class WorkerFailure(RuntimeError):
@@ -662,7 +670,7 @@ class WPSRequestHandler(BaseHTTPRequestHandler):
             )
             return None
         if "interactionEnabled" in payload and (
-            command not in {Command.RUN, Command.WB, Command.QPCR, Command.CCK8}
+            command not in _DIALOG_COMMANDS
             or not isinstance(payload["interactionEnabled"], bool)
         ):
             self._send_error(400, ErrorCode.INVALID_REQUEST, "invalid interaction capability")
@@ -694,14 +702,14 @@ class WPSRequestHandler(BaseHTTPRequestHandler):
             "command": command.value,
             "config": config,
         }
-        if command in {Command.RUN, Command.WB, Command.QPCR, Command.CCK8}:
+        if command in _DIALOG_COMMANDS:
             normalized["interactionEnabled"] = payload.get("interactionEnabled", False)
             if "selection" not in payload and not normalized["interactionEnabled"]:
                 self._send_error(400, ErrorCode.INVALID_SELECTION,
                                  "selection is required when interaction is disabled")
                 return None
         if command in _SELECTION_COMMANDS and not (
-            command in {Command.RUN, Command.WB, Command.QPCR, Command.CCK8}
+            command in _DIALOG_COMMANDS
             and "selection" not in payload
         ):
             selection_data = payload.get("selection")

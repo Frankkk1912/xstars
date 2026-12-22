@@ -266,6 +266,10 @@ class ExperimentPreset(Enum):
     QPCR = "qpcr"
     CCK8 = "cck8"
     ELISA = "elisa"
+    # From 1.8: three single-factor presets that are a formula each
+    LDH = "ldh"  # cytotoxicity between spontaneous and maximum release
+    LUCIFERASE = "luciferase"  # firefly / Renilla, relative to control
+    MIGRATION = "migration"  # migration, invasion and colony counts; wound closure
 
 
 class ChartType(Enum):
@@ -320,6 +324,14 @@ class DoseAxisScale(Enum):
 class ViabilityReadout(Enum):
     VIABILITY = "viability"
     INHIBITION = "inhibition"  # 100 % minus viability
+
+
+class CountReadout(Enum):
+    """What the migration / invasion / colony preset reports (from 1.8)."""
+
+    COUNT = "count"  # the values as entered (cells per field, colonies per well)
+    RELATIVE = "relative"  # percent of the control's mean
+    CLOSURE = "closure"  # wound closure: 0 h area rows on top, later rows below
 
 
 # Quartiles of fewer wells say nothing about the spread.
@@ -466,6 +478,8 @@ class PrismConfig:
     preset_dose_axis_scale: DoseAxisScale = DoseAxisScale.AUTO  # CCK-8: x-axis scale
     preset_fit_method: FitMethod = FitMethod.AUTO  # CCK-8: IC50 fitting method
     preset_dose_box: bool = False  # CCK-8: box plot at each dose of the curve
+    preset_max_group: str = ""  # LDH: the maximum release column (1.8)
+    preset_count_readout: CountReadout = CountReadout.COUNT  # migration (1.8)
 
     # ELISA
     preset_elisa_fit_method: str = "auto"  # standard_curve fit method
@@ -538,6 +552,8 @@ class PrismConfig:
             "preset_dose_axis_scale",
             "preset_fit_method",
             "preset_dose_box",
+            "preset_max_group",
+            "preset_count_readout",
             "ic50_fit_info",
             "preset_elisa_fit_method",
             "preset_elisa_use_existing_params",
@@ -612,6 +628,8 @@ class PrismConfig:
                 "preset_dose_figure",
                 "preset_dose_box",
                 "preset_fit_ic50",
+                "preset_max_group",
+                "preset_count_readout",
                 "ic50_fit_info",
                 "preset_elisa_fit_method",
                 "preset_elisa_use_existing_params",

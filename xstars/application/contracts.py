@@ -33,6 +33,9 @@ class Command(str, Enum):
     WB = "run_wb"
     QPCR = "run_qpcr"
     CCK8 = "run_cck8"
+    LDH = "run_ldh"  # from 1.8: the More presets menu
+    LUCIFERASE = "run_luciferase"
+    MIGRATION = "run_migration"
     ELISA = "run_elisa"
     TRANSFORM_ONLY = "run_transform_only"
     STANDARD_CURVE = "run_standard_curve"

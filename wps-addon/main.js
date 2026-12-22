@@ -10,6 +10,9 @@
     xstarsQPCR: "run_qpcr",
     xstarsCCK8: "run_cck8",
     xstarsELISA: "run_elisa",
+    xstarsLDH: "run_ldh",
+    xstarsLuciferase: "run_luciferase",
+    xstarsMigration: "run_migration",
     xstarsTransform: "run_transform_only",
     xstarsStandardCurve: "run_standard_curve",
     xstarsBCA: "run_bca",
@@ -40,10 +43,15 @@
     "run_wb",
     "run_qpcr",
     "run_cck8",
+    "run_ldh",
+    "run_luciferase",
+    "run_migration",
     "run_transform_only",
     "run_data_check",
   ]);
-  const DIALOG_COMMANDS = Object.freeze(["run", "run_wb", "run_qpcr", "run_cck8"]);
+  const DIALOG_COMMANDS = Object.freeze([
+    "run", "run_wb", "run_qpcr", "run_cck8", "run_ldh", "run_luciferase", "run_migration",
+  ]);
   const PICTURE_ID = /^XSTARS_[0-9]{8}_[0-9a-z]{8,32}$/;
 
   let client = null;
@@ -480,6 +488,7 @@
     xstarsQPCR: "qpcr",
     xstarsCCK8: "cck8",
     xstarsELISA: "elisa",
+    xstarsMorePresetsMenu: "more-presets",
     xstarsTransform: "transform",
     xstarsStandardCurve: "standard-curve",
     xstarsBCA: "bca",

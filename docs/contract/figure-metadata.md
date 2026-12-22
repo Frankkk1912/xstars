@@ -35,7 +35,7 @@ XLUMEN 0.5 already does.
 | --- | --- |
 | `generator`, `xstars_version` | `"XSTARS 1.7.0"`, `"1.7.0"` |
 | `analysis_version` | the analysis rules the numbers follow |
-| `preset` | `none`, `wb`, `qpcr`, `cck8`, `elisa` |
+| `preset` | `none`, `wb`, `qpcr`, `cck8`, `elisa`; from 1.8 `ldh`, `luciferase`, `migration` |
 | `data_sha256`, `fingerprint_rule` | the fingerprint and `xstars-fp-1` (when known) |
 | `source_workbook`, `source_sheet`, `source_range` | where the table was selected: workbook file name, sheet, A1 range (each only when known) |
 | `test` | what ran, e.g. `One-way ANOVA + Dunnett` |

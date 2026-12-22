@@ -38,6 +38,7 @@ from .config import (
     AnnotationFormat,
     ChartType,
     ComparisonMode,
+    CountReadout,
     DATA_TYPE_LABELS,
     DataType,
     DoseAxisScale,
@@ -105,6 +106,156 @@ READOUT_LABELS = {
 
 def _readout_label(readout: ViabilityReadout) -> str:
     return next(label for label, value in READOUT_LABELS.items() if value is readout)
+
+
+# The preset list, in the order the dropdown shows it
+PRESET_LABELS = {
+    ExperimentPreset.NONE: "None",
+    ExperimentPreset.WB: "Western Blot",
+    ExperimentPreset.QPCR: "qPCR",
+    ExperimentPreset.CCK8: "Viability / Inhibition",
+    ExperimentPreset.ELISA: "ELISA",
+    ExperimentPreset.LDH: "LDH Cytotoxicity",
+    ExperimentPreset.LUCIFERASE: "Dual Luciferase",
+    ExperimentPreset.MIGRATION: "Migration / Invasion / Colony",
+}
+
+COUNT_READOUT_LABELS = {
+    "Count (as entered)": CountReadout.COUNT,
+    "% of control": CountReadout.RELATIVE,
+    "Wound closure (%)": CountReadout.CLOSURE,
+}
+
+def _count_readout_label(readout: CountReadout) -> str:
+    return next(label for label, value in COUNT_READOUT_LABELS.items() if value is readout)
+
+
+class SimplePresetControls:
+    """The settings of the LDH, dual luciferase and migration presets (1.8).
+
+    Shared by the settings window and Transform Only. Each preset has its
+    own frame; the caller packs the one that is chosen.
+    """
+
+    def __init__(self, ttk, parent, config: PrismConfig, group_names: list[str],
+                 guess_control: Callable[[], str], guess_blank: Callable[[], str]):
+        from .presets.ldh import guess_max_group, guess_spontaneous_group
+
+        self.group_names = list(group_names)
+        self._guess_control = guess_control
+        self._guess_blank = guess_blank
+        self._guess_max = lambda: guess_max_group(self.group_names)
+        self._guess_spontaneous = (
+            lambda: guess_spontaneous_group(self.group_names) or guess_control()
+        )
+        preset = config.experiment_preset
+
+        def chosen(name: str, kind: ExperimentPreset, guess: Callable[[], str]) -> str:
+            return name if name and preset is kind else guess()
+
+        def combo(frame, label: str, value: str, choices: list[str]):
+            ttk.Label(frame, text=label).pack(anchor="w", padx=8)
+            var = tk.StringVar(value=value)
+            box = ttk.Combobox(frame, textvariable=var, values=choices,
+                               state="readonly", width=24)
+            box.pack(fill="x", padx=8, pady=2)
+            return var, box
+
+        names = self.group_names
+        # LDH
+        self.ldh_frame = ttk.Frame(parent)
+        self.ldh_control_var, self.ldh_control_combo = combo(
+            self.ldh_frame, "Spontaneous release:",
+            chosen(config.preset_control_group, ExperimentPreset.LDH, self._guess_spontaneous),
+            names,
+        )
+        self.ldh_max_var, self.ldh_max_combo = combo(
+            self.ldh_frame, "Maximum release:",
+            chosen(config.preset_max_group, ExperimentPreset.LDH, self._guess_max), names,
+        )
+        self.ldh_blank_var, self.ldh_blank_combo = combo(
+            self.ldh_frame, "Blank:",
+            chosen(config.preset_blank_group, ExperimentPreset.LDH, guess_blank) or "(none)",
+            ["(none)"] + names,
+        )
+        # Dual luciferase
+        self.luciferase_frame = ttk.Frame(parent)
+        self.luciferase_control_var, self.luciferase_control_combo = combo(
+            self.luciferase_frame, "Control group:",
+            chosen(config.preset_control_group, ExperimentPreset.LUCIFERASE, guess_control),
+            names,
+        )
+        # Migration / invasion / colony
+        self.migration_frame = ttk.Frame(parent)
+        self.migration_control_var, self.migration_control_combo = combo(
+            self.migration_frame, "Control group:",
+            chosen(config.preset_control_group, ExperimentPreset.MIGRATION, guess_control),
+            names,
+        )
+        self.migration_readout_var, _ = combo(
+            self.migration_frame, "Readout:",
+            _count_readout_label(config.preset_count_readout),
+            list(COUNT_READOUT_LABELS),
+        )
+
+    def frames(self) -> dict[str, Any]:
+        return {
+            ExperimentPreset.LDH.value: self.ldh_frame,
+            ExperimentPreset.LUCIFERASE.value: self.luciferase_frame,
+            ExperimentPreset.MIGRATION.value: self.migration_frame,
+        }
+
+    def control_var(self, preset: str):
+        """The control-group variable of *preset*, or None."""
+        return {
+            ExperimentPreset.LDH.value: self.ldh_control_var,
+            ExperimentPreset.LUCIFERASE.value: self.luciferase_control_var,
+            ExperimentPreset.MIGRATION.value: self.migration_control_var,
+        }.get(preset)
+
+    def control_combos(self) -> tuple[Any, ...]:
+        return (self.ldh_control_combo, self.luciferase_control_combo,
+                self.migration_control_combo)
+
+    def readout(self) -> CountReadout:
+        return COUNT_READOUT_LABELS[self.migration_readout_var.get()]
+
+    def set_groups(self, names: list[str]) -> None:
+        """Offer the groups of a new selection; keep choices that still exist."""
+        changed = list(names) != self.group_names
+        self.group_names = list(names)
+        for var, box, guess in (
+            (self.ldh_control_var, self.ldh_control_combo, self._guess_spontaneous),
+            (self.ldh_max_var, self.ldh_max_combo, self._guess_max),
+            (self.luciferase_control_var, self.luciferase_control_combo, self._guess_control),
+            (self.migration_control_var, self.migration_control_combo, self._guess_control),
+        ):
+            box.configure(values=self.group_names)
+            if var.get() not in self.group_names:
+                var.set(guess())
+        blanks = ["(none)"] + self.group_names
+        self.ldh_blank_combo.configure(values=blanks)
+        blank = self.ldh_blank_var.get()
+        if blank not in blanks or (changed and blank == "(none)"):
+            self.ldh_blank_var.set(self._guess_blank() or "(none)")
+
+    def fields(self, preset: str) -> dict[str, Any]:
+        """The PrismConfig preset fields these controls set for *preset*."""
+        if preset == ExperimentPreset.LDH.value:
+            blank = self.ldh_blank_var.get()
+            return {
+                "preset_control_group": self.ldh_control_var.get(),
+                "preset_max_group": self.ldh_max_var.get(),
+                "preset_blank_group": "" if blank == "(none)" else blank,
+            }
+        if preset == ExperimentPreset.LUCIFERASE.value:
+            return {"preset_control_group": self.luciferase_control_var.get()}
+        if preset == ExperimentPreset.MIGRATION.value:
+            return {
+                "preset_control_group": self.migration_control_var.get(),
+                "preset_count_readout": self.readout(),
+            }
+        return {}
 
 
 @dataclass
@@ -592,13 +743,7 @@ class SettingsDialog:
         exp_frame.pack(fill="x", **pad)
 
         self._exp_var = tk.StringVar(value=self.config.experiment_preset.value)
-        exp_labels = {
-            ExperimentPreset.NONE: "None",
-            ExperimentPreset.WB: "Western Blot",
-            ExperimentPreset.QPCR: "qPCR",
-            ExperimentPreset.CCK8: "Viability / Inhibition",
-            ExperimentPreset.ELISA: "ELISA",
-        }
+        exp_labels = PRESET_LABELS
         exp_combo = ttk.Combobox(
             exp_frame,
             textvariable=self._exp_var,
@@ -796,6 +941,14 @@ class SettingsDialog:
             text="Use the ELISA button.",
             foreground="gray",
         ).pack(anchor="w", padx=8)
+
+        # -- LDH, dual luciferase, migration / invasion / colony (1.8) --
+        self._simple = SimplePresetControls(
+            ttk, exp_frame, self.config, self.group_names,
+            self._guess_control, self._guess_blank,
+        )
+        for combo in self._simple.control_combos():
+            combo.bind("<<ComboboxSelected>>", lambda _: self._sync_comparison(), add="+")
 
         # Wire up preset switching
         self._exp_var.trace_add("write", lambda *_: self._on_preset_change())
@@ -1015,6 +1168,8 @@ class SettingsDialog:
         self._cck8_blank_combo.configure(values=blank_choices)
         if self._cck8_blank_var.get() not in blank_choices:
             self._cck8_blank_var.set(self._guess_blank() or "(none)")
+        if hasattr(self, "_simple"):
+            self._simple.set_groups(self.group_names)
         comparison_choices = ["All pairwise"] + self.group_names
         current_control = self._control_combo.get()
         self._control_combo.configure(values=comparison_choices)
@@ -1197,7 +1352,9 @@ class SettingsDialog:
     def _on_preset_change(self) -> None:
         label = self._exp_var.get()
         val = self._exp_value_map.get(label, "none")
-        for frame in (self._wb_frame, self._qpcr_frame, self._cck8_frame, self._elisa_frame):
+        simple = self._simple.frames()
+        for frame in (self._wb_frame, self._qpcr_frame, self._cck8_frame, self._elisa_frame,
+                      *simple.values()):
             frame.pack_forget()
         if val == "wb":
             self._wb_frame.pack(fill="x", pady=4)
@@ -1207,6 +1364,8 @@ class SettingsDialog:
             self._cck8_frame.pack(fill="x", pady=4)
         elif val == "elisa":
             self._elisa_frame.pack(fill="x", pady=4)
+        elif val in simple:
+            simple[val].pack(fill="x", pady=4)
         self._sync_wb_normalize()
         self._sync_test_choices()
         self._sync_error_space(val)
@@ -1225,6 +1384,8 @@ class SettingsDialog:
             "qpcr": getattr(self, "_qpcr_control_var", None),
             "cck8": getattr(self, "_cck8_control_var", None),
         }.get(preset)
+        if variable is None and hasattr(self, "_simple"):
+            variable = self._simple.control_var(preset)
         names = self._series_names()
         if variable is not None and variable.get() in names:
             return str(variable.get())
@@ -1665,6 +1826,9 @@ class SettingsDialog:
             preset_dose_box = (
                 preset_dose_figure.shows_curve and self._cck8_box_var.get()
             )
+        simple = self._simple.fields(exp_val)
+        preset_control = simple.pop("preset_control_group", preset_control)
+        preset_blank = simple.pop("preset_blank_group", preset_blank)
 
         preset_dose_axis_scale = DoseAxisScale.AUTO
         preset_fit_method = FitMethod.AUTO
@@ -1729,6 +1893,7 @@ class SettingsDialog:
             preset_dose_box=preset_dose_box,
             preset_dose_axis_scale=preset_dose_axis_scale,
             preset_fit_method=preset_fit_method,
+            **simple,
             check_updates=self._update_var.get(),
         )
         # Persist settings for next session
@@ -1832,13 +1997,7 @@ class TransformOnlyDialog:
         exp_frame.pack(fill="x", **pad)
 
         self._exp_var = tk.StringVar(value=self.config.experiment_preset.value)
-        exp_labels = {
-            ExperimentPreset.NONE: "None",
-            ExperimentPreset.WB: "Western Blot",
-            ExperimentPreset.QPCR: "qPCR",
-            ExperimentPreset.CCK8: "Viability / Inhibition",
-            ExperimentPreset.ELISA: "ELISA",
-        }
+        exp_labels = PRESET_LABELS
         exp_combo = ttk.Combobox(
             exp_frame,
             textvariable=self._exp_var,
@@ -1930,6 +2089,14 @@ class TransformOnlyDialog:
             foreground="gray",
         ).pack(anchor="w", padx=8)
 
+        from .application.analysis import guess_blank, guess_control
+
+        names = list(self.group_names)
+        self._simple = SimplePresetControls(
+            ttk, exp_frame, self.config, names,
+            lambda: guess_control(names) if names else "", lambda: guess_blank(names),
+        )
+
         # Wire up preset switching
         self._exp_var.trace_add("write", lambda *_: self._on_preset_change())
         self._on_preset_change()
@@ -1967,7 +2134,9 @@ class TransformOnlyDialog:
     def _on_preset_change(self) -> None:
         label = self._exp_var.get()
         val = self._exp_value_map.get(label, "none")
-        for frame in (self._wb_frame, self._qpcr_frame, self._cck8_frame, self._elisa_frame):
+        simple = self._simple.frames()
+        for frame in (self._wb_frame, self._qpcr_frame, self._cck8_frame, self._elisa_frame,
+                      *simple.values()):
             frame.pack_forget()
         if val == "wb":
             self._wb_frame.pack(fill="x", pady=4)
@@ -1977,6 +2146,8 @@ class TransformOnlyDialog:
             self._cck8_frame.pack(fill="x", pady=4)
         elif val == "elisa":
             self._elisa_frame.pack(fill="x", pady=4)
+        elif val in simple:
+            simple[val].pack(fill="x", pady=4)
 
     def _on_qpcr_ref_toggle(self) -> None:
         if self._qpcr_ref_var.get():
@@ -2007,6 +2178,9 @@ class TransformOnlyDialog:
             blank_sel = self._cck8_blank_var.get()
             preset_blank = "" if blank_sel == "(none)" else blank_sel
             preset_readout = READOUT_LABELS[self._cck8_readout_var.get()]
+        simple = self._simple.fields(exp_val)
+        preset_control = simple.pop("preset_control_group", preset_control)
+        preset_blank = simple.pop("preset_blank_group", preset_blank)
 
         # Build a config that inherits saved theme/chart settings
         saved = PrismConfig.load()
@@ -2041,6 +2215,7 @@ class TransformOnlyDialog:
             preset_input_format=preset_input_fmt,
             preset_blank_group=preset_blank,
             preset_readout=preset_readout,
+            **simple,
         )
         # Stash stats preference as a transient attribute
         self.result._include_stats = self._stats_var.get()  # type: ignore[attr-defined]

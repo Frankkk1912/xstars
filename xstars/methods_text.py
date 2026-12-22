@@ -19,6 +19,7 @@ from . import __version__
 from .config import (
     ANALYSIS_VERSION,
     AnnotationFormat,
+    CountReadout,
     ErrorBarType,
     ExperimentPreset,
     PrismConfig,
@@ -118,6 +119,23 @@ def _processing(settings: PrismConfig, *, target: str, reference: str,
         if settings.preset_fit_ic50 or settings.preset_dose_figure.shows_curve:
             text += " IC50 was estimated from a dose-response curve fit."
         return text
+    if preset is ExperimentPreset.LDH:
+        spontaneous = settings.preset_control_group or "spontaneous release"
+        maximum = settings.preset_max_group or "maximum release"
+        return ("Cytotoxicity (%) was calculated from LDH release as (sample - "
+                f"spontaneous release) / (maximum release - spontaneous release) × 100, "
+                f"with {spontaneous} as spontaneous release and {maximum} as maximum release.")
+    if preset is ExperimentPreset.LUCIFERASE:
+        return ("Firefly luciferase activity was normalized to Renilla luciferase activity "
+                f"of the same well and expressed relative to the mean of {control}.")
+    if preset is ExperimentPreset.MIGRATION:
+        readout = settings.preset_count_readout
+        if readout is CountReadout.RELATIVE:
+            return f"Counts were expressed as a percentage of the mean of {control}."
+        if readout is CountReadout.CLOSURE:
+            return ("Wound closure (%) was calculated as (area at 0 h - area at the later "
+                    "time point) / area at 0 h × 100 for each wound.")
+        return ""
     if preset is ExperimentPreset.ELISA:
         method = getattr(standard_curve, "method", "")
         fit = _ELISA_FITS.get(method, "")

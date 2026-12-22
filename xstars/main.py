@@ -633,6 +633,39 @@ def run_cck8() -> None:
         _show_error(book, traceback.format_exc(), is_unexpected=True)
 
 
+def run_ldh() -> None:
+    """LDH preset (1.8): read selection → cytotoxicity % → dialog → stats → plot."""
+    book = xw.Book.caller()
+    try:
+        _run_preset_impl(book, ExperimentPreset.LDH)
+    except _USER_ERRORS as exc:
+        _show_error(book, str(exc))
+    except Exception:
+        _show_error(book, traceback.format_exc(), is_unexpected=True)
+
+
+def run_luciferase() -> None:
+    """Dual luciferase preset (1.8): firefly / Renilla → relative to control."""
+    book = xw.Book.caller()
+    try:
+        _run_preset_impl(book, ExperimentPreset.LUCIFERASE)
+    except _USER_ERRORS as exc:
+        _show_error(book, str(exc))
+    except Exception:
+        _show_error(book, traceback.format_exc(), is_unexpected=True)
+
+
+def run_migration() -> None:
+    """Migration / invasion / colony preset (1.8): counts, % of control or wound closure."""
+    book = xw.Book.caller()
+    try:
+        _run_preset_impl(book, ExperimentPreset.MIGRATION)
+    except _USER_ERRORS as exc:
+        _show_error(book, str(exc))
+    except Exception:
+        _show_error(book, traceback.format_exc(), is_unexpected=True)
+
+
 def run_elisa() -> None:
     """ELISA preset: standard curve → back-calculate → stats → plot."""
     book = xw.Book.caller()
@@ -994,10 +1027,11 @@ def _analysis_settings(book: Any, preset_type: ExperimentPreset | None = None):
     initial = read_summary(selection) if selection is not None else None
     if initial is not None:
         groups = initial.group_names
+        if preset_type is not None:
+            # control (LDH: spontaneous release), blank, LDH maximum release
+            _application_analysis.fill_preset_groups(base_config, groups)
         if not base_config.preset_control_group and groups:
             base_config.preset_control_group = _guess_control(groups)
-        if preset_type == ExperimentPreset.CCK8 and not base_config.preset_blank_group:
-            base_config.preset_blank_group = _guess_blank(groups)
         if initial.has_label_column:
             if preset_type is None:
                 base_config.experiment_preset = ExperimentPreset.WB
@@ -2116,6 +2150,12 @@ def run_figure_setting(command: str) -> None:
         return
     if command == "run_protocols":
         run_protocols()
+        return
+    # The More presets menu (1.8) runs through the same callback.
+    presets = {"run_ldh": run_ldh, "run_luciferase": run_luciferase,
+               "run_migration": run_migration}
+    if command in presets:
+        presets[command]()
         return
     book = xw.Book.caller()
     try:
