@@ -144,6 +144,19 @@ def test_grouped_chart_gives_cells_a_two_way_table_and_a_redraw(tmp_path):
     assert result.is_error and "would change the statistics" in result.content[0].text
 
 
+def test_grouped_wb_reports_the_rows_left_out():
+    """Also when the proteins keep different numbers of rows."""
+    rows = [["Label", "Control", "A", "B"]]
+    for name, scale in (("AKT", 1.0), ("ERK", 1.4), ("GAPDH", 3.0)):
+        for k in range(4):
+            rows.append([name, *(scale * v * (1 + 0.07 * k * (j + 1)) for j, v in enumerate((100, 170, 60)))])
+    rows[2][2] = None
+    result = ok("analyze", {"table": rows, "preset": "wb", "settings": {
+        "grouped_chart": True, "preset_wb_matched": True}})
+    analysis = result["analyses"][0]
+    assert "paired_rows" not in analysis and analysis["excluded_rows"] == 1
+
+
 def test_redraw_cannot_invent_letters():
     case = CASES["generic_three_groups"]
     data = ok("analyze", {"table": case["table"], "figure": False})

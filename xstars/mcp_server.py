@@ -475,6 +475,7 @@ def _stats_payload(analysis: api.Analysis) -> dict[str, Any]:
         payload["auto_would_run"] = stats.auto_method
     if stats.paired_rows:
         payload["paired_rows"] = stats.paired_rows
+    if stats.paired_rows or stats.excluded_rows:  # clusters may keep different numbers
         payload["excluded_rows"] = stats.excluded_rows
     if grouped is not None:
         # A comparison belongs to a cluster, so `comparisons` stays empty.
