@@ -55,6 +55,7 @@ plugins:
             Guide: 使用指南
             Statistics: 统计检验
             Experiment presets: 实验预设
+            Western blot replicates: WB 重复怎么选
             Figures & export: 图表与导出
             Validation: 验证
             Release notes: 更新日志
@@ -87,6 +88,7 @@ nav:
   - Guide:
       - Statistics: statistics.md
       - Experiment presets: presets.md
+      - Western blot replicates: blog/wb-replicates.md
       - Figures & export: figures.md
   - Validation: validation.md
   - Release notes: https://github.com/Frankkk1912/xstars/releases
