@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 
 import matplotlib
+import pandas as pd
 import pytest
 
 matplotlib.use("Agg")
@@ -166,6 +167,60 @@ def test_analyze_text_table_and_methods_paragraph():
     assert "n = 4 per group" in analysis["methods_text"]
     assert [group["n"] for group in analysis["groups"]] == [4, 4, 4]
     assert data["fingerprint"] == CASES["generic_three_groups"]["fingerprint"]
+
+
+DOSES = [
+    ["Blank", "Control", "0.1 uM", "0.3 uM", "1 uM", "3 uM", "10 uM", "30 uM"],
+    [0.081, 1.452, 1.391, 1.302, 1.051, 0.702, 0.348, 0.171],
+    [0.079, 1.498, 1.402, 1.276, 1.021, 0.688, 0.331, 0.182],
+    [0.083, 1.420, 1.368, 1.334, 1.077, 0.655, 0.362, 0.165],
+]
+
+
+@pytest.mark.parametrize("figure", [True, False])
+@pytest.mark.parametrize("dose_figure", ["groups", "dose_response", "both"])
+def test_cck8_returns_the_ic50_the_sheet_shows(figure, dose_figure):
+    from xstars.application import analysis as engine
+
+    settings = {"preset_fit_ic50": True, "preset_dose_figure": dose_figure}
+    data = ok("analyze", {"preset": "cck8", "table": DOSES, "figure": figure, "settings": settings})
+    fit = data["dose_response"]
+    assert 2 < fit["ic50"] < 4
+    low, high = fit["ic50_95ci"]
+    assert low < fit["ic50"] < high
+    assert fit["unit"] == "µM" and fit["method"] == "three_pl" and fit["r_squared"] > 0.98
+    assert "IC50 (concentration giving 50% viability) was estimated from a three-parameter" in (
+        data["analyses"][0]["methods_text"])
+
+    config = api.make_settings(settings, experiment_preset="cck8", preset_control_group="Control",
+                               preset_blank_group="Blank")
+    frame = pd.DataFrame(DOSES[1:], columns=DOSES[0])
+    _, preset, config = engine.transform_dataframe(frame, config)
+    sheet = dict(engine._fit_table(preset, config))
+    assert sheet["IC50 (µM)"] == pytest.approx(fit["ic50"], rel=1e-12)
+
+
+def test_cck8_says_when_the_ic50_was_not_reached():
+    table = [[row[0], row[1], *row[2:5]] for row in DOSES]
+    data = ok("analyze", {"preset": "cck8", "table": table, "figure": False,
+                          "settings": {"preset_fit_ic50": True}})
+    assert data["dose_response"]["ic50"] is None
+    assert data["dose_response"]["ic50_text"] == ">1"
+    text = data["analyses"][0]["methods_text"]
+    assert "the IC50 is given as >1 µM" in text and "was estimated" not in text
+
+
+def test_cck8_curve_without_an_ic50_does_not_claim_one():
+    data = ok("analyze", {"preset": "cck8", "table": DOSES, "figure": False,
+                          "settings": {"preset_dose_figure": "dose_response"}})
+    text = data["analyses"][0]["methods_text"]
+    assert "dose-response curve was drawn from a three-parameter" in text and "IC50" not in text
+
+
+def test_cck8_without_a_fit_does_not_mention_an_ic50():
+    data = ok("analyze", {"preset": "cck8", "table": DOSES, "figure": False})
+    assert "dose_response" not in data
+    assert "IC50" not in data["analyses"][0]["methods_text"]
 
 
 def test_hand_picked_test_is_flagged():

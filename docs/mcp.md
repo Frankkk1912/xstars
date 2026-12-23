@@ -102,7 +102,9 @@ results) plus a PNG preview of each figure. The main fields:
   `significance`), `groups[]` (`n`, `mean`, `sd`, `sem`), `summary`,
   `processed_data`, `methods_text`, `figure_legend`
 - `figures[]` with the saved `path`s, `data_check[]`, `settings_used`,
-  `standard_curve` (ELISA)
+  `standard_curve` (ELISA), `dose_response` (CCK-8 with `preset_fit_ic50` or a
+  dose curve: `ic50`, `ic50_text` such as `>30` when 50 % is not reached,
+  `ic50_95ci`, `unit`, `method`, `r_squared` and the curve's parameters)
 
 A labeled WB or qPCR table gives one analysis and one figure per target;
 saved files get `_<target>` added to the name.

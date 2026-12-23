@@ -683,7 +683,7 @@ _OPTION_HELP: dict[str, Any] = {
     "preset_count_readout": _choices(CountReadout),
     "preset_readout": _choices(ViabilityReadout),
     "preset_dose_figure": _choices(DoseFigure),
-    "preset_fit_ic50": "CCK-8: report IC50",
+    "preset_fit_ic50": "CCK-8: report IC50 (in `dose_response`; needs doses as column headers)",
     "preset_elisa_fit_method": ["auto", "four_pl", "three_pl", "linear", "log_linear_reg",
                                 "interpolation"],
     "chart_type": _choices(ChartType),
@@ -754,9 +754,10 @@ def analyze(
 
     Returns the test and why it was chosen, every comparison with its P value, n/mean/SD/SEM per
     group, the processed data, a Methods paragraph, a legend line, warnings and an `analysis_id`
-    for `redraw`. With `figure` the figure is shown to you; with `figure_path` it is also saved
-    (PNG, SVG, PDF, TIFF or JPEG) with the data fingerprint and source recorded in the file. A
-    labeled table gives one analysis and one figure per target (file name gets _<target>).
+    for `redraw`. CCK-8 with an IC50 or a dose curve adds `dose_response` (IC50, 95 % CI, fit).
+    With `figure` the figure is shown to you; with `figure_path` it is also saved (PNG, SVG, PDF,
+    TIFF or JPEG) with the data fingerprint and source recorded in the file. A labeled table
+    gives one analysis and one figure per target (file name gets _<target>).
     """
     options = dict(settings or {})
     for name in SOURCE_OPTIONS:
@@ -790,7 +791,8 @@ def analyze(
     for analysis in result.analyses:
         payload = _stats_payload(analysis)
         payload["methods_text"] = methods_paragraph(analysis, reference=reference,
-                                                    standard_curve=result.standard_curve)
+                                                    standard_curve=result.standard_curve,
+                                                    dose_response=result.dose_response)
         payload["figure_legend"] = significance_legend(analysis.settings)
         analyses.append(payload)
 
@@ -837,6 +839,8 @@ def analyze(
         payload["standard_curve"] = {"method": fit.method, "equation": fit.equation_str,
                                      "r_squared": fit.r_squared, "params": fit.params,
                                      "concentration_range": list(fit.conc_range)}
+    if result.dose_response is not None:
+        payload["dose_response"] = result.dose_response
     return _result(payload, images)
 
 

@@ -91,8 +91,28 @@ def _n_text(counts: dict[str, int], paired_rows: int | None, experiments: bool =
     return f"n = {values[0]}-{values[-1]} per group"
 
 
+def _dose_response(settings: PrismConfig, fit: Any) -> str:
+    """What was fitted to the doses, and the IC50 only when there is one."""
+    if fit is None:
+        return ""
+    if fit["method"] == "three_pl":
+        fixed = ("bottom fixed at 0%" if settings.preset_readout is ViabilityReadout.INHIBITION
+                 else "top fixed at 100%")
+        how = f"a three-parameter logistic fit ({fixed})"
+    else:
+        how = "log-linear interpolation between the tested doses"
+    if not settings.preset_fit_ic50:
+        return f" The dose-response curve was drawn from {how}."
+    if fit["ic50"] is not None:
+        return f" The IC50 (concentration giving 50% viability) was estimated from {how}."
+    if fit["ic50_text"]:
+        return (" Viability did not cross 50% within the tested doses, so the IC50 is given as "
+                f"{fit['ic50_text']}{' ' + fit['unit'] if fit['unit'] else ''}.")
+    return f" The IC50 could not be determined from {how}."
+
+
 def _processing(settings: PrismConfig, *, target: str, reference: str,
-                standard_curve: Any) -> str:
+                standard_curve: Any, dose_response: Any = None) -> str:
     preset = settings.experiment_preset
     control = settings.preset_control_group or "the control group"
     if preset is ExperimentPreset.WB:
@@ -116,9 +136,7 @@ def _processing(settings: PrismConfig, *, target: str, reference: str,
         blank = settings.preset_blank_group
         corrected = f"corrected for the blank ({blank}) and " if blank else ""
         text = f"Absorbance was {corrected}expressed as {readout} relative to {control}."
-        if settings.preset_fit_ic50 or settings.preset_dose_figure.shows_curve:
-            text += " IC50 was estimated from a dose-response curve fit."
-        return text
+        return text + _dose_response(settings, dose_response)
     if preset is ExperimentPreset.LDH:
         spontaneous = settings.preset_control_group or "spontaneous release"
         maximum = settings.preset_max_group or "maximum release"
@@ -242,11 +260,12 @@ def _grouped_counts(grouped: Any) -> dict[str, int]:
 
 
 def methods_paragraph(analysis: Any, *, reference: str = "", standard_curve: Any = None,
-                      version: str = __version__) -> str:
+                      dose_response: Any = None, version: str = __version__) -> str:
     """One English paragraph for the statistics section of a Methods.
 
     *analysis* is an ``xstars.api.Analysis``. *reference* names the WB
-    reference protein or qPCR reference gene when one was used.
+    reference protein or qPCR reference gene when one was used; *standard_curve*
+    and *dose_response* are the fits of the ``Result`` it came from.
     """
     settings: PrismConfig = analysis.settings
     stats = analysis.stats
@@ -254,7 +273,7 @@ def methods_paragraph(analysis: Any, *, reference: str = "", standard_curve: Any
     counts = _grouped_counts(grouped) if grouped is not None else group_counts(analysis.data)
     parts = [
         _processing(settings, target=analysis.name, reference=reference,
-                    standard_curve=standard_curve),
+                    standard_curve=standard_curve, dose_response=dose_response),
         _shown_as(settings, _n_text(counts, stats.paired_rows, matched_wb_rows(settings))),
     ]
     if stats.ordinal:
