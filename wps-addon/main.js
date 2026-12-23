@@ -16,6 +16,7 @@
     xstarsTransform: "run_transform_only",
     xstarsStandardCurve: "run_standard_curve",
     xstarsBCA: "run_bca",
+    xstarsAdjustLoading: "run_adjust_loading",
     xstarsProtocols: "run_protocols",
     xstarsDataCheck: "run_data_check",
     xstarsExport: "run_export",
@@ -47,6 +48,7 @@
     "run_luciferase",
     "run_migration",
     "run_transform_only",
+    "run_adjust_loading",
     "run_data_check",
   ]);
   const DIALOG_COMMANDS = Object.freeze([

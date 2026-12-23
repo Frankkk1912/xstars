@@ -128,6 +128,8 @@ a = Analysis(
         "xstars.tools.protocol_dialog",
         "xstars.tools.bca_dialog",
         "xstars.tools.protocols_dialog",
+        "xstars.tools.loading_adjust",
+        "xstars.tools.loading_adjust_dialog",
         "xstars.protocol_file",
     ],
     hookspath=[],

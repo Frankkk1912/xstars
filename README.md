@@ -204,6 +204,13 @@ Built-in workflows for common lab assays — no manual calculation needed:
 - Samples too dilute to reach the target are flagged with the highest concentration they allow; one switch brings every sample to what the most dilute one allows
 - A lab's habits are a **protocol file** (`.xstars-protocol.json`, settings only, no data): pick one from the list in the BCA window, or change its settings with Edit… for one run or as a new protocol. **Tools → Protocols** edits, imports, exports, copies and deletes them. Results name the protocol and its short code so others can repeat the calculation ([format](docs/contract/protocol-file.md))
 
+⚖️ **Loading control adjustment** (Experiment Presets → More, from 1.9)
+
+- After the first blot, select its loading control signals (background-subtracted, not overexposed; one column per sample, one row per blot): XSTARS writes how many µL of each sample to load on the next gel, and the 1× loading buffer that brings every lane to the same volume
+- Differences within 20% (one blot) or 10% (two or more) are left alone, because a correction carries the noise of the blot it comes from; a sample more than 2-fold off should have its protein measured again
+- Optional: lanes of one pooled sample on the same blot, with the load as the column name (`5 µg`, `10 µg`, `20 µg`…). Signals are then read as µg, which also works when the loading control is close to saturation
+- A whole group standing apart is reported: the treatment may have changed the loading control itself. The next blot is still normalized to its own loading control
+
 🧫 **More presets** (Experiment Presets → More, from 1.8)
 
 - **LDH cytotoxicity:** choose the spontaneous release (untreated cells) and maximum release (lysed cells) columns, and a medium blank if there is one. Cytotoxicity (%) = (sample − spontaneous) ÷ (maximum − spontaneous) × 100, with the means of the two release columns. The maximum release and blank columns are not plotted

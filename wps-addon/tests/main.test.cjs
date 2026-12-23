@@ -255,6 +255,7 @@ test("Ribbon callbacks expose the approved controls and self-owned icon paths", 
   assert.equal(controls.xstarsCCK8, "run_cck8");
   assert.equal(controls.xstarsELISA, "run_elisa");
   assert.equal(controls.xstarsBCA, "run_bca");
+  assert.equal(controls.xstarsAdjustLoading, "run_adjust_loading");
   assert.equal(controls.xstarsLDH, "run_ldh");
   assert.equal(controls.xstarsLuciferase, "run_luciferase");
   assert.equal(controls.xstarsMigration, "run_migration");
