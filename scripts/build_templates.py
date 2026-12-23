@@ -478,7 +478,7 @@ def _sheets() -> list[Sheet]:
                         [wb_simple, wb_labeled, wb_paired],
                         link=("Which replicate option fits my blots? Read the article · "
                               "WB 的重复怎么选？看这篇文章",
-                              "https://figvela.com/blog/wb-replicates/")))
+                              "https://xstars.figvela.com/blog/wb-replicates/")))
 
     delta = Block(
         "ΔCt input",
