@@ -50,6 +50,7 @@ class Sheet:
     intro: str
     blocks: list[Block]
     new: bool = False
+    link: tuple[str, str] | None = None  # (text, address) to read more, on row 3
 
 
 def _columns(table: dict[str, list]) -> tuple[list[str], list[list]]:
@@ -474,7 +475,10 @@ def _sheets() -> list[Sheet]:
         ],
     )
     sheets.append(Sheet("WB", "Western Blot: band intensities to fold change.",
-                        [wb_simple, wb_labeled, wb_paired]))
+                        [wb_simple, wb_labeled, wb_paired],
+                        link=("Which replicate option fits my blots? Read the article · "
+                              "WB 的重复怎么选？看这篇文章",
+                              "https://figvela.com/blog/wb-replicates/")))
 
     delta = Block(
         "ΔCt input",
@@ -1006,6 +1010,9 @@ def build(path: Path = OUTPUT) -> Path:
         ws.column_dimensions["A"].width = 3
         ws.cell(1, 2, f"{spec.name}  ★ New in {VERSION}" if spec.new else spec.name).font = h2
         ws.cell(2, 2, spec.intro).font = muted
+        if spec.link:
+            ws.cell(3, 2, spec.link[0]).font = Font(color="0563C1", underline="single")
+            ws.cell(3, 2).hyperlink = spec.link[1]
         ws.cell(1, 1).hyperlink = "#'Start Here'!A1"
         ws.cell(1, 1, "←").font = Font(color="0563C1")
         steps = max(len(b.steps) for b in spec.blocks)
