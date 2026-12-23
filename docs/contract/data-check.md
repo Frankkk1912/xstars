@@ -44,7 +44,8 @@ three decimals is 405 levels).
 
 On simulated clean data (2 to 6 groups, n = 3 to 6, 5,000 tables each)
 warnings appeared on 0% of tables with three decimals, 0.14% with two and
-0.04% with one.
+0.04% with one. `validation/simulations` has a rerun and the share of planted
+copies found.
 
 ## How to run it
 

@@ -118,7 +118,7 @@
 | 配对 | 配对 t 检验 | 重复测量 ANOVA（Geisser-Greenhouse 校正）+ 配对 t 检验（Holm 校正） |
 | WB 预设，每行一次实验 | 比值配对 t 检验（ratio paired t） | 对数上的重复测量 ANOVA + 比值配对 t 检验（Holm 校正） |
 
-每组 3 个数时，不假设标准差相等的 Welch 检验更难发现真实差异：模拟中只检出 21 % 的真实两两差异，而 Tukey 为 36 %。各组标准差明显不同时，请选 **Parametric, unequal SD**。Shapiro-Wilk 和 Brown-Forsythe 仍会计算并写进结果，但不再用来选择检验：每组只有几个数时它们并不可靠，根据它们切换检验反而会使假阳性率失真。
+每组 3 个数时，不假设标准差相等的 Welch 检验更难发现真实差异：模拟三组数据，真实差异为 2 个标准差时，Welch 类检验检出 21 %，Tukey 检出 36 %（[validation/simulations](validation/simulations/README.md)）。各组标准差明显不同时，请选 **Parametric, unequal SD**。Shapiro-Wilk 和 Brown-Forsythe 仍会计算并写进结果，但不再用来选择检验：每组只有几个数时它们并不可靠，根据它们切换检验反而会使假阳性率失真。
 
 **自己选择检验**：Run Analysis → Figure → **Statistics**
 
