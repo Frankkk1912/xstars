@@ -103,6 +103,8 @@ class Result:
     # and "standard_curve_figure" (ELISA).
     extra_figures: dict[str, Any] = field(default_factory=dict)
     standard_curve: Any = None  # ELISA: the fitted CurveFitResult
+    # CCK-8 with a curve or an IC50: "ic50", "ic50_text", "ic50_95ci", "unit" ...
+    dose_response: dict[str, Any] | None = None
 
     def _single(self) -> Analysis:
         if len(self.analyses) != 1:
@@ -312,6 +314,7 @@ def analyze(
     result.analyses = [
         Analysis("", single.transformed_data, single.stats_result, single.render_config, single.figure)
     ]
+    result.dose_response = engine.dose_response_fit(single.preset, single.render_config)
     if plot:
         result.extra_figures.update(single.extra_figures)
         if standard_frame is not None:

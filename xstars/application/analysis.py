@@ -527,6 +527,41 @@ def _fit_table(preset: BasePreset | None, config: PrismConfig) -> list[list[Any]
     return rows
 
 
+def dose_response_fit(preset: BasePreset | None, config: PrismConfig) -> dict[str, Any] | None:
+    """The CCK-8 fit as plain numbers, the ones ``_fit_table`` writes to the sheet.
+
+    None unless a curve or an IC50 was asked for. ``ic50`` is None when the
+    tested doses do not reach 50 %; ``ic50_text`` then says on which side it
+    lies (``">30"``), or is empty.
+    """
+    if not isinstance(preset, CCK8Preset):
+        return None
+    result = cast(Any, preset).last_result
+    if result is None or result.fit_params is None:
+        return None
+    params = result.fit_params
+    fit: dict[str, Any] = {
+        "ic50": result.ic50,
+        "ic50_text": result.ic50_text,
+        "ic50_95ci": result.ic50_95ci,
+        "unit": result.doses.unit,
+        "method": params["method"],
+        "r_squared": result.r_squared,
+    }
+    if params["method"] == "three_pl":
+        bottom, top = params["bottom"], params["top"]
+        if config.preset_readout is ViabilityReadout.INHIBITION:
+            bottom, top = 100.0 - top, 100.0 - bottom
+        fit |= {
+            "relative_ic50": result.midpoint,
+            "relative_ic50_95ci": result.midpoint_95ci,
+            "bottom": bottom,
+            "top": top,
+            "hill": params["hill"],
+        }
+    return fit
+
+
 def transform_dataframe(
     df_wide: pd.DataFrame, config: PrismConfig
 ) -> tuple[pd.DataFrame, BasePreset | None, PrismConfig]:
