@@ -14,6 +14,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pandas as pd
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -22,6 +23,7 @@ CURVES = ROOT / "validation" / "curves"
 LETTERS = ROOT / "validation" / "letters"
 TWOWAY = ROOT / "validation" / "twoway"
 WBRATIO = ROOT / "validation" / "wbratio"
+SIMULATIONS = ROOT / "validation" / "simulations"
 
 
 def _run(args: list[str]) -> subprocess.CompletedProcess:
@@ -90,3 +92,24 @@ def test_wb_ratio_tests_match_prism(tmp_path: Path) -> None:
                    str(WBRATIO / "prism" / "raw"), str(tmp_path / "comparison.csv")])
     assert result.returncode == 0, result.stdout + result.stderr
     assert "98 results compared, 0 failed" in result.stdout
+
+
+def test_simulation_rules_decide_as_the_engine_does() -> None:
+    result = _run([str(SIMULATIONS / "check.py"), "5"])
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert ", 0 failed" in result.stdout
+
+
+def test_simulated_rates_in_the_docs_can_be_rerun(tmp_path: Path) -> None:
+    """A tenth of the tables gives the committed rates within chance."""
+    result = _run([str(SIMULATIONS / "released.py"), str(tmp_path / "released.csv"), "20000"])
+    assert result.returncode == 0, result.stdout + result.stderr
+    kept, again = (pd.read_csv(p) for p in (SIMULATIONS / "released.csv", tmp_path / "released.csv"))
+    assert kept.setting.tolist() == again.setting.tolist()
+    assert ((kept.rerun_percent - again.rerun_percent).abs() < 5 * again.standard_error + 0.05).all()
+
+
+def test_simulated_spread_note_is_the_one_xstars_gives(tmp_path: Path) -> None:
+    result = _run([str(SIMULATIONS / "spread_note.py"), str(tmp_path / "spread_note.csv"), "2000"])
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "notes compared with XSTARS, all the same" in result.stdout

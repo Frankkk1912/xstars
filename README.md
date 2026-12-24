@@ -117,7 +117,7 @@ No more guessing which test to use. By default (Auto) XSTARS starts where GraphP
 | Paired | Paired t-test | Repeated-measures ANOVA (Geisser-Greenhouse) + paired t-tests with Holm |
 | WB preset, one experiment per row | Ratio paired t-test | Repeated-measures ANOVA on the logs + ratio paired t-tests with Holm |
 
-With three values per group, Welch's tests, which do not assume equal SDs, find a real difference far less often: in simulations, 21 % of true pairwise differences instead of 36 %. When the SDs clearly differ, choose **Parametric, unequal SD**. Shapiro-Wilk and Brown-Forsythe are reported in the results but do not pick the test: with a few values per group they are unreliable, and switching tests on their outcome distorts the error rate.
+With three values per group, Welch's tests, which do not assume equal SDs, find a real difference far less often: in simulations with three groups, they find a true difference of 2 SD 21 % of the time instead of 36 % ([validation/simulations](validation/simulations/README.md)). When the SDs clearly differ, choose **Parametric, unequal SD**. Shapiro-Wilk and Brown-Forsythe are reported in the results but do not pick the test: with a few values per group they are unreliable, and switching tests on their outcome distorts the error rate.
 
 **Choose the test** in Run Analysis → Figure → **Statistics**:
 

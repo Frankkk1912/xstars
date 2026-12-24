@@ -1,0 +1,64 @@
+data,decimals,planted,warned_percent
+fold change,3,none,0.0
+fold change,3,identical,99.96
+fold change,3,reordered,99.96
+fold change,3,constant added,100.0
+fold change,3,times a constant,100.0
+fold change,3,"times a constant, each value 2 % off",0.0
+fold change,3,three values copied,99.92
+fold change,2,none,0.14
+fold change,2,identical,94.5
+fold change,2,reordered,94.82
+fold change,2,constant added,99.46
+fold change,2,times a constant,99.46
+fold change,2,"times a constant, each value 2 % off",2.3
+fold change,2,three values copied,76.92
+fold change,1,none,0.02
+fold change,1,identical,0.08
+fold change,1,reordered,0.1
+fold change,1,constant added,2.64
+fold change,1,times a constant,1.38
+fold change,1,"times a constant, each value 2 % off",0.14
+fold change,1,three values copied,0.02
+optical density,3,none,0.02
+optical density,3,identical,99.88
+optical density,3,reordered,99.9
+optical density,3,constant added,100.0
+optical density,3,times a constant,100.0
+optical density,3,"times a constant, each value 2 % off",0.1
+optical density,3,three values copied,99.88
+optical density,2,none,0.14
+optical density,2,identical,92.04
+optical density,2,reordered,91.76
+optical density,2,constant added,97.3
+optical density,2,times a constant,89.52
+optical density,2,"times a constant, each value 2 % off",1.84
+optical density,2,three values copied,80.84
+optical density,1,none,0.06
+optical density,1,identical,0.4
+optical density,1,reordered,0.4
+optical density,1,constant added,4.62
+optical density,1,times a constant,1.74
+optical density,1,"times a constant, each value 2 % off",0.32
+optical density,1,three values copied,0.06
+percent,3,none,0.0
+percent,3,identical,100.0
+percent,3,reordered,100.0
+percent,3,constant added,100.0
+percent,3,times a constant,100.0
+percent,3,"times a constant, each value 2 % off",0.0
+percent,3,three values copied,100.0
+percent,2,none,0.0
+percent,2,identical,100.0
+percent,2,reordered,100.0
+percent,2,constant added,100.0
+percent,2,times a constant,100.0
+percent,2,"times a constant, each value 2 % off",0.0
+percent,2,three values copied,99.98
+percent,1,none,0.02
+percent,1,identical,99.8
+percent,1,reordered,99.66
+percent,1,constant added,100.0
+percent,1,times a constant,100.0
+percent,1,"times a constant, each value 2 % off",0.02
+percent,1,three values copied,99.38

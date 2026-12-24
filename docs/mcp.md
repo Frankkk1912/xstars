@@ -140,12 +140,19 @@ The server's instructions ask the agent to:
 - analyse all groups of an experiment in one call, never as a series of
   two-group tests;
 - leave the test on Auto unless you planned another one before seeing the
-  data, and never switch tests after seeing P values;
+  data or a warning about the spread of the groups names another, and never
+  switch tests after seeing P values;
 - pass on every warning.
 
 Results back that up: a test set by hand is marked `"chosen_by": "User"`
 with what Auto would have run, there is no "no correction" option for 3 or
 more groups, and possible duplicate entries come back as warnings.
+
+From 1.8.1 two more warnings look at the design, never at P values: a control
+column that is 1 (or 100) in every row, which suggests that each row was
+divided by its own control and needs a paired test; and a small group that
+varies much more than the others, where Welch's test is safer. The same text
+is a Note row in the statistics table in Excel and WPS.
 
 ## Results
 

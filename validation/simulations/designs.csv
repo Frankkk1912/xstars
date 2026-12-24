@@ -1,0 +1,1681 @@
+design,groups,n,difference,comparisons,rule,any_percent,last_percent
+equal SD,2,3,none,vs first,equal_sd,4.98,4.98
+equal SD,2,3,none,vs first,welch,3.5,3.5
+equal SD,2,3,none,vs first,ranks,0.0,0.0
+equal SD,2,3,none,vs first,recipe,4.47,4.47
+equal SD,2,3,2 SD,vs first,equal_sd,46.25,46.25
+equal SD,2,3,2 SD,vs first,welch,36.84,36.84
+equal SD,2,3,2 SD,vs first,ranks,0.0,0.0
+equal SD,2,3,2 SD,vs first,recipe,41.74,41.74
+equal SD,2,4,none,vs first,equal_sd,5.03,5.03
+equal SD,2,4,none,vs first,welch,4.09,4.09
+equal SD,2,4,none,vs first,ranks,2.97,2.97
+equal SD,2,4,none,vs first,recipe,4.79,4.79
+equal SD,2,4,2 SD,vs first,equal_sd,65.64,65.64
+equal SD,2,4,2 SD,vs first,welch,60.71,60.71
+equal SD,2,4,2 SD,vs first,ranks,48.81,48.81
+equal SD,2,4,2 SD,vs first,recipe,63.59,63.59
+equal SD,2,5,none,vs first,equal_sd,5.04,5.04
+equal SD,2,5,none,vs first,welch,4.46,4.46
+equal SD,2,5,none,vs first,ranks,3.2,3.2
+equal SD,2,5,none,vs first,recipe,4.89,4.89
+equal SD,2,5,2 SD,vs first,equal_sd,79.23,79.23
+equal SD,2,5,2 SD,vs first,welch,76.81,76.81
+equal SD,2,5,2 SD,vs first,ranks,67.72,67.72
+equal SD,2,5,2 SD,vs first,recipe,77.97,77.97
+equal SD,2,6,none,vs first,equal_sd,4.93,4.93
+equal SD,2,6,none,vs first,welch,4.51,4.51
+equal SD,2,6,none,vs first,ranks,4.0,4.0
+equal SD,2,6,none,vs first,recipe,4.91,4.91
+equal SD,2,6,2 SD,vs first,equal_sd,87.68,87.68
+equal SD,2,6,2 SD,vs first,welch,86.58,86.58
+equal SD,2,6,2 SD,vs first,ranks,82.69,82.69
+equal SD,2,6,2 SD,vs first,recipe,87.11,87.11
+equal SD,2,8,none,vs first,equal_sd,4.96,4.96
+equal SD,2,8,none,vs first,welch,4.74,4.74
+equal SD,2,8,none,vs first,ranks,4.96,4.96
+equal SD,2,8,none,vs first,recipe,5.1,5.1
+equal SD,2,8,2 SD,vs first,equal_sd,95.97,95.97
+equal SD,2,8,2 SD,vs first,welch,95.72,95.72
+equal SD,2,8,2 SD,vs first,ranks,94.83,94.83
+equal SD,2,8,2 SD,vs first,recipe,95.85,95.85
+equal SD,2,10,none,vs first,equal_sd,5.01,5.01
+equal SD,2,10,none,vs first,welch,4.87,4.87
+equal SD,2,10,none,vs first,ranks,4.39,4.39
+equal SD,2,10,none,vs first,recipe,5.1,5.1
+equal SD,2,10,2 SD,vs first,equal_sd,98.76,98.76
+equal SD,2,10,2 SD,vs first,welch,98.7,98.7
+equal SD,2,10,2 SD,vs first,ranks,97.97,97.97
+equal SD,2,10,2 SD,vs first,recipe,98.68,98.68
+equal SD,3,3,none,all pairs,equal_sd,4.91,2.17
+equal SD,3,3,none,all pairs,welch,4.12,1.56
+equal SD,3,3,none,all pairs,ranks,1.03,0.35
+equal SD,3,3,none,all pairs,recipe,4.36,1.9
+equal SD,3,3,none,vs first,equal_sd,4.91,2.83
+equal SD,3,3,none,vs first,welch,3.49,1.86
+equal SD,3,3,none,vs first,ranks,1.86,0.97
+equal SD,3,3,none,vs first,recipe,4.52,2.58
+equal SD,3,3,2 SD,all pairs,equal_sd,47.63,36.08
+equal SD,3,3,2 SD,all pairs,welch,33.65,20.8
+equal SD,3,3,2 SD,all pairs,ranks,11.02,5.61
+equal SD,3,3,2 SD,all pairs,recipe,42.4,31.68
+equal SD,3,3,2 SD,vs first,equal_sd,42.38,41.48
+equal SD,3,3,2 SD,vs first,welch,24.51,23.38
+equal SD,3,3,2 SD,vs first,ranks,11.88,11.83
+equal SD,3,3,2 SD,vs first,recipe,38.07,37.27
+equal SD,3,4,none,all pairs,equal_sd,4.98,2.03
+equal SD,3,4,none,all pairs,welch,4.56,1.63
+equal SD,3,4,none,all pairs,ranks,3.03,1.0
+equal SD,3,4,none,all pairs,recipe,4.97,1.94
+equal SD,3,4,none,vs first,equal_sd,4.99,2.74
+equal SD,3,4,none,vs first,welch,3.87,1.98
+equal SD,3,4,none,vs first,ranks,4.29,2.14
+equal SD,3,4,none,vs first,recipe,5.06,2.73
+equal SD,3,4,2 SD,all pairs,equal_sd,67.81,54.25
+equal SD,3,4,2 SD,all pairs,welch,57.76,40.98
+equal SD,3,4,2 SD,all pairs,ranks,48.09,23.86
+equal SD,3,4,2 SD,all pairs,recipe,64.85,49.06
+equal SD,3,4,2 SD,vs first,equal_sd,60.87,60.06
+equal SD,3,4,2 SD,vs first,welch,46.18,45.26
+equal SD,3,4,2 SD,vs first,ranks,38.56,38.45
+equal SD,3,4,2 SD,vs first,recipe,56.62,55.85
+equal SD,3,5,none,all pairs,equal_sd,5.02,2.12
+equal SD,3,5,none,all pairs,welch,4.67,1.79
+equal SD,3,5,none,all pairs,ranks,3.72,1.36
+equal SD,3,5,none,all pairs,recipe,4.98,2.06
+equal SD,3,5,none,vs first,equal_sd,5.09,2.86
+equal SD,3,5,none,vs first,welch,4.18,2.25
+equal SD,3,5,none,vs first,ranks,4.13,2.16
+equal SD,3,5,none,vs first,recipe,5.05,2.82
+equal SD,3,5,2 SD,all pairs,equal_sd,81.53,68.83
+equal SD,3,5,2 SD,all pairs,welch,75.35,58.86
+equal SD,3,5,2 SD,all pairs,ranks,71.51,44.68
+equal SD,3,5,2 SD,all pairs,recipe,80.24,65.41
+equal SD,3,5,2 SD,vs first,equal_sd,74.57,73.88
+equal SD,3,5,2 SD,vs first,welch,64.28,63.5
+equal SD,3,5,2 SD,vs first,ranks,55.33,55.21
+equal SD,3,5,2 SD,vs first,recipe,71.81,71.17
+equal SD,3,6,none,all pairs,equal_sd,4.98,2.09
+equal SD,3,6,none,all pairs,welch,4.79,1.86
+equal SD,3,6,none,all pairs,ranks,3.45,1.28
+equal SD,3,6,none,all pairs,recipe,5.02,2.06
+equal SD,3,6,none,vs first,equal_sd,4.96,2.81
+equal SD,3,6,none,vs first,welch,4.36,2.41
+equal SD,3,6,none,vs first,ranks,3.96,2.13
+equal SD,3,6,none,vs first,recipe,5.02,2.81
+equal SD,3,6,2 SD,all pairs,equal_sd,89.8,79.49
+equal SD,3,6,2 SD,all pairs,welch,86.39,72.75
+equal SD,3,6,2 SD,all pairs,ranks,81.64,57.93
+equal SD,3,6,2 SD,all pairs,recipe,88.63,76.05
+equal SD,3,6,2 SD,vs first,equal_sd,84.08,83.58
+equal SD,3,6,2 SD,vs first,welch,77.29,76.7
+equal SD,3,6,2 SD,vs first,ranks,68.37,68.25
+equal SD,3,6,2 SD,vs first,recipe,81.48,81.02
+equal SD,3,8,none,all pairs,equal_sd,4.98,1.96
+equal SD,3,8,none,all pairs,welch,4.91,1.86
+equal SD,3,8,none,all pairs,ranks,3.95,1.42
+equal SD,3,8,none,all pairs,recipe,5.08,1.97
+equal SD,3,8,none,vs first,equal_sd,5.0,2.71
+equal SD,3,8,none,vs first,welch,4.5,2.42
+equal SD,3,8,none,vs first,ranks,4.19,2.18
+equal SD,3,8,none,vs first,recipe,5.1,2.73
+equal SD,3,8,2 SD,all pairs,equal_sd,97.24,91.95
+equal SD,3,8,2 SD,all pairs,welch,96.3,89.22
+equal SD,3,8,2 SD,all pairs,ranks,94.74,80.88
+equal SD,3,8,2 SD,all pairs,recipe,96.89,90.2
+equal SD,3,8,2 SD,vs first,equal_sd,94.25,93.95
+equal SD,3,8,2 SD,vs first,welch,91.67,91.32
+equal SD,3,8,2 SD,vs first,ranks,86.4,86.27
+equal SD,3,8,2 SD,vs first,recipe,92.95,92.67
+equal SD,3,10,none,all pairs,equal_sd,5.08,2.07
+equal SD,3,10,none,all pairs,welch,5.14,1.99
+equal SD,3,10,none,all pairs,ranks,4.0,1.52
+equal SD,3,10,none,all pairs,recipe,5.17,2.09
+equal SD,3,10,none,vs first,equal_sd,5.09,2.83
+equal SD,3,10,none,vs first,welch,4.65,2.54
+equal SD,3,10,none,vs first,ranks,4.34,2.34
+equal SD,3,10,none,vs first,recipe,5.21,2.88
+equal SD,3,10,2 SD,all pairs,equal_sd,99.36,97.2
+equal SD,3,10,2 SD,all pairs,welch,99.16,96.26
+equal SD,3,10,2 SD,all pairs,ranks,98.58,91.83
+equal SD,3,10,2 SD,all pairs,recipe,99.26,96.4
+equal SD,3,10,2 SD,vs first,equal_sd,98.22,98.04
+equal SD,3,10,2 SD,vs first,welch,97.4,97.21
+equal SD,3,10,2 SD,vs first,ranks,94.81,94.65
+equal SD,3,10,2 SD,vs first,recipe,97.76,97.56
+equal SD,4,3,none,all pairs,equal_sd,4.9,1.24
+equal SD,4,3,none,all pairs,welch,4.88,0.93
+equal SD,4,3,none,all pairs,ranks,1.18,0.21
+equal SD,4,3,none,all pairs,recipe,4.21,1.06
+equal SD,4,3,none,vs first,equal_sd,4.99,2.03
+equal SD,4,3,none,vs first,welch,3.51,1.25
+equal SD,4,3,none,vs first,ranks,2.07,0.72
+equal SD,4,3,none,vs first,recipe,4.48,1.78
+equal SD,4,3,2 SD,all pairs,equal_sd,48.75,30.74
+equal SD,4,3,2 SD,all pairs,welch,32.26,14.85
+equal SD,4,3,2 SD,all pairs,ranks,13.02,4.42
+equal SD,4,3,2 SD,all pairs,recipe,42.14,25.86
+equal SD,4,3,2 SD,vs first,equal_sd,40.75,39.45
+equal SD,4,3,2 SD,vs first,welch,20.06,18.37
+equal SD,4,3,2 SD,vs first,ranks,11.34,11.24
+equal SD,4,3,2 SD,vs first,recipe,35.24,34.17
+equal SD,4,4,none,all pairs,equal_sd,5.09,1.21
+equal SD,4,4,none,all pairs,welch,5.23,1.04
+equal SD,4,4,none,all pairs,ranks,2.52,0.43
+equal SD,4,4,none,all pairs,recipe,5.01,1.15
+equal SD,4,4,none,vs first,equal_sd,5.08,2.06
+equal SD,4,4,none,vs first,welch,4.04,1.48
+equal SD,4,4,none,vs first,ranks,3.27,1.15
+equal SD,4,4,none,vs first,recipe,4.95,1.98
+equal SD,4,4,2 SD,all pairs,equal_sd,68.62,47.28
+equal SD,4,4,2 SD,all pairs,welch,54.35,30.45
+equal SD,4,4,2 SD,all pairs,ranks,41.77,14.61
+equal SD,4,4,2 SD,all pairs,recipe,63.27,40.3
+equal SD,4,4,2 SD,vs first,equal_sd,58.21,57.0
+equal SD,4,4,2 SD,vs first,welch,38.18,36.89
+equal SD,4,4,2 SD,vs first,ranks,26.46,26.29
+equal SD,4,4,2 SD,vs first,recipe,51.22,50.13
+equal SD,4,5,none,all pairs,equal_sd,4.89,1.08
+equal SD,4,5,none,all pairs,welch,5.08,1.04
+equal SD,4,5,none,all pairs,ranks,2.79,0.5
+equal SD,4,5,none,all pairs,recipe,4.64,0.99
+equal SD,4,5,none,vs first,equal_sd,4.96,1.91
+equal SD,4,5,none,vs first,welch,4.07,1.53
+equal SD,4,5,none,vs first,ranks,3.76,1.34
+equal SD,4,5,none,vs first,recipe,4.86,1.83
+equal SD,4,5,2 SD,all pairs,equal_sd,82.45,62.35
+equal SD,4,5,2 SD,all pairs,welch,72.64,47.85
+equal SD,4,5,2 SD,all pairs,ranks,65.02,27.66
+equal SD,4,5,2 SD,all pairs,recipe,79.51,56.26
+equal SD,4,5,2 SD,vs first,equal_sd,72.27,71.24
+equal SD,4,5,2 SD,vs first,welch,56.62,55.48
+equal SD,4,5,2 SD,vs first,ranks,45.05,44.79
+equal SD,4,5,2 SD,vs first,recipe,67.42,66.51
+equal SD,4,6,none,all pairs,equal_sd,5.09,1.17
+equal SD,4,6,none,all pairs,welch,5.3,1.06
+equal SD,4,6,none,all pairs,ranks,3.36,0.64
+equal SD,4,6,none,all pairs,recipe,5.1,1.13
+equal SD,4,6,none,vs first,equal_sd,5.02,1.97
+equal SD,4,6,none,vs first,welch,4.3,1.6
+equal SD,4,6,none,vs first,ranks,4.0,1.46
+equal SD,4,6,none,vs first,recipe,5.03,1.94
+equal SD,4,6,2 SD,all pairs,equal_sd,90.74,73.92
+equal SD,4,6,2 SD,all pairs,welch,85.02,62.62
+equal SD,4,6,2 SD,all pairs,ranks,80.6,42.48
+equal SD,4,6,2 SD,all pairs,recipe,88.91,67.86
+equal SD,4,6,2 SD,vs first,equal_sd,81.96,81.12
+equal SD,4,6,2 SD,vs first,welch,70.82,69.98
+equal SD,4,6,2 SD,vs first,ranks,58.66,58.41
+equal SD,4,6,2 SD,vs first,recipe,77.3,76.53
+equal SD,4,8,none,all pairs,equal_sd,5.0,1.1
+equal SD,4,8,none,all pairs,welch,5.28,1.11
+equal SD,4,8,none,all pairs,ranks,3.64,0.7
+equal SD,4,8,none,all pairs,recipe,5.04,1.07
+equal SD,4,8,none,vs first,equal_sd,5.03,1.97
+equal SD,4,8,none,vs first,welch,4.39,1.66
+equal SD,4,8,none,vs first,ranks,4.15,1.53
+equal SD,4,8,none,vs first,recipe,5.1,1.96
+equal SD,4,8,2 SD,all pairs,equal_sd,97.76,88.88
+equal SD,4,8,2 SD,all pairs,welch,96.11,83.22
+equal SD,4,8,2 SD,all pairs,ranks,94.51,67.62
+equal SD,4,8,2 SD,all pairs,recipe,97.2,84.69
+equal SD,4,8,2 SD,vs first,equal_sd,93.27,92.77
+equal SD,4,8,2 SD,vs first,welch,88.48,87.92
+equal SD,4,8,2 SD,vs first,ranks,79.76,79.46
+equal SD,4,8,2 SD,vs first,recipe,90.53,90.06
+equal SD,4,10,none,all pairs,equal_sd,5.07,1.06
+equal SD,4,10,none,all pairs,welch,5.22,1.03
+equal SD,4,10,none,all pairs,ranks,3.78,0.72
+equal SD,4,10,none,all pairs,recipe,5.09,1.05
+equal SD,4,10,none,vs first,equal_sd,4.98,1.9
+equal SD,4,10,none,vs first,welch,4.35,1.61
+equal SD,4,10,none,vs first,ranks,4.02,1.47
+equal SD,4,10,none,vs first,recipe,4.99,1.89
+equal SD,4,10,2 SD,all pairs,equal_sd,99.51,95.55
+equal SD,4,10,2 SD,all pairs,welch,99.12,93.24
+equal SD,4,10,2 SD,all pairs,ranks,98.57,83.72
+equal SD,4,10,2 SD,all pairs,recipe,99.35,93.28
+equal SD,4,10,2 SD,vs first,equal_sd,97.68,97.4
+equal SD,4,10,2 SD,vs first,welch,95.85,95.52
+equal SD,4,10,2 SD,vs first,ranks,90.85,90.56
+equal SD,4,10,2 SD,vs first,recipe,96.33,96.04
+equal SD,5,3,none,all pairs,equal_sd,5.02,0.81
+equal SD,5,3,none,all pairs,welch,5.73,0.69
+equal SD,5,3,none,all pairs,ranks,1.33,0.12
+equal SD,5,3,none,all pairs,recipe,4.2,0.65
+equal SD,5,3,none,vs first,equal_sd,4.94,1.59
+equal SD,5,3,none,vs first,welch,3.67,1.02
+equal SD,5,3,none,vs first,ranks,2.28,0.58
+equal SD,5,3,none,vs first,recipe,4.37,1.36
+equal SD,5,3,2 SD,all pairs,equal_sd,49.43,26.92
+equal SD,5,3,2 SD,all pairs,welch,31.44,11.48
+equal SD,5,3,2 SD,all pairs,ranks,14.52,3.55
+equal SD,5,3,2 SD,all pairs,recipe,41.72,21.71
+equal SD,5,3,2 SD,vs first,equal_sd,39.4,37.88
+equal SD,5,3,2 SD,vs first,welch,17.27,15.27
+equal SD,5,3,2 SD,vs first,ranks,10.72,10.53
+equal SD,5,3,2 SD,vs first,recipe,32.97,31.73
+equal SD,5,4,none,all pairs,equal_sd,5.02,0.83
+equal SD,5,4,none,all pairs,welch,5.56,0.72
+equal SD,5,4,none,all pairs,ranks,2.4,0.26
+equal SD,5,4,none,all pairs,recipe,4.85,0.76
+equal SD,5,4,none,vs first,equal_sd,4.96,1.58
+equal SD,5,4,none,vs first,welch,3.89,1.14
+equal SD,5,4,none,vs first,ranks,3.46,0.96
+equal SD,5,4,none,vs first,recipe,4.8,1.53
+equal SD,5,4,2 SD,all pairs,equal_sd,69.49,42.96
+equal SD,5,4,2 SD,all pairs,welch,52.46,24.67
+equal SD,5,4,2 SD,all pairs,ranks,41.06,11.16
+equal SD,5,4,2 SD,all pairs,recipe,62.61,34.92
+equal SD,5,4,2 SD,vs first,equal_sd,56.89,55.42
+equal SD,5,4,2 SD,vs first,welch,33.91,32.27
+equal SD,5,4,2 SD,vs first,ranks,24.75,24.44
+equal SD,5,4,2 SD,vs first,recipe,48.48,47.17
+equal SD,5,5,none,all pairs,equal_sd,5.0,0.69
+equal SD,5,5,none,all pairs,welch,5.43,0.64
+equal SD,5,5,none,all pairs,ranks,2.51,0.26
+equal SD,5,5,none,all pairs,recipe,4.58,0.61
+equal SD,5,5,none,vs first,equal_sd,5.0,1.47
+equal SD,5,5,none,vs first,welch,3.98,1.08
+equal SD,5,5,none,vs first,ranks,3.3,0.85
+equal SD,5,5,none,vs first,recipe,4.74,1.38
+equal SD,5,5,2 SD,all pairs,equal_sd,82.7,57.2
+equal SD,5,5,2 SD,all pairs,welch,70.41,39.68
+equal SD,5,5,2 SD,all pairs,ranks,61.52,19.77
+equal SD,5,5,2 SD,all pairs,recipe,78.34,49.08
+equal SD,5,5,2 SD,vs first,equal_sd,70.38,69.18
+equal SD,5,5,2 SD,vs first,welch,50.79,49.5
+equal SD,5,5,2 SD,vs first,ranks,36.56,36.26
+equal SD,5,5,2 SD,vs first,recipe,63.1,62.06
+equal SD,5,6,none,all pairs,equal_sd,4.96,0.69
+equal SD,5,6,none,all pairs,welch,5.54,0.67
+equal SD,5,6,none,all pairs,ranks,2.9,0.29
+equal SD,5,6,none,all pairs,recipe,4.76,0.62
+equal SD,5,6,none,vs first,equal_sd,4.86,1.51
+equal SD,5,6,none,vs first,welch,4.07,1.15
+equal SD,5,6,none,vs first,ranks,3.46,0.93
+equal SD,5,6,none,vs first,recipe,4.72,1.42
+equal SD,5,6,2 SD,all pairs,equal_sd,91.04,69.73
+equal SD,5,6,2 SD,all pairs,welch,83.15,55.04
+equal SD,5,6,2 SD,all pairs,ranks,78.27,32.46
+equal SD,5,6,2 SD,all pairs,recipe,88.19,61.12
+equal SD,5,6,2 SD,vs first,equal_sd,80.68,79.64
+equal SD,5,6,2 SD,vs first,welch,66.05,64.99
+equal SD,5,6,2 SD,vs first,ranks,51.16,50.8
+equal SD,5,6,2 SD,vs first,recipe,73.83,72.87
+equal SD,5,8,none,all pairs,equal_sd,4.92,0.66
+equal SD,5,8,none,all pairs,welch,5.36,0.68
+equal SD,5,8,none,all pairs,ranks,3.2,0.35
+equal SD,5,8,none,all pairs,recipe,4.82,0.63
+equal SD,5,8,none,vs first,equal_sd,4.96,1.54
+equal SD,5,8,none,vs first,welch,4.16,1.21
+equal SD,5,8,none,vs first,ranks,3.84,1.09
+equal SD,5,8,none,vs first,recipe,4.88,1.48
+equal SD,5,8,2 SD,all pairs,equal_sd,97.89,86.06
+equal SD,5,8,2 SD,all pairs,welch,95.59,77.83
+equal SD,5,8,2 SD,all pairs,ranks,93.6,56.29
+equal SD,5,8,2 SD,all pairs,recipe,96.95,78.94
+equal SD,5,8,2 SD,vs first,equal_sd,92.48,91.83
+equal SD,5,8,2 SD,vs first,welch,85.61,84.98
+equal SD,5,8,2 SD,vs first,ranks,74.44,74.03
+equal SD,5,8,2 SD,vs first,recipe,88.09,87.48
+equal SD,5,10,none,all pairs,equal_sd,5.08,0.71
+equal SD,5,10,none,all pairs,welch,5.44,0.74
+equal SD,5,10,none,all pairs,ranks,3.54,0.44
+equal SD,5,10,none,all pairs,recipe,5.04,0.68
+equal SD,5,10,none,vs first,equal_sd,4.99,1.55
+equal SD,5,10,none,vs first,welch,4.35,1.26
+equal SD,5,10,none,vs first,ranks,3.97,1.17
+equal SD,5,10,none,vs first,recipe,4.91,1.52
+equal SD,5,10,2 SD,all pairs,equal_sd,99.53,94.28
+equal SD,5,10,2 SD,all pairs,welch,98.96,90.21
+equal SD,5,10,2 SD,all pairs,ranks,98.4,75.59
+equal SD,5,10,2 SD,all pairs,recipe,99.3,89.97
+equal SD,5,10,2 SD,vs first,equal_sd,97.41,97.07
+equal SD,5,10,2 SD,vs first,welch,94.51,94.12
+equal SD,5,10,2 SD,vs first,ranks,87.69,87.23
+equal SD,5,10,2 SD,vs first,recipe,95.16,94.76
+"SD x2, last group",2,3,none,vs first,equal_sd,6.05,6.05
+"SD x2, last group",2,3,none,vs first,welch,4.27,4.27
+"SD x2, last group",2,3,none,vs first,ranks,0.0,0.0
+"SD x2, last group",2,3,none,vs first,recipe,5.49,5.49
+"SD x2, last group",2,3,2 SD,vs first,equal_sd,24.78,24.78
+"SD x2, last group",2,3,2 SD,vs first,welch,18.32,18.32
+"SD x2, last group",2,3,2 SD,vs first,ranks,0.0,0.0
+"SD x2, last group",2,3,2 SD,vs first,recipe,22.27,22.27
+"SD x2, last group",2,4,none,vs first,equal_sd,5.96,5.96
+"SD x2, last group",2,4,none,vs first,welch,4.8,4.8
+"SD x2, last group",2,4,none,vs first,ranks,3.62,3.62
+"SD x2, last group",2,4,none,vs first,recipe,5.64,5.64
+"SD x2, last group",2,4,2 SD,vs first,equal_sd,34.35,34.35
+"SD x2, last group",2,4,2 SD,vs first,welch,28.8,28.8
+"SD x2, last group",2,4,2 SD,vs first,ranks,24.91,24.91
+"SD x2, last group",2,4,2 SD,vs first,recipe,32.69,32.69
+"SD x2, last group",2,5,none,vs first,equal_sd,5.97,5.97
+"SD x2, last group",2,5,none,vs first,welch,5.01,5.01
+"SD x2, last group",2,5,none,vs first,ranks,3.94,3.94
+"SD x2, last group",2,5,none,vs first,recipe,5.81,5.81
+"SD x2, last group",2,5,2 SD,vs first,equal_sd,43.23,43.23
+"SD x2, last group",2,5,2 SD,vs first,welch,38.27,38.27
+"SD x2, last group",2,5,2 SD,vs first,ranks,33.23,33.23
+"SD x2, last group",2,5,2 SD,vs first,recipe,42.16,42.16
+"SD x2, last group",2,6,none,vs first,equal_sd,5.78,5.78
+"SD x2, last group",2,6,none,vs first,welch,5.06,5.06
+"SD x2, last group",2,6,none,vs first,ranks,4.62,4.62
+"SD x2, last group",2,6,none,vs first,recipe,5.66,5.66
+"SD x2, last group",2,6,2 SD,vs first,equal_sd,51.5,51.5
+"SD x2, last group",2,6,2 SD,vs first,welch,47.22,47.22
+"SD x2, last group",2,6,2 SD,vs first,ranks,43.8,43.8
+"SD x2, last group",2,6,2 SD,vs first,recipe,49.93,49.93
+"SD x2, last group",2,8,none,vs first,equal_sd,5.55,5.55
+"SD x2, last group",2,8,none,vs first,welch,5.01,5.01
+"SD x2, last group",2,8,none,vs first,ranks,5.74,5.74
+"SD x2, last group",2,8,none,vs first,recipe,5.68,5.68
+"SD x2, last group",2,8,2 SD,vs first,equal_sd,65.41,65.41
+"SD x2, last group",2,8,2 SD,vs first,welch,62.52,62.52
+"SD x2, last group",2,8,2 SD,vs first,ranks,62.01,62.01
+"SD x2, last group",2,8,2 SD,vs first,recipe,64.41,64.41
+"SD x2, last group",2,10,none,vs first,equal_sd,5.54,5.54
+"SD x2, last group",2,10,none,vs first,welch,5.1,5.1
+"SD x2, last group",2,10,none,vs first,ranks,5.19,5.19
+"SD x2, last group",2,10,none,vs first,recipe,5.58,5.58
+"SD x2, last group",2,10,2 SD,vs first,equal_sd,76.31,76.31
+"SD x2, last group",2,10,2 SD,vs first,welch,74.4,74.4
+"SD x2, last group",2,10,2 SD,vs first,ranks,70.8,70.8
+"SD x2, last group",2,10,2 SD,vs first,recipe,75.15,75.15
+"SD x2, last group",3,3,none,all pairs,equal_sd,6.6,4.28
+"SD x2, last group",3,3,none,all pairs,welch,4.77,1.95
+"SD x2, last group",3,3,none,all pairs,ranks,1.63,0.78
+"SD x2, last group",3,3,none,all pairs,recipe,5.89,3.78
+"SD x2, last group",3,3,none,vs first,equal_sd,5.96,5.34
+"SD x2, last group",3,3,none,vs first,welch,4.12,2.35
+"SD x2, last group",3,3,none,vs first,ranks,2.05,1.87
+"SD x2, last group",3,3,none,vs first,recipe,5.44,4.87
+"SD x2, last group",3,3,2 SD,all pairs,equal_sd,27.98,21.91
+"SD x2, last group",3,3,2 SD,all pairs,welch,15.49,9.93
+"SD x2, last group",3,3,2 SD,all pairs,ranks,6.76,3.34
+"SD x2, last group",3,3,2 SD,all pairs,recipe,24.99,19.27
+"SD x2, last group",3,3,2 SD,vs first,equal_sd,25.84,25.5
+"SD x2, last group",3,3,2 SD,vs first,welch,12.77,11.2
+"SD x2, last group",3,3,2 SD,vs first,ranks,7.2,7.16
+"SD x2, last group",3,3,2 SD,vs first,recipe,23.33,23.02
+"SD x2, last group",3,4,none,all pairs,equal_sd,6.69,4.3
+"SD x2, last group",3,4,none,all pairs,welch,5.05,2.26
+"SD x2, last group",3,4,none,all pairs,ranks,4.18,2.03
+"SD x2, last group",3,4,none,all pairs,recipe,6.47,3.78
+"SD x2, last group",3,4,none,vs first,equal_sd,5.96,5.42
+"SD x2, last group",3,4,none,vs first,welch,4.61,2.71
+"SD x2, last group",3,4,none,vs first,ranks,4.31,3.7
+"SD x2, last group",3,4,none,vs first,recipe,5.94,4.92
+"SD x2, last group",3,4,2 SD,all pairs,equal_sd,38.69,31.09
+"SD x2, last group",3,4,2 SD,all pairs,welch,23.3,16.79
+"SD x2, last group",3,4,2 SD,all pairs,ranks,25.62,12.84
+"SD x2, last group",3,4,2 SD,all pairs,recipe,34.87,26.39
+"SD x2, last group",3,4,2 SD,vs first,equal_sd,35.49,35.25
+"SD x2, last group",3,4,2 SD,vs first,welch,20.59,19.05
+"SD x2, last group",3,4,2 SD,vs first,ranks,21.38,21.18
+"SD x2, last group",3,4,2 SD,vs first,recipe,31.5,30.81
+"SD x2, last group",3,5,none,all pairs,equal_sd,6.39,4.09
+"SD x2, last group",3,5,none,all pairs,welch,5.0,2.1
+"SD x2, last group",3,5,none,all pairs,ranks,4.46,2.24
+"SD x2, last group",3,5,none,all pairs,recipe,6.36,3.82
+"SD x2, last group",3,5,none,vs first,equal_sd,5.66,5.22
+"SD x2, last group",3,5,none,vs first,welch,4.69,2.59
+"SD x2, last group",3,5,none,vs first,ranks,4.0,3.35
+"SD x2, last group",3,5,none,vs first,recipe,5.68,4.93
+"SD x2, last group",3,5,2 SD,all pairs,equal_sd,48.03,39.52
+"SD x2, last group",3,5,2 SD,all pairs,welch,31.26,23.64
+"SD x2, last group",3,5,2 SD,all pairs,ranks,35.85,21.79
+"SD x2, last group",3,5,2 SD,all pairs,recipe,45.91,36.57
+"SD x2, last group",3,5,2 SD,vs first,equal_sd,44.47,44.26
+"SD x2, last group",3,5,2 SD,vs first,welch,28.36,26.76
+"SD x2, last group",3,5,2 SD,vs first,ranks,28.14,27.9
+"SD x2, last group",3,5,2 SD,vs first,recipe,41.76,41.34
+"SD x2, last group",3,6,none,all pairs,equal_sd,6.46,4.08
+"SD x2, last group",3,6,none,all pairs,welch,4.97,2.14
+"SD x2, last group",3,6,none,all pairs,ranks,4.17,2.13
+"SD x2, last group",3,6,none,all pairs,recipe,6.35,3.59
+"SD x2, last group",3,6,none,vs first,equal_sd,5.58,5.22
+"SD x2, last group",3,6,none,vs first,welch,4.8,2.65
+"SD x2, last group",3,6,none,vs first,ranks,4.01,3.36
+"SD x2, last group",3,6,none,vs first,recipe,5.74,4.68
+"SD x2, last group",3,6,2 SD,all pairs,equal_sd,56.7,47.5
+"SD x2, last group",3,6,2 SD,all pairs,welch,39.55,31.1
+"SD x2, last group",3,6,2 SD,all pairs,ranks,41.4,27.15
+"SD x2, last group",3,6,2 SD,all pairs,recipe,51.15,41.38
+"SD x2, last group",3,6,2 SD,vs first,equal_sd,52.58,52.44
+"SD x2, last group",3,6,2 SD,vs first,welch,36.31,34.86
+"SD x2, last group",3,6,2 SD,vs first,ranks,34.76,34.55
+"SD x2, last group",3,6,2 SD,vs first,recipe,47.09,46.41
+"SD x2, last group",3,8,none,all pairs,equal_sd,6.3,3.97
+"SD x2, last group",3,8,none,all pairs,welch,5.03,2.12
+"SD x2, last group",3,8,none,all pairs,ranks,4.74,2.45
+"SD x2, last group",3,8,none,all pairs,recipe,6.32,3.42
+"SD x2, last group",3,8,none,vs first,equal_sd,5.45,5.14
+"SD x2, last group",3,8,none,vs first,welch,4.91,2.64
+"SD x2, last group",3,8,none,vs first,ranks,4.2,3.46
+"SD x2, last group",3,8,none,vs first,recipe,5.78,4.49
+"SD x2, last group",3,8,2 SD,all pairs,equal_sd,70.41,61.22
+"SD x2, last group",3,8,2 SD,all pairs,welch,54.76,45.21
+"SD x2, last group",3,8,2 SD,all pairs,ranks,57.27,41.06
+"SD x2, last group",3,8,2 SD,all pairs,recipe,63.8,53.46
+"SD x2, last group",3,8,2 SD,vs first,equal_sd,66.01,65.92
+"SD x2, last group",3,8,2 SD,vs first,welch,50.68,49.51
+"SD x2, last group",3,8,2 SD,vs first,ranks,47.79,47.56
+"SD x2, last group",3,8,2 SD,vs first,recipe,58.88,58.25
+"SD x2, last group",3,10,none,all pairs,equal_sd,6.27,3.97
+"SD x2, last group",3,10,none,all pairs,welch,5.03,2.08
+"SD x2, last group",3,10,none,all pairs,ranks,4.7,2.4
+"SD x2, last group",3,10,none,all pairs,recipe,6.26,3.28
+"SD x2, last group",3,10,none,vs first,equal_sd,5.48,5.2
+"SD x2, last group",3,10,none,vs first,welch,4.92,2.66
+"SD x2, last group",3,10,none,vs first,ranks,4.27,3.53
+"SD x2, last group",3,10,none,vs first,recipe,5.75,4.31
+"SD x2, last group",3,10,2 SD,all pairs,equal_sd,80.77,72.78
+"SD x2, last group",3,10,2 SD,all pairs,welch,67.92,58.61
+"SD x2, last group",3,10,2 SD,all pairs,ranks,68.44,52.71
+"SD x2, last group",3,10,2 SD,all pairs,recipe,73.38,63.9
+"SD x2, last group",3,10,2 SD,vs first,equal_sd,76.89,76.81
+"SD x2, last group",3,10,2 SD,vs first,welch,63.86,62.91
+"SD x2, last group",3,10,2 SD,vs first,ranks,59.74,59.53
+"SD x2, last group",3,10,2 SD,vs first,recipe,68.96,68.33
+"SD x2, last group",4,3,none,all pairs,equal_sd,7.17,3.6
+"SD x2, last group",4,3,none,all pairs,welch,5.31,1.26
+"SD x2, last group",4,3,none,all pairs,ranks,1.83,0.57
+"SD x2, last group",4,3,none,all pairs,recipe,6.24,3.04
+"SD x2, last group",4,3,none,vs first,equal_sd,6.16,5.21
+"SD x2, last group",4,3,none,vs first,welch,3.97,1.67
+"SD x2, last group",4,3,none,vs first,ranks,2.13,1.71
+"SD x2, last group",4,3,none,vs first,recipe,5.43,4.57
+"SD x2, last group",4,3,2 SD,all pairs,equal_sd,31.06,21.36
+"SD x2, last group",4,3,2 SD,all pairs,welch,14.83,7.02
+"SD x2, last group",4,3,2 SD,all pairs,ranks,8.05,2.61
+"SD x2, last group",4,3,2 SD,all pairs,recipe,26.82,17.89
+"SD x2, last group",4,3,2 SD,vs first,equal_sd,27.71,27.16
+"SD x2, last group",4,3,2 SD,vs first,welch,10.97,8.75
+"SD x2, last group",4,3,2 SD,vs first,ranks,7.0,6.83
+"SD x2, last group",4,3,2 SD,vs first,recipe,23.92,23.41
+"SD x2, last group",4,4,none,all pairs,equal_sd,7.13,3.51
+"SD x2, last group",4,4,none,all pairs,welch,5.48,1.37
+"SD x2, last group",4,4,none,all pairs,ranks,3.53,1.12
+"SD x2, last group",4,4,none,all pairs,recipe,6.77,2.87
+"SD x2, last group",4,4,none,vs first,equal_sd,6.02,5.23
+"SD x2, last group",4,4,none,vs first,welch,4.43,1.87
+"SD x2, last group",4,4,none,vs first,ranks,3.05,2.29
+"SD x2, last group",4,4,none,vs first,recipe,5.74,4.33
+"SD x2, last group",4,4,2 SD,all pairs,equal_sd,41.92,29.91
+"SD x2, last group",4,4,2 SD,all pairs,welch,20.5,11.76
+"SD x2, last group",4,4,2 SD,all pairs,ranks,22.41,7.88
+"SD x2, last group",4,4,2 SD,all pairs,recipe,35.6,23.34
+"SD x2, last group",4,4,2 SD,vs first,equal_sd,37.27,36.87
+"SD x2, last group",4,4,2 SD,vs first,welch,16.99,14.85
+"SD x2, last group",4,4,2 SD,vs first,ranks,14.74,14.45
+"SD x2, last group",4,4,2 SD,vs first,recipe,30.44,29.5
+"SD x2, last group",4,5,none,all pairs,equal_sd,7.26,3.56
+"SD x2, last group",4,5,none,all pairs,welch,5.36,1.35
+"SD x2, last group",4,5,none,all pairs,ranks,3.78,1.21
+"SD x2, last group",4,5,none,all pairs,recipe,6.91,3.11
+"SD x2, last group",4,5,none,vs first,equal_sd,6.07,5.33
+"SD x2, last group",4,5,none,vs first,welch,4.63,1.93
+"SD x2, last group",4,5,none,vs first,ranks,3.78,2.74
+"SD x2, last group",4,5,none,vs first,recipe,5.93,4.83
+"SD x2, last group",4,5,2 SD,all pairs,equal_sd,51.72,38.39
+"SD x2, last group",4,5,2 SD,all pairs,welch,27.62,17.39
+"SD x2, last group",4,5,2 SD,all pairs,ranks,32.17,13.26
+"SD x2, last group",4,5,2 SD,all pairs,recipe,47.57,33.11
+"SD x2, last group",4,5,2 SD,vs first,equal_sd,46.18,45.86
+"SD x2, last group",4,5,2 SD,vs first,welch,23.76,21.63
+"SD x2, last group",4,5,2 SD,vs first,ranks,23.31,22.9
+"SD x2, last group",4,5,2 SD,vs first,recipe,41.39,40.75
+"SD x2, last group",4,6,none,all pairs,equal_sd,6.97,3.34
+"SD x2, last group",4,6,none,all pairs,welch,5.2,1.23
+"SD x2, last group",4,6,none,all pairs,ranks,3.97,1.31
+"SD x2, last group",4,6,none,all pairs,recipe,6.73,2.72
+"SD x2, last group",4,6,none,vs first,equal_sd,5.71,5.08
+"SD x2, last group",4,6,none,vs first,welch,4.64,1.82
+"SD x2, last group",4,6,none,vs first,ranks,3.68,2.63
+"SD x2, last group",4,6,none,vs first,recipe,5.78,4.27
+"SD x2, last group",4,6,2 SD,all pairs,equal_sd,60.36,46.32
+"SD x2, last group",4,6,2 SD,all pairs,welch,34.71,23.23
+"SD x2, last group",4,6,2 SD,all pairs,ranks,40.1,19.34
+"SD x2, last group",4,6,2 SD,all pairs,recipe,51.61,36.92
+"SD x2, last group",4,6,2 SD,vs first,equal_sd,54.31,54.05
+"SD x2, last group",4,6,2 SD,vs first,welch,30.61,28.65
+"SD x2, last group",4,6,2 SD,vs first,ranks,29.57,29.16
+"SD x2, last group",4,6,2 SD,vs first,recipe,45.33,44.44
+"SD x2, last group",4,8,none,all pairs,equal_sd,6.97,3.44
+"SD x2, last group",4,8,none,all pairs,welch,5.17,1.27
+"SD x2, last group",4,8,none,all pairs,ranks,4.44,1.52
+"SD x2, last group",4,8,none,all pairs,recipe,6.83,2.71
+"SD x2, last group",4,8,none,vs first,equal_sd,5.72,5.18
+"SD x2, last group",4,8,none,vs first,welch,4.79,1.91
+"SD x2, last group",4,8,none,vs first,ranks,3.99,2.85
+"SD x2, last group",4,8,none,vs first,recipe,5.88,4.2
+"SD x2, last group",4,8,2 SD,all pairs,equal_sd,73.96,60.33
+"SD x2, last group",4,8,2 SD,all pairs,welch,49.3,35.87
+"SD x2, last group",4,8,2 SD,all pairs,ranks,55.22,31.2
+"SD x2, last group",4,8,2 SD,all pairs,recipe,62.58,47.38
+"SD x2, last group",4,8,2 SD,vs first,equal_sd,67.93,67.72
+"SD x2, last group",4,8,2 SD,vs first,welch,44.52,42.84
+"SD x2, last group",4,8,2 SD,vs first,ranks,42.32,41.88
+"SD x2, last group",4,8,2 SD,vs first,recipe,55.83,54.92
+"SD x2, last group",4,10,none,all pairs,equal_sd,6.78,3.3
+"SD x2, last group",4,10,none,all pairs,welch,5.11,1.11
+"SD x2, last group",4,10,none,all pairs,ranks,4.44,1.42
+"SD x2, last group",4,10,none,all pairs,recipe,6.63,2.43
+"SD x2, last group",4,10,none,vs first,equal_sd,5.5,5.03
+"SD x2, last group",4,10,none,vs first,welch,4.69,1.71
+"SD x2, last group",4,10,none,vs first,ranks,3.84,2.68
+"SD x2, last group",4,10,none,vs first,recipe,5.64,3.72
+"SD x2, last group",4,10,2 SD,all pairs,equal_sd,83.17,71.56
+"SD x2, last group",4,10,2 SD,all pairs,welch,62.46,48.46
+"SD x2, last group",4,10,2 SD,all pairs,ranks,66.74,42.03
+"SD x2, last group",4,10,2 SD,all pairs,recipe,70.76,56.21
+"SD x2, last group",4,10,2 SD,vs first,equal_sd,77.92,77.79
+"SD x2, last group",4,10,2 SD,vs first,welch,57.04,55.78
+"SD x2, last group",4,10,2 SD,vs first,ranks,52.81,52.44
+"SD x2, last group",4,10,2 SD,vs first,recipe,64.2,63.36
+"SD x2, last group",5,3,none,all pairs,equal_sd,7.57,3.2
+"SD x2, last group",5,3,none,all pairs,welch,6.03,0.88
+"SD x2, last group",5,3,none,all pairs,ranks,2.02,0.47
+"SD x2, last group",5,3,none,all pairs,recipe,6.31,2.54
+"SD x2, last group",5,3,none,vs first,equal_sd,6.4,5.27
+"SD x2, last group",5,3,none,vs first,welch,3.98,1.36
+"SD x2, last group",5,3,none,vs first,ranks,2.23,1.59
+"SD x2, last group",5,3,none,vs first,recipe,5.47,4.42
+"SD x2, last group",5,3,2 SD,all pairs,equal_sd,33.26,20.71
+"SD x2, last group",5,3,2 SD,all pairs,welch,14.56,5.51
+"SD x2, last group",5,3,2 SD,all pairs,ranks,9.27,2.41
+"SD x2, last group",5,3,2 SD,all pairs,recipe,27.96,16.61
+"SD x2, last group",5,3,2 SD,vs first,equal_sd,28.99,28.24
+"SD x2, last group",5,3,2 SD,vs first,welch,9.8,7.31
+"SD x2, last group",5,3,2 SD,vs first,ranks,7.01,6.7
+"SD x2, last group",5,3,2 SD,vs first,recipe,24.07,23.42
+"SD x2, last group",5,4,none,all pairs,equal_sd,7.63,3.19
+"SD x2, last group",5,4,none,all pairs,welch,5.91,0.96
+"SD x2, last group",5,4,none,all pairs,ranks,3.49,0.78
+"SD x2, last group",5,4,none,all pairs,recipe,7.06,2.44
+"SD x2, last group",5,4,none,vs first,equal_sd,6.23,5.25
+"SD x2, last group",5,4,none,vs first,welch,4.3,1.45
+"SD x2, last group",5,4,none,vs first,ranks,3.13,2.1
+"SD x2, last group",5,4,none,vs first,recipe,5.78,4.18
+"SD x2, last group",5,4,2 SD,all pairs,equal_sd,44.7,29.57
+"SD x2, last group",5,4,2 SD,all pairs,welch,19.48,9.39
+"SD x2, last group",5,4,2 SD,all pairs,ranks,22.17,6.03
+"SD x2, last group",5,4,2 SD,all pairs,recipe,36.36,21.55
+"SD x2, last group",5,4,2 SD,vs first,equal_sd,39.03,38.48
+"SD x2, last group",5,4,2 SD,vs first,welch,15.06,12.6
+"SD x2, last group",5,4,2 SD,vs first,ranks,14.12,13.61
+"SD x2, last group",5,4,2 SD,vs first,recipe,30.33,29.22
+"SD x2, last group",5,5,none,all pairs,equal_sd,7.59,3.12
+"SD x2, last group",5,5,none,all pairs,welch,5.58,0.94
+"SD x2, last group",5,5,none,all pairs,ranks,3.42,0.81
+"SD x2, last group",5,5,none,all pairs,recipe,6.95,2.55
+"SD x2, last group",5,5,none,vs first,equal_sd,6.22,5.26
+"SD x2, last group",5,5,none,vs first,welch,4.39,1.46
+"SD x2, last group",5,5,none,vs first,ranks,3.25,2.08
+"SD x2, last group",5,5,none,vs first,recipe,5.84,4.49
+"SD x2, last group",5,5,2 SD,all pairs,equal_sd,54.5,37.65
+"SD x2, last group",5,5,2 SD,all pairs,welch,25.11,13.7
+"SD x2, last group",5,5,2 SD,all pairs,ranks,30.36,9.58
+"SD x2, last group",5,5,2 SD,all pairs,recipe,48.35,30.71
+"SD x2, last group",5,5,2 SD,vs first,equal_sd,47.5,47.05
+"SD x2, last group",5,5,2 SD,vs first,welch,20.9,18.47
+"SD x2, last group",5,5,2 SD,vs first,ranks,19.05,18.55
+"SD x2, last group",5,5,2 SD,vs first,recipe,40.47,39.73
+"SD x2, last group",5,6,none,all pairs,equal_sd,7.63,3.15
+"SD x2, last group",5,6,none,all pairs,welch,5.53,0.9
+"SD x2, last group",5,6,none,all pairs,ranks,3.8,0.94
+"SD x2, last group",5,6,none,all pairs,recipe,7.16,2.44
+"SD x2, last group",5,6,none,vs first,equal_sd,6.24,5.37
+"SD x2, last group",5,6,none,vs first,welch,4.62,1.47
+"SD x2, last group",5,6,none,vs first,ranks,3.46,2.22
+"SD x2, last group",5,6,none,vs first,recipe,5.98,4.25
+"SD x2, last group",5,6,2 SD,all pairs,equal_sd,63.18,45.68
+"SD x2, last group",5,6,2 SD,all pairs,welch,31.72,18.62
+"SD x2, last group",5,6,2 SD,all pairs,ranks,38.39,14.6
+"SD x2, last group",5,6,2 SD,all pairs,recipe,51.71,33.88
+"SD x2, last group",5,6,2 SD,vs first,equal_sd,55.7,55.35
+"SD x2, last group",5,6,2 SD,vs first,welch,26.96,24.7
+"SD x2, last group",5,6,2 SD,vs first,ranks,25.47,24.93
+"SD x2, last group",5,6,2 SD,vs first,recipe,43.8,42.68
+"SD x2, last group",5,8,none,all pairs,equal_sd,7.46,3.03
+"SD x2, last group",5,8,none,all pairs,welch,5.3,0.83
+"SD x2, last group",5,8,none,all pairs,ranks,3.92,0.99
+"SD x2, last group",5,8,none,all pairs,recipe,7.06,2.18
+"SD x2, last group",5,8,none,vs first,equal_sd,5.98,5.23
+"SD x2, last group",5,8,none,vs first,welch,4.61,1.4
+"SD x2, last group",5,8,none,vs first,ranks,3.79,2.34
+"SD x2, last group",5,8,none,vs first,recipe,5.88,3.9
+"SD x2, last group",5,8,2 SD,all pairs,equal_sd,76.17,59.7
+"SD x2, last group",5,8,2 SD,all pairs,welch,45.56,29.98
+"SD x2, last group",5,8,2 SD,all pairs,ranks,52.57,24.3
+"SD x2, last group",5,8,2 SD,all pairs,recipe,61.38,42.93
+"SD x2, last group",5,8,2 SD,vs first,equal_sd,68.99,68.72
+"SD x2, last group",5,8,2 SD,vs first,welch,40.24,38.32
+"SD x2, last group",5,8,2 SD,vs first,ranks,38.12,37.5
+"SD x2, last group",5,8,2 SD,vs first,recipe,53.37,52.25
+"SD x2, last group",5,10,none,all pairs,equal_sd,7.46,3.01
+"SD x2, last group",5,10,none,all pairs,welch,5.28,0.78
+"SD x2, last group",5,10,none,all pairs,ranks,4.26,1.07
+"SD x2, last group",5,10,none,all pairs,recipe,6.86,2.03
+"SD x2, last group",5,10,none,vs first,equal_sd,5.89,5.2
+"SD x2, last group",5,10,none,vs first,welch,4.61,1.37
+"SD x2, last group",5,10,none,vs first,ranks,3.92,2.45
+"SD x2, last group",5,10,none,vs first,recipe,5.8,3.56
+"SD x2, last group",5,10,2 SD,all pairs,equal_sd,85.28,71.28
+"SD x2, last group",5,10,2 SD,all pairs,welch,58.88,41.54
+"SD x2, last group",5,10,2 SD,all pairs,ranks,65.44,35.18
+"SD x2, last group",5,10,2 SD,all pairs,recipe,69.41,51.13
+"SD x2, last group",5,10,2 SD,vs first,equal_sd,79.07,78.9
+"SD x2, last group",5,10,2 SD,vs first,welch,52.93,51.3
+"SD x2, last group",5,10,2 SD,vs first,ranks,49.33,48.76
+"SD x2, last group",5,10,2 SD,vs first,recipe,61.6,60.51
+"SD x3, last group",2,3,none,vs first,equal_sd,7.52,7.52
+"SD x3, last group",2,3,none,vs first,welch,5.12,5.12
+"SD x3, last group",2,3,none,vs first,ranks,0.0,0.0
+"SD x3, last group",2,3,none,vs first,recipe,6.81,6.81
+"SD x3, last group",2,3,2 SD,vs first,equal_sd,17.74,17.74
+"SD x3, last group",2,3,2 SD,vs first,welch,12.37,12.37
+"SD x3, last group",2,3,2 SD,vs first,ranks,0.0,0.0
+"SD x3, last group",2,3,2 SD,vs first,recipe,15.98,15.98
+"SD x3, last group",2,4,none,vs first,equal_sd,7.13,7.13
+"SD x3, last group",2,4,none,vs first,welch,5.41,5.41
+"SD x3, last group",2,4,none,vs first,ranks,4.98,4.98
+"SD x3, last group",2,4,none,vs first,recipe,6.72,6.72
+"SD x3, last group",2,4,2 SD,vs first,equal_sd,22.19,22.19
+"SD x3, last group",2,4,2 SD,vs first,welch,17.1,17.1
+"SD x3, last group",2,4,2 SD,vs first,ranks,17.09,17.09
+"SD x3, last group",2,4,2 SD,vs first,recipe,20.79,20.79
+"SD x3, last group",2,5,none,vs first,equal_sd,6.75,6.75
+"SD x3, last group",2,5,none,vs first,welch,5.31,5.31
+"SD x3, last group",2,5,none,vs first,ranks,4.7,4.7
+"SD x3, last group",2,5,none,vs first,recipe,6.55,6.55
+"SD x3, last group",2,5,2 SD,vs first,equal_sd,26.84,26.84
+"SD x3, last group",2,5,2 SD,vs first,welch,21.77,21.77
+"SD x3, last group",2,5,2 SD,vs first,ranks,20.05,20.05
+"SD x3, last group",2,5,2 SD,vs first,recipe,25.95,25.95
+"SD x3, last group",2,6,none,vs first,equal_sd,6.33,6.33
+"SD x3, last group",2,6,none,vs first,welch,5.1,5.1
+"SD x3, last group",2,6,none,vs first,ranks,4.87,4.87
+"SD x3, last group",2,6,none,vs first,recipe,5.99,5.99
+"SD x3, last group",2,6,2 SD,vs first,equal_sd,31.12,31.12
+"SD x3, last group",2,6,2 SD,vs first,welch,26.5,26.5
+"SD x3, last group",2,6,2 SD,vs first,ranks,24.59,24.59
+"SD x3, last group",2,6,2 SD,vs first,recipe,29.14,29.14
+"SD x3, last group",2,8,none,vs first,equal_sd,6.16,6.16
+"SD x3, last group",2,8,none,vs first,welch,5.14,5.14
+"SD x3, last group",2,8,none,vs first,ranks,6.66,6.66
+"SD x3, last group",2,8,none,vs first,recipe,6.14,6.14
+"SD x3, last group",2,8,2 SD,vs first,equal_sd,39.68,39.68
+"SD x3, last group",2,8,2 SD,vs first,welch,35.6,35.6
+"SD x3, last group",2,8,2 SD,vs first,ranks,37.45,37.45
+"SD x3, last group",2,8,2 SD,vs first,recipe,37.84,37.84
+"SD x3, last group",2,10,none,vs first,equal_sd,5.86,5.86
+"SD x3, last group",2,10,none,vs first,welch,5.06,5.06
+"SD x3, last group",2,10,none,vs first,ranks,6.01,6.01
+"SD x3, last group",2,10,none,vs first,recipe,5.8,5.8
+"SD x3, last group",2,10,2 SD,vs first,equal_sd,48.02,48.02
+"SD x3, last group",2,10,2 SD,vs first,welch,44.64,44.64
+"SD x3, last group",2,10,2 SD,vs first,ranks,43.48,43.48
+"SD x3, last group",2,10,2 SD,vs first,recipe,45.78,45.78
+"SD x3, last group",3,3,none,all pairs,equal_sd,8.81,6.55
+"SD x3, last group",3,3,none,all pairs,welch,5.27,2.64
+"SD x3, last group",3,3,none,all pairs,ranks,2.35,1.18
+"SD x3, last group",3,3,none,all pairs,recipe,7.93,5.81
+"SD x3, last group",3,3,none,vs first,equal_sd,8.15,7.9
+"SD x3, last group",3,3,none,vs first,welch,4.76,3.02
+"SD x3, last group",3,3,none,vs first,ranks,2.63,2.58
+"SD x3, last group",3,3,none,vs first,recipe,7.4,7.17
+"SD x3, last group",3,3,2 SD,all pairs,equal_sd,20.71,17.04
+"SD x3, last group",3,3,2 SD,all pairs,welch,10.52,6.88
+"SD x3, last group",3,3,2 SD,all pairs,ranks,5.2,2.64
+"SD x3, last group",3,3,2 SD,all pairs,recipe,18.57,15.05
+"SD x3, last group",3,3,2 SD,vs first,equal_sd,19.88,19.71
+"SD x3, last group",3,3,2 SD,vs first,welch,9.37,7.68
+"SD x3, last group",3,3,2 SD,vs first,ranks,5.68,5.65
+"SD x3, last group",3,3,2 SD,vs first,recipe,17.92,17.77
+"SD x3, last group",3,4,none,all pairs,equal_sd,8.38,6.23
+"SD x3, last group",3,4,none,all pairs,welch,5.25,2.6
+"SD x3, last group",3,4,none,all pairs,ranks,5.46,2.74
+"SD x3, last group",3,4,none,all pairs,recipe,7.8,5.14
+"SD x3, last group",3,4,none,vs first,equal_sd,7.71,7.57
+"SD x3, last group",3,4,none,vs first,welch,5.06,3.03
+"SD x3, last group",3,4,none,vs first,ranks,4.94,4.68
+"SD x3, last group",3,4,none,vs first,recipe,7.29,6.4
+"SD x3, last group",3,4,2 SD,all pairs,equal_sd,26.08,21.59
+"SD x3, last group",3,4,2 SD,all pairs,welch,13.51,9.64
+"SD x3, last group",3,4,2 SD,all pairs,ranks,17.63,8.87
+"SD x3, last group",3,4,2 SD,all pairs,recipe,22.57,17.35
+"SD x3, last group",3,4,2 SD,vs first,equal_sd,24.84,24.72
+"SD x3, last group",3,4,2 SD,vs first,welch,12.81,10.89
+"SD x3, last group",3,4,2 SD,vs first,ranks,14.71,14.55
+"SD x3, last group",3,4,2 SD,vs first,recipe,21.1,20.29
+"SD x3, last group",3,5,none,all pairs,equal_sd,8.0,5.78
+"SD x3, last group",3,5,none,all pairs,welch,5.08,2.37
+"SD x3, last group",3,5,none,all pairs,ranks,5.36,2.91
+"SD x3, last group",3,5,none,all pairs,recipe,7.92,5.21
+"SD x3, last group",3,5,none,vs first,equal_sd,7.33,7.2
+"SD x3, last group",3,5,none,vs first,welch,5.02,2.86
+"SD x3, last group",3,5,none,vs first,ranks,4.45,4.14
+"SD x3, last group",3,5,none,vs first,recipe,7.25,6.52
+"SD x3, last group",3,5,2 SD,all pairs,equal_sd,31.16,26.06
+"SD x3, last group",3,5,2 SD,all pairs,welch,16.74,12.6
+"SD x3, last group",3,5,2 SD,all pairs,ranks,21.85,13.47
+"SD x3, last group",3,5,2 SD,all pairs,recipe,28.83,23.1
+"SD x3, last group",3,5,2 SD,vs first,equal_sd,29.65,29.59
+"SD x3, last group",3,5,2 SD,vs first,welch,16.2,14.43
+"SD x3, last group",3,5,2 SD,vs first,ranks,17.62,17.46
+"SD x3, last group",3,5,2 SD,vs first,recipe,27.03,26.42
+"SD x3, last group",3,6,none,all pairs,equal_sd,7.68,5.66
+"SD x3, last group",3,6,none,all pairs,welch,5.01,2.39
+"SD x3, last group",3,6,none,all pairs,ranks,4.88,2.81
+"SD x3, last group",3,6,none,all pairs,recipe,7.12,4.49
+"SD x3, last group",3,6,none,vs first,equal_sd,7.08,7.0
+"SD x3, last group",3,6,none,vs first,welch,5.16,2.89
+"SD x3, last group",3,6,none,vs first,ranks,4.58,4.25
+"SD x3, last group",3,6,none,vs first,recipe,6.86,5.64
+"SD x3, last group",3,6,2 SD,all pairs,equal_sd,35.68,30.15
+"SD x3, last group",3,6,2 SD,all pairs,welch,19.87,15.17
+"SD x3, last group",3,6,2 SD,all pairs,ranks,23.53,15.3
+"SD x3, last group",3,6,2 SD,all pairs,recipe,28.85,23.04
+"SD x3, last group",3,6,2 SD,vs first,equal_sd,34.12,34.07
+"SD x3, last group",3,6,2 SD,vs first,welch,19.27,17.43
+"SD x3, last group",3,6,2 SD,vs first,ranks,20.19,20.01
+"SD x3, last group",3,6,2 SD,vs first,recipe,27.42,26.4
+"SD x3, last group",3,8,none,all pairs,equal_sd,7.33,5.37
+"SD x3, last group",3,8,none,all pairs,welch,4.81,2.18
+"SD x3, last group",3,8,none,all pairs,ranks,5.35,3.01
+"SD x3, last group",3,8,none,all pairs,recipe,6.59,3.74
+"SD x3, last group",3,8,none,vs first,equal_sd,6.76,6.72
+"SD x3, last group",3,8,none,vs first,welch,5.02,2.69
+"SD x3, last group",3,8,none,vs first,ranks,4.62,4.25
+"SD x3, last group",3,8,none,vs first,recipe,6.37,4.72
+"SD x3, last group",3,8,2 SD,all pairs,equal_sd,45.17,38.98
+"SD x3, last group",3,8,2 SD,all pairs,welch,27.74,22.09
+"SD x3, last group",3,8,2 SD,all pairs,ranks,33.56,22.84
+"SD x3, last group",3,8,2 SD,all pairs,recipe,34.45,27.75
+"SD x3, last group",3,8,2 SD,vs first,equal_sd,43.29,43.27
+"SD x3, last group",3,8,2 SD,vs first,welch,27.02,25.25
+"SD x3, last group",3,8,2 SD,vs first,ranks,27.8,27.59
+"SD x3, last group",3,8,2 SD,vs first,recipe,32.55,31.31
+"SD x3, last group",3,10,none,all pairs,equal_sd,7.26,5.26
+"SD x3, last group",3,10,none,all pairs,welch,4.72,2.14
+"SD x3, last group",3,10,none,all pairs,ranks,5.46,3.14
+"SD x3, last group",3,10,none,all pairs,recipe,6.02,3.27
+"SD x3, last group",3,10,none,vs first,equal_sd,6.68,6.66
+"SD x3, last group",3,10,none,vs first,welch,5.0,2.7
+"SD x3, last group",3,10,none,vs first,ranks,4.86,4.49
+"SD x3, last group",3,10,none,vs first,recipe,5.99,4.21
+"SD x3, last group",3,10,2 SD,all pairs,equal_sd,53.55,46.88
+"SD x3, last group",3,10,2 SD,all pairs,welch,35.57,29.06
+"SD x3, last group",3,10,2 SD,all pairs,ranks,40.29,28.64
+"SD x3, last group",3,10,2 SD,all pairs,recipe,39.59,32.24
+"SD x3, last group",3,10,2 SD,vs first,equal_sd,51.49,51.48
+"SD x3, last group",3,10,2 SD,vs first,welch,34.3,32.71
+"SD x3, last group",3,10,2 SD,vs first,ranks,34.45,34.27
+"SD x3, last group",3,10,2 SD,vs first,recipe,37.56,36.29
+"SD x3, last group",4,3,none,all pairs,equal_sd,9.89,6.29
+"SD x3, last group",4,3,none,all pairs,welch,5.81,1.76
+"SD x3, last group",4,3,none,all pairs,ranks,2.68,0.85
+"SD x3, last group",4,3,none,all pairs,recipe,8.57,5.29
+"SD x3, last group",4,3,none,vs first,equal_sd,8.91,8.48
+"SD x3, last group",4,3,none,vs first,welch,4.51,2.23
+"SD x3, last group",4,3,none,vs first,ranks,2.51,2.31
+"SD x3, last group",4,3,none,vs first,recipe,7.71,7.32
+"SD x3, last group",4,3,2 SD,all pairs,equal_sd,23.68,17.61
+"SD x3, last group",4,3,2 SD,all pairs,welch,10.29,4.93
+"SD x3, last group",4,3,2 SD,all pairs,ranks,6.25,2.05
+"SD x3, last group",4,3,2 SD,all pairs,recipe,20.48,14.77
+"SD x3, last group",4,3,2 SD,vs first,equal_sd,22.22,21.97
+"SD x3, last group",4,3,2 SD,vs first,welch,8.36,6.03
+"SD x3, last group",4,3,2 SD,vs first,ranks,5.48,5.34
+"SD x3, last group",4,3,2 SD,vs first,recipe,19.18,18.94
+"SD x3, last group",4,4,none,all pairs,equal_sd,9.69,6.09
+"SD x3, last group",4,4,none,all pairs,welch,5.5,1.69
+"SD x3, last group",4,4,none,all pairs,ranks,4.69,1.59
+"SD x3, last group",4,4,none,all pairs,recipe,8.6,4.55
+"SD x3, last group",4,4,none,vs first,equal_sd,8.51,8.25
+"SD x3, last group",4,4,none,vs first,welch,4.86,2.26
+"SD x3, last group",4,4,none,vs first,ranks,3.51,3.15
+"SD x3, last group",4,4,none,vs first,recipe,7.44,6.27
+"SD x3, last group",4,4,2 SD,all pairs,equal_sd,29.35,22.14
+"SD x3, last group",4,4,2 SD,all pairs,welch,12.14,6.75
+"SD x3, last group",4,4,2 SD,all pairs,ranks,15.56,5.48
+"SD x3, last group",4,4,2 SD,all pairs,recipe,23.58,15.86
+"SD x3, last group",4,4,2 SD,vs first,equal_sd,27.37,27.21
+"SD x3, last group",4,4,2 SD,vs first,welch,10.92,8.46
+"SD x3, last group",4,4,2 SD,vs first,ranks,10.14,9.89
+"SD x3, last group",4,4,2 SD,vs first,recipe,20.92,19.84
+"SD x3, last group",4,5,none,all pairs,equal_sd,9.23,5.75
+"SD x3, last group",4,5,none,all pairs,welch,5.3,1.56
+"SD x3, last group",4,5,none,all pairs,ranks,4.57,1.67
+"SD x3, last group",4,5,none,all pairs,recipe,8.69,4.72
+"SD x3, last group",4,5,none,vs first,equal_sd,8.18,7.98
+"SD x3, last group",4,5,none,vs first,welch,4.98,2.12
+"SD x3, last group",4,5,none,vs first,ranks,3.98,3.42
+"SD x3, last group",4,5,none,vs first,recipe,7.7,6.68
+"SD x3, last group",4,5,2 SD,all pairs,equal_sd,34.86,26.73
+"SD x3, last group",4,5,2 SD,all pairs,welch,14.65,8.84
+"SD x3, last group",4,5,2 SD,all pairs,ranks,19.61,8.3
+"SD x3, last group",4,5,2 SD,all pairs,recipe,30.07,21.35
+"SD x3, last group",4,5,2 SD,vs first,equal_sd,32.64,32.55
+"SD x3, last group",4,5,2 SD,vs first,welch,13.62,11.1
+"SD x3, last group",4,5,2 SD,vs first,ranks,14.71,14.33
+"SD x3, last group",4,5,2 SD,vs first,recipe,27.46,26.59
+"SD x3, last group",4,6,none,all pairs,equal_sd,9.22,5.74
+"SD x3, last group",4,6,none,all pairs,welch,5.21,1.47
+"SD x3, last group",4,6,none,all pairs,ranks,4.81,1.87
+"SD x3, last group",4,6,none,all pairs,recipe,8.0,3.88
+"SD x3, last group",4,6,none,vs first,equal_sd,8.11,7.97
+"SD x3, last group",4,6,none,vs first,welch,5.03,2.06
+"SD x3, last group",4,6,none,vs first,ranks,4.23,3.57
+"SD x3, last group",4,6,none,vs first,recipe,7.23,5.55
+"SD x3, last group",4,6,2 SD,all pairs,equal_sd,39.76,30.93
+"SD x3, last group",4,6,2 SD,all pairs,welch,16.96,10.81
+"SD x3, last group",4,6,2 SD,all pairs,ranks,22.84,11.05
+"SD x3, last group",4,6,2 SD,all pairs,recipe,28.95,20.33
+"SD x3, last group",4,6,2 SD,vs first,equal_sd,37.1,37.03
+"SD x3, last group",4,6,2 SD,vs first,welch,16.24,13.78
+"SD x3, last group",4,6,2 SD,vs first,ranks,17.5,17.1
+"SD x3, last group",4,6,2 SD,vs first,recipe,26.4,25.01
+"SD x3, last group",4,8,none,all pairs,equal_sd,8.92,5.5
+"SD x3, last group",4,8,none,all pairs,welch,5.06,1.37
+"SD x3, last group",4,8,none,all pairs,ranks,5.27,2.11
+"SD x3, last group",4,8,none,all pairs,recipe,7.26,3.15
+"SD x3, last group",4,8,none,vs first,equal_sd,7.98,7.89
+"SD x3, last group",4,8,none,vs first,welch,4.89,1.99
+"SD x3, last group",4,8,none,vs first,ranks,4.45,3.77
+"SD x3, last group",4,8,none,vs first,recipe,6.63,4.58
+"SD x3, last group",4,8,2 SD,all pairs,equal_sd,49.43,39.63
+"SD x3, last group",4,8,2 SD,all pairs,welch,23.13,15.77
+"SD x3, last group",4,8,2 SD,all pairs,ranks,31.81,16.69
+"SD x3, last group",4,8,2 SD,all pairs,recipe,31.9,22.28
+"SD x3, last group",4,8,2 SD,vs first,equal_sd,46.43,46.38
+"SD x3, last group",4,8,2 SD,vs first,welch,22.18,19.91
+"SD x3, last group",4,8,2 SD,vs first,ranks,24.18,23.75
+"SD x3, last group",4,8,2 SD,vs first,recipe,29.11,27.51
+"SD x3, last group",4,10,none,all pairs,equal_sd,8.69,5.28
+"SD x3, last group",4,10,none,all pairs,welch,4.83,1.2
+"SD x3, last group",4,10,none,all pairs,ranks,5.26,2.09
+"SD x3, last group",4,10,none,all pairs,recipe,6.36,2.43
+"SD x3, last group",4,10,none,vs first,equal_sd,7.61,7.55
+"SD x3, last group",4,10,none,vs first,welch,4.87,1.85
+"SD x3, last group",4,10,none,vs first,ranks,4.22,3.56
+"SD x3, last group",4,10,none,vs first,recipe,5.91,3.56
+"SD x3, last group",4,10,2 SD,all pairs,equal_sd,58.3,48.03
+"SD x3, last group",4,10,2 SD,all pairs,welch,30.35,21.76
+"SD x3, last group",4,10,2 SD,all pairs,ranks,38.83,22.12
+"SD x3, last group",4,10,2 SD,all pairs,recipe,35.72,25.38
+"SD x3, last group",4,10,2 SD,vs first,equal_sd,54.91,54.88
+"SD x3, last group",4,10,2 SD,vs first,welch,29.27,27.02
+"SD x3, last group",4,10,2 SD,vs first,ranks,30.06,29.64
+"SD x3, last group",4,10,2 SD,vs first,recipe,32.95,31.15
+"SD x3, last group",5,3,none,all pairs,equal_sd,10.94,6.21
+"SD x3, last group",5,3,none,all pairs,welch,6.49,1.33
+"SD x3, last group",5,3,none,all pairs,ranks,3.03,0.75
+"SD x3, last group",5,3,none,all pairs,recipe,9.18,5.0
+"SD x3, last group",5,3,none,vs first,equal_sd,9.67,9.16
+"SD x3, last group",5,3,none,vs first,welch,4.65,1.8
+"SD x3, last group",5,3,none,vs first,ranks,2.68,2.34
+"SD x3, last group",5,3,none,vs first,recipe,8.15,7.66
+"SD x3, last group",5,3,2 SD,all pairs,equal_sd,26.27,18.2
+"SD x3, last group",5,3,2 SD,all pairs,welch,10.4,3.93
+"SD x3, last group",5,3,2 SD,all pairs,ranks,7.33,1.82
+"SD x3, last group",5,3,2 SD,all pairs,recipe,22.0,14.55
+"SD x3, last group",5,3,2 SD,vs first,equal_sd,24.23,23.86
+"SD x3, last group",5,3,2 SD,vs first,welch,7.74,5.08
+"SD x3, last group",5,3,2 SD,vs first,ranks,5.44,5.18
+"SD x3, last group",5,3,2 SD,vs first,recipe,19.98,19.62
+"SD x3, last group",5,4,none,all pairs,equal_sd,10.94,6.22
+"SD x3, last group",5,4,none,all pairs,welch,6.0,1.32
+"SD x3, last group",5,4,none,all pairs,ranks,4.66,1.21
+"SD x3, last group",5,4,none,all pairs,recipe,9.23,4.31
+"SD x3, last group",5,4,none,vs first,equal_sd,9.41,9.07
+"SD x3, last group",5,4,none,vs first,welch,4.82,1.92
+"SD x3, last group",5,4,none,vs first,ranks,3.61,2.93
+"SD x3, last group",5,4,none,vs first,recipe,7.89,6.48
+"SD x3, last group",5,4,2 SD,all pairs,equal_sd,32.31,22.99
+"SD x3, last group",5,4,2 SD,all pairs,welch,11.67,5.43
+"SD x3, last group",5,4,2 SD,all pairs,ranks,15.4,4.23
+"SD x3, last group",5,4,2 SD,all pairs,recipe,24.46,15.15
+"SD x3, last group",5,4,2 SD,vs first,equal_sd,29.75,29.54
+"SD x3, last group",5,4,2 SD,vs first,welch,10.02,7.28
+"SD x3, last group",5,4,2 SD,vs first,ranks,9.84,9.36
+"SD x3, last group",5,4,2 SD,vs first,recipe,21.33,20.09
+"SD x3, last group",5,5,none,all pairs,equal_sd,10.46,5.85
+"SD x3, last group",5,5,none,all pairs,welch,5.73,1.16
+"SD x3, last group",5,5,none,all pairs,ranks,4.38,1.27
+"SD x3, last group",5,5,none,all pairs,recipe,9.5,4.52
+"SD x3, last group",5,5,none,vs first,equal_sd,9.03,8.78
+"SD x3, last group",5,5,none,vs first,welch,4.88,1.73
+"SD x3, last group",5,5,none,vs first,ranks,3.51,2.8
+"SD x3, last group",5,5,none,vs first,recipe,7.99,6.83
+"SD x3, last group",5,5,2 SD,all pairs,equal_sd,37.83,27.35
+"SD x3, last group",5,5,2 SD,all pairs,welch,13.35,6.73
+"SD x3, last group",5,5,2 SD,all pairs,ranks,18.33,5.98
+"SD x3, last group",5,5,2 SD,all pairs,recipe,31.01,20.19
+"SD x3, last group",5,5,2 SD,vs first,equal_sd,34.82,34.66
+"SD x3, last group",5,5,2 SD,vs first,welch,12.07,9.25
+"SD x3, last group",5,5,2 SD,vs first,ranks,12.02,11.54
+"SD x3, last group",5,5,2 SD,vs first,recipe,27.18,26.11
+"SD x3, last group",5,6,none,all pairs,equal_sd,10.42,5.85
+"SD x3, last group",5,6,none,all pairs,welch,5.48,1.06
+"SD x3, last group",5,6,none,all pairs,ranks,4.61,1.4
+"SD x3, last group",5,6,none,all pairs,recipe,8.61,3.63
+"SD x3, last group",5,6,none,vs first,equal_sd,8.9,8.71
+"SD x3, last group",5,6,none,vs first,welch,4.75,1.64
+"SD x3, last group",5,6,none,vs first,ranks,3.74,2.98
+"SD x3, last group",5,6,none,vs first,recipe,7.28,5.48
+"SD x3, last group",5,6,2 SD,all pairs,equal_sd,43.33,32.07
+"SD x3, last group",5,6,2 SD,all pairs,welch,15.33,8.27
+"SD x3, last group",5,6,2 SD,all pairs,ranks,21.98,8.31
+"SD x3, last group",5,6,2 SD,all pairs,recipe,28.82,18.39
+"SD x3, last group",5,6,2 SD,vs first,equal_sd,40.14,40.04
+"SD x3, last group",5,6,2 SD,vs first,welch,14.24,11.48
+"SD x3, last group",5,6,2 SD,vs first,ranks,15.26,14.72
+"SD x3, last group",5,6,2 SD,vs first,recipe,25.37,23.76
+"SD x3, last group",5,8,none,all pairs,equal_sd,10.0,5.52
+"SD x3, last group",5,8,none,all pairs,welch,5.13,0.96
+"SD x3, last group",5,8,none,all pairs,ranks,4.67,1.47
+"SD x3, last group",5,8,none,all pairs,recipe,7.32,2.58
+"SD x3, last group",5,8,none,vs first,equal_sd,8.5,8.36
+"SD x3, last group",5,8,none,vs first,welch,4.75,1.52
+"SD x3, last group",5,8,none,vs first,ranks,4.12,3.17
+"SD x3, last group",5,8,none,vs first,recipe,6.38,4.07
+"SD x3, last group",5,8,2 SD,all pairs,equal_sd,53.0,40.86
+"SD x3, last group",5,8,2 SD,all pairs,welch,21.01,12.56
+"SD x3, last group",5,8,2 SD,all pairs,ranks,29.9,12.83
+"SD x3, last group",5,8,2 SD,all pairs,recipe,30.39,19.27
+"SD x3, last group",5,8,2 SD,vs first,equal_sd,49.33,49.27
+"SD x3, last group",5,8,2 SD,vs first,welch,20.12,17.41
+"SD x3, last group",5,8,2 SD,vs first,ranks,21.91,21.32
+"SD x3, last group",5,8,2 SD,vs first,recipe,27.23,25.28
+"SD x3, last group",5,10,none,all pairs,equal_sd,10.09,5.56
+"SD x3, last group",5,10,none,all pairs,welch,5.03,0.84
+"SD x3, last group",5,10,none,all pairs,ranks,5.06,1.58
+"SD x3, last group",5,10,none,all pairs,recipe,6.62,1.98
+"SD x3, last group",5,10,none,vs first,equal_sd,8.63,8.51
+"SD x3, last group",5,10,none,vs first,welch,4.83,1.46
+"SD x3, last group",5,10,none,vs first,ranks,4.26,3.28
+"SD x3, last group",5,10,none,vs first,recipe,5.87,3.25
+"SD x3, last group",5,10,2 SD,all pairs,equal_sd,61.81,49.41
+"SD x3, last group",5,10,2 SD,all pairs,welch,27.13,17.29
+"SD x3, last group",5,10,2 SD,all pairs,ranks,37.76,17.86
+"SD x3, last group",5,10,2 SD,all pairs,recipe,33.56,21.14
+"SD x3, last group",5,10,2 SD,vs first,equal_sd,57.82,57.78
+"SD x3, last group",5,10,2 SD,vs first,welch,26.09,23.6
+"SD x3, last group",5,10,2 SD,vs first,ranks,27.65,27.03
+"SD x3, last group",5,10,2 SD,vs first,recipe,30.01,28.09
+"SD x3, last group, others twice as large",2,3,none,vs first,equal_sd,16.69,16.69
+"SD x3, last group, others twice as large",2,3,none,vs first,welch,6.75,6.75
+"SD x3, last group, others twice as large",2,3,none,vs first,ranks,13.43,13.43
+"SD x3, last group, others twice as large",2,3,none,vs first,recipe,16.35,16.35
+"SD x3, last group, others twice as large",2,3,2 SD,vs first,equal_sd,36.03,36.03
+"SD x3, last group, others twice as large",2,3,2 SD,vs first,welch,14.49,14.49
+"SD x3, last group, others twice as large",2,3,2 SD,vs first,ranks,30.21,30.21
+"SD x3, last group, others twice as large",2,3,2 SD,vs first,recipe,35.29,35.29
+"SD x3, last group, others twice as large",2,4,none,vs first,equal_sd,16.09,16.09
+"SD x3, last group, others twice as large",2,4,none,vs first,welch,5.89,5.89
+"SD x3, last group, others twice as large",2,4,none,vs first,ranks,10.53,10.53
+"SD x3, last group, others twice as large",2,4,none,vs first,recipe,12.37,12.37
+"SD x3, last group, others twice as large",2,4,2 SD,vs first,equal_sd,41.54,41.54
+"SD x3, last group, others twice as large",2,4,2 SD,vs first,welch,17.46,17.46
+"SD x3, last group, others twice as large",2,4,2 SD,vs first,ranks,29.53,29.53
+"SD x3, last group, others twice as large",2,4,2 SD,vs first,recipe,31.14,31.14
+"SD x3, last group, others twice as large",2,5,none,vs first,equal_sd,15.63,15.63
+"SD x3, last group, others twice as large",2,5,none,vs first,welch,5.44,5.44
+"SD x3, last group, others twice as large",2,5,none,vs first,ranks,8.14,8.14
+"SD x3, last group, others twice as large",2,5,none,vs first,recipe,12.21,12.21
+"SD x3, last group, others twice as large",2,5,2 SD,vs first,equal_sd,47.58,47.58
+"SD x3, last group, others twice as large",2,5,2 SD,vs first,welch,22.04,22.04
+"SD x3, last group, others twice as large",2,5,2 SD,vs first,ranks,29.77,29.77
+"SD x3, last group, others twice as large",2,5,2 SD,vs first,recipe,36.43,36.43
+"SD x3, last group, others twice as large",3,3,none,all pairs,equal_sd,19.89,16.09
+"SD x3, last group, others twice as large",3,3,none,all pairs,welch,6.8,4.15
+"SD x3, last group, others twice as large",3,3,none,all pairs,ranks,10.17,4.92
+"SD x3, last group, others twice as large",3,3,none,all pairs,recipe,18.42,14.21
+"SD x3, last group, others twice as large",3,3,none,vs first,equal_sd,18.59,18.23
+"SD x3, last group, others twice as large",3,3,none,vs first,welch,6.8,4.6
+"SD x3, last group, others twice as large",3,3,none,vs first,ranks,8.47,7.7
+"SD x3, last group, others twice as large",3,3,none,vs first,recipe,17.19,16.39
+"SD x3, last group, others twice as large",3,3,2 SD,all pairs,equal_sd,40.77,35.97
+"SD x3, last group, others twice as large",3,3,2 SD,all pairs,welch,12.15,9.11
+"SD x3, last group, others twice as large",3,3,2 SD,all pairs,ranks,23.87,11.89
+"SD x3, last group, others twice as large",3,3,2 SD,all pairs,recipe,37.46,31.42
+"SD x3, last group, others twice as large",3,3,2 SD,vs first,equal_sd,39.22,38.94
+"SD x3, last group, others twice as large",3,3,2 SD,vs first,welch,11.96,9.83
+"SD x3, last group, others twice as large",3,3,2 SD,vs first,ranks,18.21,17.6
+"SD x3, last group, others twice as large",3,3,2 SD,vs first,recipe,35.22,34.58
+"SD x3, last group, others twice as large",3,4,none,all pairs,equal_sd,19.03,15.5
+"SD x3, last group, others twice as large",3,4,none,all pairs,welch,5.72,3.21
+"SD x3, last group, others twice as large",3,4,none,all pairs,ranks,8.99,5.43
+"SD x3, last group, others twice as large",3,4,none,all pairs,recipe,13.77,10.23
+"SD x3, last group, others twice as large",3,4,none,vs first,equal_sd,17.85,17.59
+"SD x3, last group, others twice as large",3,4,none,vs first,welch,6.0,3.66
+"SD x3, last group, others twice as large",3,4,none,vs first,ranks,8.21,7.52
+"SD x3, last group, others twice as large",3,4,none,vs first,recipe,13.12,11.66
+"SD x3, last group, others twice as large",3,4,2 SD,all pairs,equal_sd,46.98,42.11
+"SD x3, last group, others twice as large",3,4,2 SD,all pairs,welch,13.52,10.4
+"SD x3, last group, others twice as large",3,4,2 SD,all pairs,ranks,26.54,18.21
+"SD x3, last group, others twice as large",3,4,2 SD,all pairs,recipe,31.22,26.5
+"SD x3, last group, others twice as large",3,4,2 SD,vs first,equal_sd,45.43,45.28
+"SD x3, last group, others twice as large",3,4,2 SD,vs first,welch,13.67,11.53
+"SD x3, last group, others twice as large",3,4,2 SD,vs first,ranks,23.77,23.21
+"SD x3, last group, others twice as large",3,4,2 SD,vs first,recipe,30.16,28.84
+"SD x3, last group, others twice as large",3,5,none,all pairs,equal_sd,18.69,15.02
+"SD x3, last group, others twice as large",3,5,none,all pairs,welch,5.28,2.8
+"SD x3, last group, others twice as large",3,5,none,all pairs,ranks,8.3,5.16
+"SD x3, last group, others twice as large",3,5,none,all pairs,recipe,13.53,9.86
+"SD x3, last group, others twice as large",3,5,none,vs first,equal_sd,17.32,17.1
+"SD x3, last group, others twice as large",3,5,none,vs first,welch,5.61,3.25
+"SD x3, last group, others twice as large",3,5,none,vs first,ranks,7.83,6.96
+"SD x3, last group, others twice as large",3,5,none,vs first,recipe,12.79,11.26
+"SD x3, last group, others twice as large",3,5,2 SD,all pairs,equal_sd,52.68,47.79
+"SD x3, last group, others twice as large",3,5,2 SD,all pairs,welch,16.13,12.75
+"SD x3, last group, others twice as large",3,5,2 SD,all pairs,ranks,29.04,21.46
+"SD x3, last group, others twice as large",3,5,2 SD,all pairs,recipe,34.28,29.64
+"SD x3, last group, others twice as large",3,5,2 SD,vs first,equal_sd,51.1,51.0
+"SD x3, last group, others twice as large",3,5,2 SD,vs first,welch,16.35,14.32
+"SD x3, last group, others twice as large",3,5,2 SD,vs first,ranks,26.32,25.73
+"SD x3, last group, others twice as large",3,5,2 SD,vs first,recipe,33.24,31.92
+"SD x3, last group, others twice as large",4,3,none,all pairs,equal_sd,21.61,15.77
+"SD x3, last group, others twice as large",4,3,none,all pairs,welch,7.09,3.11
+"SD x3, last group, others twice as large",4,3,none,all pairs,ranks,8.24,2.71
+"SD x3, last group, others twice as large",4,3,none,all pairs,recipe,18.88,12.75
+"SD x3, last group, others twice as large",4,3,none,vs first,equal_sd,19.98,19.38
+"SD x3, last group, others twice as large",4,3,none,vs first,welch,6.51,3.72
+"SD x3, last group, others twice as large",4,3,none,vs first,ranks,6.52,5.4
+"SD x3, last group, others twice as large",4,3,none,vs first,recipe,17.17,15.99
+"SD x3, last group, others twice as large",4,3,2 SD,all pairs,equal_sd,44.1,36.56
+"SD x3, last group, others twice as large",4,3,2 SD,all pairs,welch,11.54,7.12
+"SD x3, last group, others twice as large",4,3,2 SD,all pairs,ranks,19.26,6.58
+"SD x3, last group, others twice as large",4,3,2 SD,all pairs,recipe,37.69,29.06
+"SD x3, last group, others twice as large",4,3,2 SD,vs first,equal_sd,41.83,41.45
+"SD x3, last group, others twice as large",4,3,2 SD,vs first,welch,11.04,8.25
+"SD x3, last group, others twice as large",4,3,2 SD,vs first,ranks,13.49,12.57
+"SD x3, last group, others twice as large",4,3,2 SD,vs first,recipe,34.73,33.75
+"SD x3, last group, others twice as large",4,4,none,all pairs,equal_sd,21.0,15.2
+"SD x3, last group, others twice as large",4,4,none,all pairs,welch,5.91,2.3
+"SD x3, last group, others twice as large",4,4,none,all pairs,ranks,8.33,3.39
+"SD x3, last group, others twice as large",4,4,none,all pairs,recipe,14.36,8.95
+"SD x3, last group, others twice as large",4,4,none,vs first,equal_sd,19.29,18.8
+"SD x3, last group, others twice as large",4,4,none,vs first,welch,5.86,2.86
+"SD x3, last group, others twice as large",4,4,none,vs first,ranks,7.17,5.87
+"SD x3, last group, others twice as large",4,4,none,vs first,recipe,13.23,11.16
+"SD x3, last group, others twice as large",4,4,2 SD,all pairs,equal_sd,49.87,42.41
+"SD x3, last group, others twice as large",4,4,2 SD,all pairs,welch,12.14,7.78
+"SD x3, last group, others twice as large",4,4,2 SD,all pairs,ranks,24.79,12.07
+"SD x3, last group, others twice as large",4,4,2 SD,all pairs,recipe,31.18,23.81
+"SD x3, last group, others twice as large",4,4,2 SD,vs first,equal_sd,47.62,47.36
+"SD x3, last group, others twice as large",4,4,2 SD,vs first,welch,12.07,9.32
+"SD x3, last group, others twice as large",4,4,2 SD,vs first,ranks,19.63,18.64
+"SD x3, last group, others twice as large",4,4,2 SD,vs first,recipe,29.01,27.28
+"SD x3, last group, others twice as large",4,5,none,all pairs,equal_sd,20.42,14.79
+"SD x3, last group, others twice as large",4,5,none,all pairs,welch,5.34,1.84
+"SD x3, last group, others twice as large",4,5,none,all pairs,ranks,7.61,3.4
+"SD x3, last group, others twice as large",4,5,none,all pairs,recipe,13.74,8.54
+"SD x3, last group, others twice as large",4,5,none,vs first,equal_sd,18.7,18.34
+"SD x3, last group, others twice as large",4,5,none,vs first,welch,5.43,2.44
+"SD x3, last group, others twice as large",4,5,none,vs first,ranks,7.01,5.71
+"SD x3, last group, others twice as large",4,5,none,vs first,recipe,12.68,10.64
+"SD x3, last group, others twice as large",4,5,2 SD,all pairs,equal_sd,55.96,48.26
+"SD x3, last group, others twice as large",4,5,2 SD,all pairs,welch,14.04,9.22
+"SD x3, last group, others twice as large",4,5,2 SD,all pairs,ranks,26.88,15.59
+"SD x3, last group, others twice as large",4,5,2 SD,all pairs,recipe,33.18,26.17
+"SD x3, last group, others twice as large",4,5,2 SD,vs first,equal_sd,53.38,53.2
+"SD x3, last group, others twice as large",4,5,2 SD,vs first,welch,14.22,11.42
+"SD x3, last group, others twice as large",4,5,2 SD,vs first,ranks,23.06,22.07
+"SD x3, last group, others twice as large",4,5,2 SD,vs first,recipe,31.38,29.54
+"SD x3, last group, others twice as large",5,3,none,all pairs,equal_sd,22.54,15.11
+"SD x3, last group, others twice as large",5,3,none,all pairs,welch,7.3,2.61
+"SD x3, last group, others twice as large",5,3,none,all pairs,ranks,6.98,1.63
+"SD x3, last group, others twice as large",5,3,none,all pairs,recipe,18.66,11.38
+"SD x3, last group, others twice as large",5,3,none,vs first,equal_sd,20.48,19.71
+"SD x3, last group, others twice as large",5,3,none,vs first,welch,6.32,3.29
+"SD x3, last group, others twice as large",5,3,none,vs first,ranks,5.81,4.39
+"SD x3, last group, others twice as large",5,3,none,vs first,recipe,16.61,15.17
+"SD x3, last group, others twice as large",5,3,2 SD,all pairs,equal_sd,45.8,36.61
+"SD x3, last group, others twice as large",5,3,2 SD,all pairs,welch,11.42,6.18
+"SD x3, last group, others twice as large",5,3,2 SD,all pairs,ranks,16.72,4.38
+"SD x3, last group, others twice as large",5,3,2 SD,all pairs,recipe,36.83,26.93
+"SD x3, last group, others twice as large",5,3,2 SD,vs first,equal_sd,43.23,42.71
+"SD x3, last group, others twice as large",5,3,2 SD,vs first,welch,10.44,7.46
+"SD x3, last group, others twice as large",5,3,2 SD,vs first,ranks,11.85,10.66
+"SD x3, last group, others twice as large",5,3,2 SD,vs first,recipe,33.59,32.34
+"SD x3, last group, others twice as large",5,4,none,all pairs,equal_sd,22.36,15.01
+"SD x3, last group, others twice as large",5,4,none,all pairs,welch,6.05,1.76
+"SD x3, last group, others twice as large",5,4,none,all pairs,ranks,7.8,2.3
+"SD x3, last group, others twice as large",5,4,none,all pairs,recipe,14.6,8.13
+"SD x3, last group, others twice as large",5,4,none,vs first,equal_sd,20.2,19.58
+"SD x3, last group, others twice as large",5,4,none,vs first,welch,5.5,2.31
+"SD x3, last group, others twice as large",5,4,none,vs first,ranks,6.36,4.87
+"SD x3, last group, others twice as large",5,4,none,vs first,recipe,12.93,10.74
+"SD x3, last group, others twice as large",5,4,2 SD,all pairs,equal_sd,52.15,42.69
+"SD x3, last group, others twice as large",5,4,2 SD,all pairs,welch,11.46,6.34
+"SD x3, last group, others twice as large",5,4,2 SD,all pairs,ranks,23.84,8.95
+"SD x3, last group, others twice as large",5,4,2 SD,all pairs,recipe,31.46,22.32
+"SD x3, last group, others twice as large",5,4,2 SD,vs first,equal_sd,49.25,48.89
+"SD x3, last group, others twice as large",5,4,2 SD,vs first,welch,11.15,8.12
+"SD x3, last group, others twice as large",5,4,2 SD,vs first,ranks,17.71,16.48
+"SD x3, last group, others twice as large",5,4,2 SD,vs first,recipe,28.56,26.64
+"SD x3, last group, others twice as large",5,5,none,all pairs,equal_sd,21.87,14.66
+"SD x3, last group, others twice as large",5,5,none,all pairs,welch,5.55,1.39
+"SD x3, last group, others twice as large",5,5,none,all pairs,ranks,7.29,2.52
+"SD x3, last group, others twice as large",5,5,none,all pairs,recipe,13.84,7.61
+"SD x3, last group, others twice as large",5,5,none,vs first,equal_sd,19.76,19.25
+"SD x3, last group, others twice as large",5,5,none,vs first,welch,5.33,2.03
+"SD x3, last group, others twice as large",5,5,none,vs first,ranks,6.48,4.85
+"SD x3, last group, others twice as large",5,5,none,vs first,recipe,12.48,10.17
+"SD x3, last group, others twice as large",5,5,2 SD,all pairs,equal_sd,58.09,48.66
+"SD x3, last group, others twice as large",5,5,2 SD,all pairs,welch,12.69,7.4
+"SD x3, last group, others twice as large",5,5,2 SD,all pairs,ranks,26.12,12.64
+"SD x3, last group, others twice as large",5,5,2 SD,all pairs,recipe,32.9,24.2
+"SD x3, last group, others twice as large",5,5,2 SD,vs first,equal_sd,55.08,54.82
+"SD x3, last group, others twice as large",5,5,2 SD,vs first,welch,12.93,9.81
+"SD x3, last group, others twice as large",5,5,2 SD,vs first,ranks,21.26,20.04
+"SD x3, last group, others twice as large",5,5,2 SD,vs first,recipe,30.44,28.35
+"SD x3, last group, itself twice as large",2,3,none,vs first,equal_sd,1.95,1.95
+"SD x3, last group, itself twice as large",2,3,none,vs first,welch,4.4,4.4
+"SD x3, last group, itself twice as large",2,3,none,vs first,ranks,2.66,2.66
+"SD x3, last group, itself twice as large",2,3,none,vs first,recipe,2.37,2.37
+"SD x3, last group, itself twice as large",2,3,2 SD,vs first,equal_sd,12.35,12.35
+"SD x3, last group, itself twice as large",2,3,2 SD,vs first,welch,22.87,22.87
+"SD x3, last group, itself twice as large",2,3,2 SD,vs first,ranks,14.92,14.92
+"SD x3, last group, itself twice as large",2,3,2 SD,vs first,recipe,14.08,14.08
+"SD x3, last group, itself twice as large",2,4,none,vs first,equal_sd,1.71,1.71
+"SD x3, last group, itself twice as large",2,4,none,vs first,welch,4.58,4.58
+"SD x3, last group, itself twice as large",2,4,none,vs first,ranks,3.07,3.07
+"SD x3, last group, itself twice as large",2,4,none,vs first,recipe,2.53,2.53
+"SD x3, last group, itself twice as large",2,4,2 SD,vs first,equal_sd,17.01,17.01
+"SD x3, last group, itself twice as large",2,4,2 SD,vs first,welch,32.5,32.5
+"SD x3, last group, itself twice as large",2,4,2 SD,vs first,ranks,22.54,22.54
+"SD x3, last group, itself twice as large",2,4,2 SD,vs first,recipe,20.72,20.72
+"SD x3, last group, itself twice as large",2,5,none,vs first,equal_sd,1.58,1.58
+"SD x3, last group, itself twice as large",2,5,none,vs first,welch,4.9,4.9
+"SD x3, last group, itself twice as large",2,5,none,vs first,ranks,2.25,2.25
+"SD x3, last group, itself twice as large",2,5,none,vs first,recipe,2.63,2.63
+"SD x3, last group, itself twice as large",2,5,2 SD,vs first,equal_sd,22.34,22.34
+"SD x3, last group, itself twice as large",2,5,2 SD,vs first,welch,41.37,41.37
+"SD x3, last group, itself twice as large",2,5,2 SD,vs first,ranks,24.73,24.73
+"SD x3, last group, itself twice as large",2,5,2 SD,vs first,recipe,28.57,28.57
+"SD x3, last group, itself twice as large",3,3,none,all pairs,equal_sd,2.08,1.37
+"SD x3, last group, itself twice as large",3,3,none,all pairs,welch,4.47,1.87
+"SD x3, last group, itself twice as large",3,3,none,all pairs,ranks,1.94,0.95
+"SD x3, last group, itself twice as large",3,3,none,all pairs,recipe,2.64,1.41
+"SD x3, last group, itself twice as large",3,3,none,vs first,equal_sd,1.89,1.85
+"SD x3, last group, itself twice as large",3,3,none,vs first,welch,4.08,2.28
+"SD x3, last group, itself twice as large",3,3,none,vs first,ranks,1.59,1.52
+"SD x3, last group, itself twice as large",3,3,none,vs first,recipe,2.44,1.93
+"SD x3, last group, itself twice as large",3,3,2 SD,all pairs,equal_sd,12.82,9.69
+"SD x3, last group, itself twice as large",3,3,2 SD,all pairs,welch,18.59,12.54
+"SD x3, last group, itself twice as large",3,3,2 SD,all pairs,ranks,11.68,5.74
+"SD x3, last group, itself twice as large",3,3,2 SD,all pairs,recipe,13.66,9.61
+"SD x3, last group, itself twice as large",3,3,2 SD,vs first,equal_sd,12.19,12.16
+"SD x3, last group, itself twice as large",3,3,2 SD,vs first,welch,16.07,14.58
+"SD x3, last group, itself twice as large",3,3,2 SD,vs first,ranks,8.54,8.52
+"SD x3, last group, itself twice as large",3,3,2 SD,vs first,recipe,12.57,12.15
+"SD x3, last group, itself twice as large",3,4,none,all pairs,equal_sd,1.79,1.14
+"SD x3, last group, itself twice as large",3,4,none,all pairs,welch,4.7,1.91
+"SD x3, last group, itself twice as large",3,4,none,all pairs,ranks,1.98,1.03
+"SD x3, last group, itself twice as large",3,4,none,all pairs,recipe,2.82,1.35
+"SD x3, last group, itself twice as large",3,4,none,vs first,equal_sd,1.67,1.66
+"SD x3, last group, itself twice as large",3,4,none,vs first,welch,4.5,2.44
+"SD x3, last group, itself twice as large",3,4,none,vs first,ranks,1.69,1.62
+"SD x3, last group, itself twice as large",3,4,none,vs first,recipe,2.74,1.91
+"SD x3, last group, itself twice as large",3,4,2 SD,all pairs,equal_sd,17.8,13.54
+"SD x3, last group, itself twice as large",3,4,2 SD,all pairs,welch,26.52,19.23
+"SD x3, last group, itself twice as large",3,4,2 SD,all pairs,ranks,16.8,9.92
+"SD x3, last group, itself twice as large",3,4,2 SD,all pairs,recipe,20.05,14.51
+"SD x3, last group, itself twice as large",3,4,2 SD,vs first,equal_sd,16.91,16.89
+"SD x3, last group, itself twice as large",3,4,2 SD,vs first,welch,23.66,22.17
+"SD x3, last group, itself twice as large",3,4,2 SD,vs first,ranks,13.25,13.23
+"SD x3, last group, itself twice as large",3,4,2 SD,vs first,recipe,18.5,17.9
+"SD x3, last group, itself twice as large",3,5,none,all pairs,equal_sd,1.69,1.09
+"SD x3, last group, itself twice as large",3,5,none,all pairs,welch,4.8,2.05
+"SD x3, last group, itself twice as large",3,5,none,all pairs,ranks,2.11,1.15
+"SD x3, last group, itself twice as large",3,5,none,all pairs,recipe,3.23,1.44
+"SD x3, last group, itself twice as large",3,5,none,vs first,equal_sd,1.56,1.56
+"SD x3, last group, itself twice as large",3,5,none,vs first,welch,4.76,2.63
+"SD x3, last group, itself twice as large",3,5,none,vs first,ranks,1.97,1.88
+"SD x3, last group, itself twice as large",3,5,none,vs first,recipe,3.2,1.98
+"SD x3, last group, itself twice as large",3,5,2 SD,all pairs,equal_sd,23.37,17.98
+"SD x3, last group, itself twice as large",3,5,2 SD,all pairs,welch,34.64,26.26
+"SD x3, last group, itself twice as large",3,5,2 SD,all pairs,ranks,22.78,13.75
+"SD x3, last group, itself twice as large",3,5,2 SD,all pairs,recipe,27.97,20.67
+"SD x3, last group, itself twice as large",3,5,2 SD,vs first,equal_sd,22.29,22.28
+"SD x3, last group, itself twice as large",3,5,2 SD,vs first,welch,31.18,29.71
+"SD x3, last group, itself twice as large",3,5,2 SD,vs first,ranks,18.84,18.82
+"SD x3, last group, itself twice as large",3,5,2 SD,vs first,recipe,25.8,24.94
+"SD x3, last group, itself twice as large",4,3,none,all pairs,equal_sd,2.28,1.2
+"SD x3, last group, itself twice as large",4,3,none,all pairs,welch,4.85,1.13
+"SD x3, last group, itself twice as large",4,3,none,all pairs,ranks,1.5,0.52
+"SD x3, last group, itself twice as large",4,3,none,all pairs,recipe,2.76,1.08
+"SD x3, last group, itself twice as large",4,3,none,vs first,equal_sd,2.03,1.97
+"SD x3, last group, itself twice as large",4,3,none,vs first,welch,3.9,1.62
+"SD x3, last group, itself twice as large",4,3,none,vs first,ranks,1.38,1.28
+"SD x3, last group, itself twice as large",4,3,none,vs first,recipe,2.46,1.86
+"SD x3, last group, itself twice as large",4,3,2 SD,all pairs,equal_sd,14.13,9.22
+"SD x3, last group, itself twice as large",4,3,2 SD,all pairs,welch,16.26,8.37
+"SD x3, last group, itself twice as large",4,3,2 SD,all pairs,ranks,9.11,3.18
+"SD x3, last group, itself twice as large",4,3,2 SD,all pairs,recipe,13.82,8.13
+"SD x3, last group, itself twice as large",4,3,2 SD,vs first,equal_sd,13.19,13.13
+"SD x3, last group, itself twice as large",4,3,2 SD,vs first,welch,13.04,11.0
+"SD x3, last group, itself twice as large",4,3,2 SD,vs first,ranks,7.05,7.0
+"SD x3, last group, itself twice as large",4,3,2 SD,vs first,recipe,12.54,11.99
+"SD x3, last group, itself twice as large",4,4,none,all pairs,equal_sd,2.1,1.06
+"SD x3, last group, itself twice as large",4,4,none,all pairs,welch,4.98,1.11
+"SD x3, last group, itself twice as large",4,4,none,all pairs,ranks,1.78,0.67
+"SD x3, last group, itself twice as large",4,4,none,all pairs,recipe,3.22,1.06
+"SD x3, last group, itself twice as large",4,4,none,vs first,equal_sd,1.86,1.83
+"SD x3, last group, itself twice as large",4,4,none,vs first,welch,4.27,1.68
+"SD x3, last group, itself twice as large",4,4,none,vs first,ranks,1.61,1.47
+"SD x3, last group, itself twice as large",4,4,none,vs first,recipe,2.88,1.86
+"SD x3, last group, itself twice as large",4,4,2 SD,all pairs,equal_sd,19.9,13.1
+"SD x3, last group, itself twice as large",4,4,2 SD,all pairs,welch,23.18,13.28
+"SD x3, last group, itself twice as large",4,4,2 SD,all pairs,ranks,15.17,6.06
+"SD x3, last group, itself twice as large",4,4,2 SD,all pairs,recipe,20.45,12.03
+"SD x3, last group, itself twice as large",4,4,2 SD,vs first,equal_sd,18.39,18.38
+"SD x3, last group, itself twice as large",4,4,2 SD,vs first,welch,19.41,17.32
+"SD x3, last group, itself twice as large",4,4,2 SD,vs first,ranks,10.96,10.9
+"SD x3, last group, itself twice as large",4,4,2 SD,vs first,recipe,17.9,17.03
+"SD x3, last group, itself twice as large",4,5,none,all pairs,equal_sd,1.95,0.97
+"SD x3, last group, itself twice as large",4,5,none,all pairs,welch,4.94,1.14
+"SD x3, last group, itself twice as large",4,5,none,all pairs,ranks,1.89,0.69
+"SD x3, last group, itself twice as large",4,5,none,all pairs,recipe,3.61,1.02
+"SD x3, last group, itself twice as large",4,5,none,vs first,equal_sd,1.72,1.69
+"SD x3, last group, itself twice as large",4,5,none,vs first,welch,4.4,1.7
+"SD x3, last group, itself twice as large",4,5,none,vs first,ranks,1.7,1.52
+"SD x3, last group, itself twice as large",4,5,none,vs first,recipe,3.3,1.79
+"SD x3, last group, itself twice as large",4,5,2 SD,all pairs,equal_sd,26.12,17.67
+"SD x3, last group, itself twice as large",4,5,2 SD,all pairs,welch,30.51,19.02
+"SD x3, last group, itself twice as large",4,5,2 SD,all pairs,ranks,21.12,9.27
+"SD x3, last group, itself twice as large",4,5,2 SD,all pairs,recipe,27.66,16.98
+"SD x3, last group, itself twice as large",4,5,2 SD,vs first,equal_sd,24.2,24.18
+"SD x3, last group, itself twice as large",4,5,2 SD,vs first,welch,26.12,24.12
+"SD x3, last group, itself twice as large",4,5,2 SD,vs first,ranks,15.55,15.47
+"SD x3, last group, itself twice as large",4,5,2 SD,vs first,recipe,24.15,23.01
+"SD x3, last group, itself twice as large",5,3,none,all pairs,equal_sd,2.53,1.08
+"SD x3, last group, itself twice as large",5,3,none,all pairs,welch,5.55,0.75
+"SD x3, last group, itself twice as large",5,3,none,all pairs,ranks,1.36,0.35
+"SD x3, last group, itself twice as large",5,3,none,all pairs,recipe,3.08,0.93
+"SD x3, last group, itself twice as large",5,3,none,vs first,equal_sd,2.13,2.05
+"SD x3, last group, itself twice as large",5,3,none,vs first,welch,3.88,1.19
+"SD x3, last group, itself twice as large",5,3,none,vs first,ranks,1.25,1.11
+"SD x3, last group, itself twice as large",5,3,none,vs first,recipe,2.5,1.83
+"SD x3, last group, itself twice as large",5,3,2 SD,all pairs,equal_sd,15.72,9.18
+"SD x3, last group, itself twice as large",5,3,2 SD,all pairs,welch,15.32,6.12
+"SD x3, last group, itself twice as large",5,3,2 SD,all pairs,ranks,8.92,2.38
+"SD x3, last group, itself twice as large",5,3,2 SD,all pairs,recipe,14.56,7.46
+"SD x3, last group, itself twice as large",5,3,2 SD,vs first,equal_sd,14.19,14.14
+"SD x3, last group, itself twice as large",5,3,2 SD,vs first,welch,11.35,8.92
+"SD x3, last group, itself twice as large",5,3,2 SD,vs first,ranks,6.3,6.23
+"SD x3, last group, itself twice as large",5,3,2 SD,vs first,recipe,12.52,11.89
+"SD x3, last group, itself twice as large",5,4,none,all pairs,equal_sd,2.4,1.08
+"SD x3, last group, itself twice as large",5,4,none,all pairs,welch,5.4,0.78
+"SD x3, last group, itself twice as large",5,4,none,all pairs,ranks,1.62,0.46
+"SD x3, last group, itself twice as large",5,4,none,all pairs,recipe,3.56,0.9
+"SD x3, last group, itself twice as large",5,4,none,vs first,equal_sd,2.09,2.04
+"SD x3, last group, itself twice as large",5,4,none,vs first,welch,4.17,1.31
+"SD x3, last group, itself twice as large",5,4,none,vs first,ranks,1.6,1.34
+"SD x3, last group, itself twice as large",5,4,none,vs first,recipe,3.03,1.8
+"SD x3, last group, itself twice as large",5,4,2 SD,all pairs,equal_sd,22.22,13.2
+"SD x3, last group, itself twice as large",5,4,2 SD,all pairs,welch,20.96,10.05
+"SD x3, last group, itself twice as large",5,4,2 SD,all pairs,ranks,14.32,4.44
+"SD x3, last group, itself twice as large",5,4,2 SD,all pairs,recipe,20.77,10.6
+"SD x3, last group, itself twice as large",5,4,2 SD,vs first,equal_sd,20.17,20.14
+"SD x3, last group, itself twice as large",5,4,2 SD,vs first,welch,16.8,14.48
+"SD x3, last group, itself twice as large",5,4,2 SD,vs first,ranks,9.78,9.65
+"SD x3, last group, itself twice as large",5,4,2 SD,vs first,recipe,17.53,16.57
+"SD x3, last group, itself twice as large",5,5,none,all pairs,equal_sd,2.17,0.92
+"SD x3, last group, itself twice as large",5,5,none,all pairs,welch,5.1,0.69
+"SD x3, last group, itself twice as large",5,5,none,all pairs,ranks,1.79,0.48
+"SD x3, last group, itself twice as large",5,5,none,all pairs,recipe,3.91,0.8
+"SD x3, last group, itself twice as large",5,5,none,vs first,equal_sd,1.9,1.86
+"SD x3, last group, itself twice as large",5,5,none,vs first,welch,4.3,1.26
+"SD x3, last group, itself twice as large",5,5,none,vs first,ranks,1.62,1.31
+"SD x3, last group, itself twice as large",5,5,none,vs first,recipe,3.39,1.65
+"SD x3, last group, itself twice as large",5,5,2 SD,all pairs,equal_sd,29.03,17.92
+"SD x3, last group, itself twice as large",5,5,2 SD,all pairs,welch,27.37,14.68
+"SD x3, last group, itself twice as large",5,5,2 SD,all pairs,ranks,20.2,6.78
+"SD x3, last group, itself twice as large",5,5,2 SD,all pairs,recipe,27.21,14.52
+"SD x3, last group, itself twice as large",5,5,2 SD,vs first,equal_sd,26.27,26.26
+"SD x3, last group, itself twice as large",5,5,2 SD,vs first,welch,22.82,20.6
+"SD x3, last group, itself twice as large",5,5,2 SD,vs first,ranks,13.44,13.3
+"SD x3, last group, itself twice as large",5,5,2 SD,vs first,recipe,22.8,21.49
+skewed,2,3,none,vs first,equal_sd,4.53,4.53
+skewed,2,3,none,vs first,welch,3.04,3.04
+skewed,2,3,none,vs first,ranks,0.0,0.0
+skewed,2,3,none,vs first,recipe,4.09,4.09
+skewed,2,3,2 SD,vs first,equal_sd,38.53,38.53
+skewed,2,3,2 SD,vs first,welch,25.91,25.91
+skewed,2,3,2 SD,vs first,ranks,0.0,0.0
+skewed,2,3,2 SD,vs first,recipe,34.7,34.7
+skewed,2,4,none,vs first,equal_sd,4.57,4.57
+skewed,2,4,none,vs first,welch,3.52,3.52
+skewed,2,4,none,vs first,ranks,2.8,2.8
+skewed,2,4,none,vs first,recipe,4.34,4.34
+skewed,2,4,2 SD,vs first,equal_sd,57.55,57.55
+skewed,2,4,2 SD,vs first,welch,46.14,46.14
+skewed,2,4,2 SD,vs first,ranks,48.85,48.85
+skewed,2,4,2 SD,vs first,recipe,54.54,54.54
+skewed,2,5,none,vs first,equal_sd,4.46,4.46
+skewed,2,5,none,vs first,welch,3.62,3.62
+skewed,2,5,none,vs first,ranks,3.18,3.18
+skewed,2,5,none,vs first,recipe,4.45,4.45
+skewed,2,5,2 SD,vs first,equal_sd,72.74,72.74
+skewed,2,5,2 SD,vs first,welch,64.8,64.8
+skewed,2,5,2 SD,vs first,ranks,67.58,67.58
+skewed,2,5,2 SD,vs first,recipe,72.69,72.69
+skewed,2,6,none,vs first,equal_sd,4.49,4.49
+skewed,2,6,none,vs first,welch,3.84,3.84
+skewed,2,6,none,vs first,ranks,4.05,4.05
+skewed,2,6,none,vs first,recipe,4.61,4.61
+skewed,2,6,2 SD,vs first,equal_sd,82.81,82.81
+skewed,2,6,2 SD,vs first,welch,78.26,78.26
+skewed,2,6,2 SD,vs first,ranks,82.68,82.68
+skewed,2,6,2 SD,vs first,recipe,83.92,83.92
+skewed,2,8,none,vs first,equal_sd,4.71,4.71
+skewed,2,8,none,vs first,welch,4.23,4.23
+skewed,2,8,none,vs first,ranks,5.05,5.05
+skewed,2,8,none,vs first,recipe,5.22,5.22
+skewed,2,8,2 SD,vs first,equal_sd,94.05,94.05
+skewed,2,8,2 SD,vs first,welch,92.68,92.68
+skewed,2,8,2 SD,vs first,ranks,94.95,94.95
+skewed,2,8,2 SD,vs first,recipe,95.38,95.38
+skewed,2,10,none,vs first,equal_sd,4.65,4.65
+skewed,2,10,none,vs first,welch,4.3,4.3
+skewed,2,10,none,vs first,ranks,4.26,4.26
+skewed,2,10,none,vs first,recipe,5.04,5.04
+skewed,2,10,2 SD,vs first,equal_sd,97.95,97.95
+skewed,2,10,2 SD,vs first,welch,97.62,97.62
+skewed,2,10,2 SD,vs first,ranks,98.05,98.05
+skewed,2,10,2 SD,vs first,recipe,98.46,98.46
+skewed,3,3,none,all pairs,equal_sd,4.65,2.11
+skewed,3,3,none,all pairs,welch,3.86,1.39
+skewed,3,3,none,all pairs,ranks,1.06,0.37
+skewed,3,3,none,all pairs,recipe,4.15,1.88
+skewed,3,3,none,vs first,equal_sd,4.7,2.73
+skewed,3,3,none,vs first,welch,3.14,1.64
+skewed,3,3,none,vs first,ranks,1.9,0.96
+skewed,3,3,none,vs first,recipe,4.34,2.48
+skewed,3,3,2 SD,all pairs,equal_sd,44.26,36.72
+skewed,3,3,2 SD,all pairs,welch,21.28,14.67
+skewed,3,3,2 SD,all pairs,ranks,10.96,5.48
+skewed,3,3,2 SD,all pairs,recipe,39.44,32.2
+skewed,3,3,2 SD,vs first,equal_sd,42.51,42.26
+skewed,3,3,2 SD,vs first,welch,17.39,16.09
+skewed,3,3,2 SD,vs first,ranks,11.74,11.7
+skewed,3,3,2 SD,vs first,recipe,38.2,37.97
+skewed,3,4,none,all pairs,equal_sd,4.55,2.0
+skewed,3,4,none,all pairs,welch,3.87,1.42
+skewed,3,4,none,all pairs,ranks,3.2,1.09
+skewed,3,4,none,all pairs,recipe,4.53,1.87
+skewed,3,4,none,vs first,equal_sd,4.64,2.65
+skewed,3,4,none,vs first,welch,3.29,1.75
+skewed,3,4,none,vs first,ranks,4.3,2.26
+skewed,3,4,none,vs first,recipe,4.67,2.64
+skewed,3,4,2 SD,all pairs,equal_sd,64.51,54.9
+skewed,3,4,2 SD,all pairs,welch,35.51,26.79
+skewed,3,4,2 SD,all pairs,ranks,48.1,24.02
+skewed,3,4,2 SD,all pairs,recipe,55.68,43.67
+skewed,3,4,2 SD,vs first,equal_sd,61.23,61.05
+skewed,3,4,2 SD,vs first,welch,31.04,29.92
+skewed,3,4,2 SD,vs first,ranks,38.8,38.7
+skewed,3,4,2 SD,vs first,recipe,51.12,50.61
+skewed,3,5,none,all pairs,equal_sd,4.44,1.87
+skewed,3,5,none,all pairs,welch,3.77,1.44
+skewed,3,5,none,all pairs,ranks,3.84,1.38
+skewed,3,5,none,all pairs,recipe,4.61,1.89
+skewed,3,5,none,vs first,equal_sd,4.57,2.52
+skewed,3,5,none,vs first,welch,3.38,1.81
+skewed,3,5,none,vs first,ranks,4.2,2.21
+skewed,3,5,none,vs first,recipe,4.81,2.62
+skewed,3,5,2 SD,all pairs,equal_sd,78.82,69.51
+skewed,3,5,2 SD,all pairs,welch,52.82,41.72
+skewed,3,5,2 SD,all pairs,ranks,71.23,44.52
+skewed,3,5,2 SD,all pairs,recipe,76.1,62.8
+skewed,3,5,2 SD,vs first,equal_sd,74.87,74.74
+skewed,3,5,2 SD,vs first,welch,47.39,46.47
+skewed,3,5,2 SD,vs first,ranks,54.89,54.78
+skewed,3,5,2 SD,vs first,recipe,69.35,69.07
+skewed,3,6,none,all pairs,equal_sd,4.47,1.83
+skewed,3,6,none,all pairs,welch,3.9,1.47
+skewed,3,6,none,all pairs,ranks,3.6,1.32
+skewed,3,6,none,all pairs,recipe,4.58,1.84
+skewed,3,6,none,vs first,equal_sd,4.59,2.54
+skewed,3,6,none,vs first,welch,3.51,1.86
+skewed,3,6,none,vs first,ranks,4.13,2.21
+skewed,3,6,none,vs first,recipe,4.8,2.64
+skewed,3,6,2 SD,all pairs,equal_sd,88.35,80.64
+skewed,3,6,2 SD,all pairs,welch,69.07,57.42
+skewed,3,6,2 SD,all pairs,ranks,81.9,58.2
+skewed,3,6,2 SD,all pairs,recipe,83.98,71.14
+skewed,3,6,2 SD,vs first,equal_sd,84.8,84.71
+skewed,3,6,2 SD,vs first,welch,63.26,62.6
+skewed,3,6,2 SD,vs first,ranks,68.66,68.55
+skewed,3,6,2 SD,vs first,recipe,77.52,77.22
+skewed,3,8,none,all pairs,equal_sd,4.62,1.81
+skewed,3,8,none,all pairs,welch,4.11,1.54
+skewed,3,8,none,all pairs,ranks,4.01,1.46
+skewed,3,8,none,all pairs,recipe,4.9,1.9
+skewed,3,8,none,vs first,equal_sd,4.63,2.53
+skewed,3,8,none,vs first,welch,3.72,1.98
+skewed,3,8,none,vs first,ranks,4.27,2.28
+skewed,3,8,none,vs first,recipe,4.97,2.69
+skewed,3,8,2 SD,all pairs,equal_sd,96.58,92.42
+skewed,3,8,2 SD,all pairs,welch,89.04,80.06
+skewed,3,8,2 SD,all pairs,ranks,94.89,81.14
+skewed,3,8,2 SD,all pairs,recipe,95.55,87.1
+skewed,3,8,2 SD,vs first,equal_sd,94.46,94.38
+skewed,3,8,2 SD,vs first,welch,84.34,83.93
+skewed,3,8,2 SD,vs first,ranks,86.44,86.3
+skewed,3,8,2 SD,vs first,recipe,90.8,90.58
+skewed,3,10,none,all pairs,equal_sd,4.65,1.88
+skewed,3,10,none,all pairs,welch,4.16,1.6
+skewed,3,10,none,all pairs,ranks,3.96,1.52
+skewed,3,10,none,all pairs,recipe,4.89,1.93
+skewed,3,10,none,vs first,equal_sd,4.7,2.62
+skewed,3,10,none,vs first,welch,3.88,2.1
+skewed,3,10,none,vs first,ranks,4.31,2.33
+skewed,3,10,none,vs first,recipe,5.01,2.75
+skewed,3,10,2 SD,all pairs,equal_sd,99.16,97.39
+skewed,3,10,2 SD,all pairs,welch,96.89,91.95
+skewed,3,10,2 SD,all pairs,ranks,98.54,91.68
+skewed,3,10,2 SD,all pairs,recipe,98.9,94.62
+skewed,3,10,2 SD,vs first,equal_sd,98.24,98.2
+skewed,3,10,2 SD,vs first,welch,94.24,94.03
+skewed,3,10,2 SD,vs first,ranks,94.71,94.56
+skewed,3,10,2 SD,vs first,recipe,96.58,96.45
+skewed,4,3,none,all pairs,equal_sd,4.67,1.25
+skewed,4,3,none,all pairs,welch,4.56,0.85
+skewed,4,3,none,all pairs,ranks,1.15,0.18
+skewed,4,3,none,all pairs,recipe,4.02,1.05
+skewed,4,3,none,vs first,equal_sd,4.69,2.01
+skewed,4,3,none,vs first,welch,3.23,1.12
+skewed,4,3,none,vs first,ranks,2.06,0.68
+skewed,4,3,none,vs first,recipe,4.19,1.74
+skewed,4,3,2 SD,all pairs,equal_sd,49.41,37.5
+skewed,4,3,2 SD,all pairs,welch,19.81,10.86
+skewed,4,3,2 SD,all pairs,ranks,12.97,4.42
+skewed,4,3,2 SD,all pairs,recipe,42.45,31.16
+skewed,4,3,2 SD,vs first,equal_sd,46.74,46.31
+skewed,4,3,2 SD,vs first,welch,14.91,13.03
+skewed,4,3,2 SD,vs first,ranks,11.41,11.29
+skewed,4,3,2 SD,vs first,recipe,40.02,39.65
+skewed,4,4,none,all pairs,equal_sd,4.45,1.06
+skewed,4,4,none,all pairs,welch,4.29,0.8
+skewed,4,4,none,all pairs,ranks,2.44,0.39
+skewed,4,4,none,all pairs,recipe,4.28,0.97
+skewed,4,4,none,vs first,equal_sd,4.62,1.79
+skewed,4,4,none,vs first,welch,3.28,1.14
+skewed,4,4,none,vs first,ranks,3.12,1.06
+skewed,4,4,none,vs first,recipe,4.41,1.66
+skewed,4,4,2 SD,all pairs,equal_sd,69.34,55.08
+skewed,4,4,2 SD,all pairs,welch,30.24,19.17
+skewed,4,4,2 SD,all pairs,ranks,41.83,14.89
+skewed,4,4,2 SD,all pairs,recipe,54.94,38.44
+skewed,4,4,2 SD,vs first,equal_sd,64.68,64.38
+skewed,4,4,2 SD,vs first,welch,25.2,23.57
+skewed,4,4,2 SD,vs first,ranks,26.9,26.72
+skewed,4,4,2 SD,vs first,recipe,48.03,47.31
+skewed,4,5,none,all pairs,equal_sd,4.58,1.06
+skewed,4,5,none,all pairs,welch,4.13,0.78
+skewed,4,5,none,all pairs,ranks,2.94,0.54
+skewed,4,5,none,all pairs,recipe,4.47,0.99
+skewed,4,5,none,vs first,equal_sd,4.72,1.85
+skewed,4,5,none,vs first,welch,3.29,1.2
+skewed,4,5,none,vs first,ranks,3.9,1.42
+skewed,4,5,none,vs first,recipe,4.83,1.85
+skewed,4,5,2 SD,all pairs,equal_sd,82.79,69.54
+skewed,4,5,2 SD,all pairs,welch,44.89,30.83
+skewed,4,5,2 SD,all pairs,ranks,65.14,27.44
+skewed,4,5,2 SD,all pairs,recipe,75.31,55.35
+skewed,4,5,2 SD,vs first,equal_sd,77.62,77.4
+skewed,4,5,2 SD,vs first,welch,39.09,37.79
+skewed,4,5,2 SD,vs first,ranks,44.9,44.67
+skewed,4,5,2 SD,vs first,recipe,66.07,65.62
+skewed,4,6,none,all pairs,equal_sd,4.39,1.0
+skewed,4,6,none,all pairs,welch,3.92,0.77
+skewed,4,6,none,all pairs,ranks,3.12,0.6
+skewed,4,6,none,all pairs,recipe,4.34,0.94
+skewed,4,6,none,vs first,equal_sd,4.55,1.78
+skewed,4,6,none,vs first,welch,3.24,1.18
+skewed,4,6,none,vs first,ranks,3.79,1.38
+skewed,4,6,none,vs first,recipe,4.6,1.74
+skewed,4,6,2 SD,all pairs,equal_sd,90.86,80.12
+skewed,4,6,2 SD,all pairs,welch,60.78,44.39
+skewed,4,6,2 SD,all pairs,ranks,80.45,42.5
+skewed,4,6,2 SD,all pairs,recipe,81.41,60.39
+skewed,4,6,2 SD,vs first,equal_sd,86.37,86.2
+skewed,4,6,2 SD,vs first,welch,54.3,53.29
+skewed,4,6,2 SD,vs first,ranks,58.71,58.47
+skewed,4,6,2 SD,vs first,recipe,71.06,70.59
+skewed,4,8,none,all pairs,equal_sd,4.58,0.95
+skewed,4,8,none,all pairs,welch,3.94,0.77
+skewed,4,8,none,all pairs,ranks,3.61,0.66
+skewed,4,8,none,all pairs,recipe,4.6,0.91
+skewed,4,8,none,vs first,equal_sd,4.7,1.76
+skewed,4,8,none,vs first,welch,3.5,1.24
+skewed,4,8,none,vs first,ranks,4.07,1.42
+skewed,4,8,none,vs first,recipe,4.8,1.74
+skewed,4,8,2 SD,all pairs,equal_sd,97.76,92.24
+skewed,4,8,2 SD,all pairs,welch,84.31,69.31
+skewed,4,8,2 SD,all pairs,ranks,94.57,67.75
+skewed,4,8,2 SD,all pairs,recipe,94.22,76.9
+skewed,4,8,2 SD,vs first,equal_sd,95.27,95.14
+skewed,4,8,2 SD,vs first,welch,77.96,77.36
+skewed,4,8,2 SD,vs first,ranks,79.77,79.47
+skewed,4,8,2 SD,vs first,recipe,85.59,85.22
+skewed,4,10,none,all pairs,equal_sd,4.55,0.96
+skewed,4,10,none,all pairs,welch,4.09,0.78
+skewed,4,10,none,all pairs,ranks,3.67,0.69
+skewed,4,10,none,all pairs,recipe,4.63,0.94
+skewed,4,10,none,vs first,equal_sd,4.72,1.8
+skewed,4,10,none,vs first,welch,3.65,1.3
+skewed,4,10,none,vs first,ranks,3.97,1.42
+skewed,4,10,none,vs first,recipe,4.78,1.8
+skewed,4,10,2 SD,all pairs,equal_sd,99.49,97.16
+skewed,4,10,2 SD,all pairs,welch,94.9,85.51
+skewed,4,10,2 SD,all pairs,ranks,98.65,83.54
+skewed,4,10,2 SD,all pairs,recipe,98.72,88.25
+skewed,4,10,2 SD,vs first,equal_sd,98.42,98.37
+skewed,4,10,2 SD,vs first,welch,90.9,90.54
+skewed,4,10,2 SD,vs first,ranks,90.75,90.46
+skewed,4,10,2 SD,vs first,recipe,93.52,93.24
+skewed,5,3,none,all pairs,equal_sd,4.68,0.82
+skewed,5,3,none,all pairs,welch,5.25,0.66
+skewed,5,3,none,all pairs,ranks,1.32,0.12
+skewed,5,3,none,all pairs,recipe,3.96,0.68
+skewed,5,3,none,vs first,equal_sd,4.79,1.55
+skewed,5,3,none,vs first,welch,3.37,0.95
+skewed,5,3,none,vs first,ranks,2.31,0.57
+skewed,5,3,none,vs first,recipe,4.24,1.32
+skewed,5,3,2 SD,all pairs,equal_sd,52.58,37.61
+skewed,5,3,2 SD,all pairs,welch,19.08,8.61
+skewed,5,3,2 SD,all pairs,ranks,14.57,3.67
+skewed,5,3,2 SD,all pairs,recipe,43.8,29.67
+skewed,5,3,2 SD,vs first,equal_sd,49.42,48.88
+skewed,5,3,2 SD,vs first,welch,13.28,11.07
+skewed,5,3,2 SD,vs first,ranks,10.91,10.71
+skewed,5,3,2 SD,vs first,recipe,40.48,40.02
+skewed,5,4,none,all pairs,equal_sd,4.48,0.74
+skewed,5,4,none,all pairs,welch,4.6,0.59
+skewed,5,4,none,all pairs,ranks,2.42,0.25
+skewed,5,4,none,all pairs,recipe,4.27,0.62
+skewed,5,4,none,vs first,equal_sd,4.69,1.5
+skewed,5,4,none,vs first,welch,3.23,0.93
+skewed,5,4,none,vs first,ranks,3.36,0.95
+skewed,5,4,none,vs first,recipe,4.44,1.37
+skewed,5,4,2 SD,all pairs,equal_sd,72.44,55.07
+skewed,5,4,2 SD,all pairs,welch,27.18,15.09
+skewed,5,4,2 SD,all pairs,ranks,40.98,11.16
+skewed,5,4,2 SD,all pairs,recipe,54.71,34.91
+skewed,5,4,2 SD,vs first,equal_sd,66.91,66.48
+skewed,5,4,2 SD,vs first,welch,21.87,19.9
+skewed,5,4,2 SD,vs first,ranks,24.5,24.19
+skewed,5,4,2 SD,vs first,recipe,46.34,45.49
+skewed,5,5,none,all pairs,equal_sd,4.45,0.69
+skewed,5,5,none,all pairs,welch,4.32,0.57
+skewed,5,5,none,all pairs,ranks,2.49,0.27
+skewed,5,5,none,all pairs,recipe,4.17,0.63
+skewed,5,5,none,vs first,equal_sd,4.73,1.47
+skewed,5,5,none,vs first,welch,3.12,0.92
+skewed,5,5,none,vs first,ranks,3.3,0.9
+skewed,5,5,none,vs first,recipe,4.59,1.39
+skewed,5,5,2 SD,all pairs,equal_sd,85.1,69.22
+skewed,5,5,2 SD,all pairs,welch,39.52,24.16
+skewed,5,5,2 SD,all pairs,ranks,61.53,19.96
+skewed,5,5,2 SD,all pairs,recipe,73.62,49.52
+skewed,5,5,2 SD,vs first,equal_sd,79.16,78.81
+skewed,5,5,2 SD,vs first,welch,33.67,32.15
+skewed,5,5,2 SD,vs first,ranks,36.89,36.56
+skewed,5,5,2 SD,vs first,recipe,61.59,61.01
+skewed,5,6,none,all pairs,equal_sd,4.58,0.74
+skewed,5,6,none,all pairs,welch,4.2,0.53
+skewed,5,6,none,all pairs,ranks,2.99,0.36
+skewed,5,6,none,all pairs,recipe,4.31,0.66
+skewed,5,6,none,vs first,equal_sd,4.83,1.52
+skewed,5,6,none,vs first,welch,3.15,0.93
+skewed,5,6,none,vs first,ranks,3.44,1.01
+skewed,5,6,none,vs first,recipe,4.57,1.44
+skewed,5,6,2 SD,all pairs,equal_sd,92.45,80.04
+skewed,5,6,2 SD,all pairs,welch,54.44,36.08
+skewed,5,6,2 SD,all pairs,ranks,78.6,32.65
+skewed,5,6,2 SD,all pairs,recipe,78.94,52.01
+skewed,5,6,2 SD,vs first,equal_sd,87.35,87.11
+skewed,5,6,2 SD,vs first,welch,47.86,46.65
+skewed,5,6,2 SD,vs first,ranks,51.07,50.73
+skewed,5,6,2 SD,vs first,recipe,64.97,64.34
+skewed,5,8,none,all pairs,equal_sd,4.57,0.65
+skewed,5,8,none,all pairs,welch,4.1,0.48
+skewed,5,8,none,all pairs,ranks,3.19,0.35
+skewed,5,8,none,all pairs,recipe,4.32,0.55
+skewed,5,8,none,vs first,equal_sd,4.85,1.46
+skewed,5,8,none,vs first,welch,3.26,0.9
+skewed,5,8,none,vs first,ranks,3.91,1.09
+skewed,5,8,none,vs first,recipe,4.78,1.37
+skewed,5,8,2 SD,all pairs,equal_sd,98.21,92.04
+skewed,5,8,2 SD,all pairs,welch,79.69,60.62
+skewed,5,8,2 SD,all pairs,ranks,93.48,56.0
+skewed,5,8,2 SD,all pairs,recipe,92.32,67.04
+skewed,5,8,2 SD,vs first,equal_sd,95.53,95.38
+skewed,5,8,2 SD,vs first,welch,72.78,71.99
+skewed,5,8,2 SD,vs first,ranks,74.13,73.68
+skewed,5,8,2 SD,vs first,recipe,80.44,79.94
+skewed,5,10,none,all pairs,equal_sd,4.72,0.67
+skewed,5,10,none,all pairs,welch,4.12,0.52
+skewed,5,10,none,all pairs,ranks,3.54,0.43
+skewed,5,10,none,all pairs,recipe,4.46,0.58
+skewed,5,10,none,vs first,equal_sd,4.9,1.53
+skewed,5,10,none,vs first,welch,3.48,1.01
+skewed,5,10,none,vs first,ranks,4.01,1.16
+skewed,5,10,none,vs first,recipe,4.71,1.4
+skewed,5,10,2 SD,all pairs,equal_sd,99.62,97.1
+skewed,5,10,2 SD,all pairs,welch,92.75,79.3
+skewed,5,10,2 SD,all pairs,ranks,98.45,75.76
+skewed,5,10,2 SD,all pairs,recipe,98.24,81.15
+skewed,5,10,2 SD,vs first,equal_sd,98.59,98.48
+skewed,5,10,2 SD,vs first,welch,87.95,87.47
+skewed,5,10,2 SD,vs first,ranks,87.92,87.46
+skewed,5,10,2 SD,vs first,recipe,90.7,90.28

@@ -711,6 +711,7 @@ def _stats_to_dict(stats_result: StatsResult | None) -> dict[str, Any] | None:
         "auto_reason": stats_result.auto_reason,
         "letters": dict(stats_result.letters),
         "log_ratios": stats_result.log_ratios,
+        "cautions": list(stats_result.cautions),
         "grouped": None if stats_result.grouped is None else stats_result.grouped.to_dict(),
     }
 
@@ -796,6 +797,7 @@ def _stats_from_dict(snapshot: Any) -> StatsResult | None:
             letters=dict(snapshot.get("letters", {})),
             log_ratios=bool(snapshot.get("log_ratios", False)),
             grouped=_grouped_from_dict(snapshot.get("grouped")),
+            cautions=list(snapshot.get("cautions", [])),  # added in 1.8.1
         )
     except (KeyError, TypeError, ValueError) as exc:
         raise CorruptArtifactError(
