@@ -107,3 +107,9 @@ def test_simulated_rates_in_the_docs_can_be_rerun(tmp_path: Path) -> None:
     kept, again = (pd.read_csv(p) for p in (SIMULATIONS / "released.csv", tmp_path / "released.csv"))
     assert kept.setting.tolist() == again.setting.tolist()
     assert ((kept.rerun_percent - again.rerun_percent).abs() < 5 * again.standard_error + 0.05).all()
+
+
+def test_simulated_spread_note_is_the_one_xstars_gives(tmp_path: Path) -> None:
+    result = _run([str(SIMULATIONS / "spread_note.py"), str(tmp_path / "spread_note.csv"), "2000"])
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "notes compared with XSTARS, all the same" in result.stdout

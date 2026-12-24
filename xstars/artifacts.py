@@ -796,6 +796,7 @@ def _stats_from_dict(snapshot: Any) -> StatsResult | None:
             letters=dict(snapshot.get("letters", {})),
             log_ratios=bool(snapshot.get("log_ratios", False)),
             grouped=_grouped_from_dict(snapshot.get("grouped")),
+            cautions=list(snapshot.get("cautions", [])),  # added in 1.8.1
         )
     except (KeyError, TypeError, ValueError) as exc:
         raise CorruptArtifactError(

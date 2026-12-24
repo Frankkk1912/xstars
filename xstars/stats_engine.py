@@ -138,6 +138,9 @@ class StatsResult:
     grouped: Any = None
     # Added in 1.8: WB with one experiment per row, tested as log ratios
     log_ratios: bool = False
+    # Added in 1.8.1: reasons to look at the design or the test again. They are
+    # also Note rows of the summary, and never change a test or a P value.
+    cautions: list[str] = field(default_factory=list)
 
     def to_dataframe(self) -> pd.DataFrame:
         """Return a summary DataFrame of pairwise results.
@@ -310,6 +313,74 @@ def _adjust(raw: Sequence[float], how: PostHoc) -> list[float]:
 
 
 # ------------------------------------------------------------------
+# Cautions: the test runs as chosen, with a note that it may not fit
+# ------------------------------------------------------------------
+
+# How many times larger the squared standard error of a comparison is than
+# the equal-SD test takes it to be, before XSTARS says so. With equal SDs
+# this is reached by chance in 0 to 9 % of tables (validation/simulations).
+SPREAD_RATIO = 2.0
+
+
+PAIRED_ADVICE = "choose Paired, or One experiment per row for a Western blot"
+
+
+def own_control_caution(
+    names: Sequence[str], arrays: Sequence[np.ndarray], advice: str = PAIRED_ADVICE
+) -> list[str]:
+    """Each row divided by its own control: one group is 1 (or 100) throughout.
+
+    That group then has no spread, and an unpaired t-test of three experiments
+    finds a difference where there is none about twice as often as it should.
+    Whole numbers are left alone when the constant is 1, as counts and scores
+    can be 1 throughout.
+    """
+    for name, values in zip(names, arrays, strict=True):
+        if len(values) < 2 or np.ptp(values) != 0 or values[0] not in (1.0, 100.0):
+            continue
+        others = np.concatenate([a for n, a in zip(names, arrays, strict=True) if n != name])
+        if np.ptp(others) == 0 or (values[0] == 1.0 and np.all(others == np.round(others))):
+            continue
+        return [
+            f"Every value of {name} is {values[0]:g}. If each row was divided by its own "
+            f"control, an unpaired test can find too many false differences: {advice}."
+        ]
+    return []
+
+
+def unequal_spread_caution(
+    names: list[str], arrays: Sequence[np.ndarray], control: str | None
+) -> list[str]:
+    """A small group that varies much more than the others, under an equal-SD test.
+
+    The test then uses too small an error for that group's comparisons. Groups
+    of equal size are left alone: there Welch's test gains little.
+    """
+    sizes = np.array([len(a) for a in arrays], dtype=float)
+    if sizes.min() < 2 or sizes.min() == sizes.max():
+        return []
+    variances = np.array([np.var(a, ddof=1) for a in arrays])
+    pooled = float(((sizes - 1) * variances).sum() / (sizes - 1).sum())
+    if not pooled > 0:
+        return []
+    errors = variances / sizes
+    worst, widest = 0.0, names[0]
+    for a, b in _comparison_set(names, control):
+        i, j = names.index(a), names.index(b)
+        ratio = (errors[i] + errors[j]) / (pooled * (1 / sizes[i] + 1 / sizes[j]))
+        if ratio > worst:
+            worst, widest = float(ratio), names[i if errors[i] > errors[j] else j]
+    if worst < SPREAD_RATIO or sizes[names.index(widest)] == sizes.max():
+        return []
+    welch = "Welch's t-test" if len(names) == 2 else "Welch's ANOVA"
+    return [
+        f"{widest} varies much more than the other groups and has fewer values, so "
+        f"the equal-SD test can find too many false differences. {welch} does not assume "
+        "equal SDs."
+    ]
+
+
+# ------------------------------------------------------------------
 # Engine
 # ------------------------------------------------------------------
 
@@ -398,6 +469,11 @@ class StatsEngine:
                 else f"{_omnibus_name(paired, StatsMethod.NONPARAMETRIC)} + Dunn"
             )
             notes.append(f"These values look like scores; {rank} usually fits them better.")
+        if not paired and method is not StatsMethod.WELCH and levels is None:
+            result.cautions += own_control_caution(names, arrays)
+        if not paired and method is StatsMethod.EQUAL_VARIANCE:
+            result.cautions += unequal_spread_caution(names, arrays, control)
+        notes += result.cautions
         self._assumptions(data, paired, result)
 
         if k == 2:

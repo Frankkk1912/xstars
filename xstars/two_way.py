@@ -58,6 +58,7 @@ from .stats_engine import (
     _fmt_df,
     _fmt_p,
     _stars,
+    own_control_caution,
 )
 
 __all__ = [
@@ -402,6 +403,7 @@ def _per_cluster(
     first: StatsResult | None = None
     matched_rows: set[int | None] = set()
     excluded = 0
+    cautions: list[str] = []
     for name, frame in frames:
         try:
             result = StatsEngine(cfg).analyze(frame)
@@ -410,6 +412,7 @@ def _per_cluster(
         first = first or result
         matched_rows.add(result.paired_rows)
         excluded += result.excluded_rows
+        cautions += [f"{name}: {text}" for text in result.cautions]
         within.append(ClusterComparisons(
             name, result.pairs, result.letters, result.method, result.summary,
         ))
@@ -448,6 +451,7 @@ def _per_cluster(
         paired_rows=matched_rows.pop() if len(matched_rows) == 1 else None,
         excluded_rows=excluded,
         log_ratios=first.log_ratios,
+        cautions=cautions,
     )
 
 
@@ -637,6 +641,12 @@ def _two_way(
         if cfg.data_type is DataType.AUTO and detects_ordinal(cfg.analysis_version)
         else None
     )
+    if levels is None:
+        result.cautions = own_control_caution(
+            series, [np.concatenate([row[j] for row in cells]) for j in range(n_series)],
+            advice=f"analyse each {factor} separately with Paired, or One experiment per "
+            "row for a Western blot",
+        )
     result.summary = _summary(result, grouped, cfg, label, levels)
     return result
 
@@ -752,7 +762,7 @@ def _summary(
     rows.append(["Normality of residuals (Shapiro-Wilk)",
                  _fmt_p(result.normality_pvalues["Residuals"])])
     rows.append([f"Equal variances ({result.variance_test})", _fmt_p(result.variance_p)])
-    notes = []
+    notes = list(result.cautions)
     if levels is not None:
         notes.append(
             f"These values look like scores ({levels.describe()}). Two-way ANOVA "

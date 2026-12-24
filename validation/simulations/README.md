@@ -15,12 +15,13 @@ export PYTHONPATH=.
 python validation/simulations/check.py 60
 python validation/simulations/released.py validation/simulations/released.csv
 python validation/simulations/designs.py validation/simulations/designs.csv
+python validation/simulations/spread_note.py validation/simulations/spread_note.csv
 python validation/simulations/wb.py validation/simulations/wb.csv
 python validation/simulations/data_check.py validation/simulations/data_check.csv
 ```
 
-`released.py` uses 200,000 tables per setting, `designs.py` and `wb.py`
-100,000 (standard error at most 0.16 percentage points), `data_check.py` 5,000.
+`released.py` uses 200,000 tables per setting, `designs.py`, `spread_note.py`
+and `wb.py` 100,000 (standard error at most 0.16 percentage points), `data_check.py` 5,000.
 
 ## Numbers quoted in the README and release notes
 
@@ -75,6 +76,34 @@ variances differ, the equal-SD test otherwise. All pairs, three groups:
 - The recipe does not remove that price at n = 3 (18.4 % against 19.9 %): three
   values are too few for the pre-tests to notice. With equal SDs it costs power.
 - With two groups of 3, Mann-Whitney can never give P < 0.05.
+
+## The note on unequal spread
+
+From 1.8.1 the equal-SD test comes with a note when group sizes differ and a
+smaller group varies much more than the others. It appears when a comparison's
+squared standard error is at least twice what the equal-SD test takes it to be
+(`SPREAD_RATIO`); P values play no part and the test is not changed. The first
+group has the changed SD; all pairs, nothing differs:
+
+| n | SD of the first group | noted | equal_sd | welch | Welch only where noted |
+| --- | --- | --- | --- | --- | --- |
+| 3 / 6 | ×1 | 1.3 % | 4.9 % | 5.1 % | 4.8 % |
+| 3 / 6 | ×3 | 36 % | 16.7 % | 6.8 % | 14.2 % |
+| 3 / 6 / 6 | ×1 | 6.6 % | 5.0 % | 5.7 % | 5.0 % |
+| 3 / 6 / 6 | ×3 | 68 % | 19.9 % | 6.9 % | 11.7 % |
+| 5 / 10 / 10 | ×3 | 78 % | 18.4 % | 5.1 % | 8.7 % |
+| 5 / 8 | ×3 | 0 % | 12.5 % | 5.6 % | 12.5 % |
+
+- With equal SDs the note is rare (0 to 8.9 % of tables) and heeding it leaves
+  false positives at about 5 %.
+- It helps but does not repair the test: it misses many tables, because a few
+  values show the spread poorly. Two groups less than twofold apart in size,
+  such as 5 and 8, never get it. When unequal SDs are expected, choose Welch
+  before the experiment.
+- Welch finds less. With 3 / 6 / 6 and equal SDs a 2 SD difference is found
+  69 % of the time by the equal-SD test and 50 % by Welch.
+- Groups of equal size get no note, although one SD three times the others
+  gives 8.7 to 10.5 % false positives at n = 3.
 
 ## Western blot repeats
 

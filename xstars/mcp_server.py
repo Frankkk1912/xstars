@@ -116,7 +116,7 @@ first. If you cannot tell what the rows are, ask the user before analysing.
 - Analyse all groups of one experiment in one `analyze` call. Never split them into several \
 two-group calls: that is repeated t-testing without correction.
 - Leave `stats_method` and `posthoc` on auto unless the user planned a different test before seeing \
-the data. Never switch tests after seeing P values. A test you set is marked "User" in the result.
+the data, or a warning about the spread of the groups names one. Never switch tests after seeing P values. A test you set is marked "User" in the result.
 - Paired data (same animal, same batch or same experiment day across groups) needs `paired: true`; \
 ask the user when the design is unclear. For a Western blot whose rows are \
 independent experiments set `preset_wb_matched: true` instead.
@@ -484,11 +484,24 @@ def _stats_payload(analysis: api.Analysis) -> dict[str, Any]:
     return payload
 
 
+# What the cautions of xstars.stats_engine are called in `settings`. They look at
+# the design and the spread, not at P values, so acting on one is not picking a test
+# by its result.
+_CAUTION_SETTINGS = (
+    "The warning about the design or the spread depends on the design and the spread of the data, not on the "
+    "P values. Check the design with the user where it is unclear. In `settings`: `paired: true` "
+    "is Paired, `preset: \"wb\"` with `preset_wb_matched: true` is One experiment per row "
+    "(ratios already divided by their own control can be used as they are), and "
+    "`stats_method: \"welch\"` is Welch's test. Say in the report which one was used and why."
+)
+
+
 def _warnings(result: api.Result, options: dict[str, Any], findings: list[Any],
               reference: str) -> tuple[list[str], list[str]]:
     warnings: list[str] = []
     notes: list[str] = []
     first = result.analyses[0]
+    advice = False
     for analysis in result.analyses:
         label = f"{analysis.name}: " if analysis.name else ""
         stats = analysis.stats
@@ -496,11 +509,17 @@ def _warnings(result: api.Result, options: dict[str, Any], findings: list[Any],
             auto = f" Auto would run {stats.auto_method}." if stats.auto_method != stats.method else ""
             warnings.append(
                 f"{label}The test was set by hand ({stats.method}), not chosen by Auto.{auto} "
-                "Only keep it if it was planned before the data were seen."
+                "Only keep it if it was planned before the data were seen, or if a warning about "
+                "the spread of the groups led to it."
             )
         if stats.excluded_rows:
             warnings.append(f"{label}{stats.excluded_rows} paired row(s) with a missing value "
                             "were left out.")
+        warnings += [f"{label}{text}" for text in stats.cautions]
+        if stats.cautions:
+            advice = True
+    if advice:
+        notes.append(_CAUTION_SETTINGS)
     for finding in findings:
         if getattr(finding, "level", "warning") == "warning":
             warnings.append(

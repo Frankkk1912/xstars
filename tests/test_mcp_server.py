@@ -233,6 +233,25 @@ def test_hand_picked_test_is_flagged():
     assert any("set by hand" in warning for warning in data["warnings"])
 
 
+def test_ratios_to_an_own_control_come_back_as_a_warning():
+    table = [["Control", "Drug"], [1, 1.9], [1, 1.4], [1, 2.3]]
+    data = ok("analyze", {"table": table, "figure": False})
+    assert any("Every value of Control is 1." in warning for warning in data["warnings"])
+    assert any("preset_wb_matched: true" in note for note in data["notes"])
+    data = ok("analyze", {"table": table, "preset": "wb", "figure": False,
+                          "settings": {"preset_wb_matched": True}})
+    assert not any("Every value" in warning for warning in data["warnings"])
+    assert not any("stats_method" in note for note in data["notes"])
+
+
+def test_small_noisy_group_comes_back_as_a_warning():
+    table = [["Control", "Low", "High"], [10.1, 11.0, 9.0], [9.2, 10.2, 14.5], [10.8, 11.6, 12.0],
+             [9.7, 10.4, None], [10.5, 11.1, None], [9.9, 10.8, None]]
+    data = ok("analyze", {"table": table, "figure": False})
+    assert any(warning.startswith("High varies much more") for warning in data["warnings"])
+    assert any('stats_method: "welch"' in note for note in data["notes"])
+
+
 def test_too_few_values_is_a_clear_error():
     result = call("analyze", {"table": [["A", "B"], [1, 2], [1.2, 2.5]], "figure": False})
     assert result.is_error
