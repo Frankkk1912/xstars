@@ -133,6 +133,18 @@ def test_round_trip_preserves_dataframe_config_stats_and_checksum(
     assert "pickle" not in artifact_path.read_text(encoding="utf-8").lower()
 
 
+def test_cautions_are_saved_with_the_figure(tmp_path, identity, frame, stats_result):
+    stats_result.cautions = ["Every value of Control is 1."]
+    save_artifact(build_payload(identity, frame, PrismConfig(), stats_result), tmp_path)
+    assert load_artifact(identity, tmp_path).stats_result.cautions == stats_result.cautions
+
+    # Figures saved before 1.8.1 have no such field
+    _, document = _saved_document(tmp_path, identity)
+    del document["stats_result"]["cautions"]
+    _rewrite_document(tmp_path, identity, document)
+    assert load_artifact(identity, tmp_path).stats_result.cautions == []
+
+
 def test_artifact_round_trip_preserves_qpcr_error_space(tmp_path, identity, frame):
     config = PrismConfig(
         experiment_preset=ExperimentPreset.QPCR,

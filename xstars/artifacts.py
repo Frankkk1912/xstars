@@ -711,6 +711,7 @@ def _stats_to_dict(stats_result: StatsResult | None) -> dict[str, Any] | None:
         "auto_reason": stats_result.auto_reason,
         "letters": dict(stats_result.letters),
         "log_ratios": stats_result.log_ratios,
+        "cautions": list(stats_result.cautions),
         "grouped": None if stats_result.grouped is None else stats_result.grouped.to_dict(),
     }
 
