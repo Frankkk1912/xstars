@@ -4,3 +4,4 @@
 .md-typeset .md-button { margin: .2rem .4rem .2rem 0; }
 .xs-shot { display: block; margin: 1.6rem auto; border-radius: .5rem; box-shadow: 0 6px 24px rgba(0,0,0,.12); }
 .md-typeset .grid.cards .lg { font-size: 1.6em; vertical-align: middle; }
+.md-typeset figure figcaption { max-width: 40rem; text-align: left; font-style: normal; }
