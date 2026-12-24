@@ -203,7 +203,7 @@
 - 先选 BSA 标准品，再选样本 OD：XSTARS 拟合曲线、反算每个样本，并给出上样表：每个样本取多少 µL 蛋白液、上样缓冲液、可选的还原剂和稀释液，让每个样本的蛋白量一致
 - 可以按终浓度定量（例如 100 µL 里 2 µg/µL），也可以按每孔蛋白量（例如 15 µL 里 30 µg）；标准品单位 mg/mL 或 µg/mL；缓冲液倍数（5×、4×、6×）和稀释液（PBS、RIPA、水）都可以设
 - 达不到目标浓度的样本会标出来，并给出它最高能做到的浓度；勾一个开关就能把所有样本统一到最稀样本能达到的浓度
-- 每个课题组的习惯可以存成**方案文件**（`.xstars-protocol.json`，只有设置，没有数据），在 BCA 窗口的下拉框里选；点 Edit… 可以改设置，只用这一次，或者存成新方案。编辑、导入、导出、复制和删除在 **Tools → Protocols**。结果里写明用的是哪个方案和它的短校验码，别人能复现同样的计算（[格式说明](docs/contract/protocol-file.md)）
+- 每个课题组的习惯可以存成**方案文件**（`.xstars-protocol.json`，只有设置，没有数据），在 BCA 窗口的下拉框里选；点 Edit… 可以改设置，只用这一次，或者存成新方案。编辑、导入、导出、复制和删除在 **Tools → Protocols**；大家分享的方案放在 [xstars-community](https://github.com/Frankkk1912/xstars-community)。结果里写明用的是哪个方案和它的短校验码，别人能复现同样的计算（[格式说明](docs/contract/protocol-file.md)）
 
 🧫 **更多预设**（Experiment Presets → More，1.8 起）
 

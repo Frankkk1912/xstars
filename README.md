@@ -202,7 +202,7 @@ Built-in workflows for common lab assays — no manual calculation needed:
 - Select the BSA standards, then the sample ODs: XSTARS fits the curve, back-calculates every sample and writes a loading table: how many µL of each sample, loading buffer, an optional reducing agent and diluent to mix so that every sample carries the same protein
 - Load to a final concentration in a set volume (for example 2 µg/µL in 100 µL) or a mass per lane (for example 30 µg in 15 µL); standards in mg/mL or µg/mL; any buffer strength (5×, 4×, 6×) and diluent (PBS, RIPA, water)
 - Samples too dilute to reach the target are flagged with the highest concentration they allow; one switch brings every sample to what the most dilute one allows
-- A lab's habits are a **protocol file** (`.xstars-protocol.json`, settings only, no data): pick one from the list in the BCA window, or change its settings with Edit… for one run or as a new protocol. **Tools → Protocols** edits, imports, exports, copies and deletes them. Results name the protocol and its short code so others can repeat the calculation ([format](docs/contract/protocol-file.md))
+- A lab's habits are a **protocol file** (`.xstars-protocol.json`, settings only, no data): pick one from the list in the BCA window, or change its settings with Edit… for one run or as a new protocol. **Tools → Protocols** edits, imports, exports, copies and deletes them; [xstars-community](https://github.com/Frankkk1912/xstars-community) collects the ones users share. Results name the protocol and its short code so others can repeat the calculation ([format](docs/contract/protocol-file.md))
 
 🧫 **More presets** (Experiment Presets → More, from 1.8)
 
