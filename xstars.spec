@@ -105,6 +105,7 @@ a = Analysis(
         "xstars.artifacts",
         "xstars.verify",
         "xstars.error_log",
+        "xstars.store_setup",
         "xstars.wps_service",
         "xstars.application",
         "xstars.application.analysis",
