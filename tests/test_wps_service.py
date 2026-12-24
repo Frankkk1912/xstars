@@ -772,7 +772,8 @@ def test_transform_dialog_preconfigures_labeled_reference_mode():
     observed = {}
     dialog = mock.Mock()
 
-    def make_dialog(_groups, _sizes, *, base_config):
+    def make_dialog(_groups, _sizes, *, base_config, table=None):
+        observed["table"] = table
         observed["config"] = base_config
         dialog.show.return_value = base_config
         return dialog

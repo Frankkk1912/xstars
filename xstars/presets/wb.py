@@ -27,7 +27,7 @@ class WBOptions(PresetOptions):
     """Options specific to Western Blot analysis."""
     has_reference: bool = False
     reference_protein: str = ""  # for labeled mode: which protein is the reference
-    # Paired data (each row one experiment, from 1.8): divide each row by its
+    # One experiment per row, from 1.8: divide each row by its
     # own control, so the control is 1 in every experiment. Otherwise every
     # row is divided by the mean of the control column.
     each_row: bool = False

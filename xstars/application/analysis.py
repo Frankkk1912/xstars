@@ -26,7 +26,7 @@ from ..config import (
     ViabilityReadout,
     WBNormalize,
     keeps_zero_standards,
-    ratio_tests,
+    matched_wb_rows,
 )
 from ..control import is_control_name
 from ..data_handler import DataHandler
@@ -52,6 +52,9 @@ from ..presets.reference import is_reference_name, resolve_reference
 from ..presets.wb import WBOptions
 from ..stats_engine import StatsEngine, StatsResult
 from ..two_way import analyze_grouped, grouped_frame, with_swap
+from ..tools.reshape import LONG_TO_WIDE, ReshapeChoice
+from ..tools.reshape import reshape as reshape_table
+from ..tools.reshape import title as reshape_title
 from ..tools.standard_curve import (
     BackCalculation,
     CurveFitResult,
@@ -62,6 +65,7 @@ from ..tools.standard_curve import (
 from .contracts import (
     ContractError,
     ErrorCode,
+    MAX_SELECTION_ROWS,
     ImageWriteback,
     SelectionPayload,
     TableWriteback,
@@ -332,14 +336,9 @@ def fill_preset_groups(config: PrismConfig, groups: list[str]) -> None:
 def wb_each_row(config: PrismConfig) -> bool:
     """Whether WB fold changes divide each row by its own control.
 
-    From 1.8, for paired data (each row one experiment) unless the user
-    chose the mean of the controls.
+    With one experiment per row, unless the user chose the mean of the controls.
     """
-    return (
-        config.paired
-        and ratio_tests(config.analysis_version)
-        and config.preset_wb_normalize is WBNormalize.EACH_ROW
-    )
+    return matched_wb_rows(config) and config.preset_wb_normalize is WBNormalize.EACH_ROW
 
 
 def build_preset_options(
@@ -526,6 +525,41 @@ def _fit_table(preset: BasePreset | None, config: PrismConfig) -> list[list[Any]
         ["Blank", config.preset_blank_group or "none"],
     ]
     return rows
+
+
+def dose_response_fit(preset: BasePreset | None, config: PrismConfig) -> dict[str, Any] | None:
+    """The CCK-8 fit as plain numbers, the ones ``_fit_table`` writes to the sheet.
+
+    None unless a curve or an IC50 was asked for. ``ic50`` is None when the
+    tested doses do not reach 50 %; ``ic50_text`` then says on which side it
+    lies (``">30"``), or is empty.
+    """
+    if not isinstance(preset, CCK8Preset):
+        return None
+    result = cast(Any, preset).last_result
+    if result is None or result.fit_params is None:
+        return None
+    params = result.fit_params
+    fit: dict[str, Any] = {
+        "ic50": result.ic50,
+        "ic50_text": result.ic50_text,
+        "ic50_95ci": result.ic50_95ci,
+        "unit": result.doses.unit,
+        "method": params["method"],
+        "r_squared": result.r_squared,
+    }
+    if params["method"] == "three_pl":
+        bottom, top = params["bottom"], params["top"]
+        if config.preset_readout is ViabilityReadout.INHIBITION:
+            bottom, top = 100.0 - top, 100.0 - bottom
+        fit |= {
+            "relative_ic50": result.midpoint,
+            "relative_ic50_95ci": result.midpoint_95ci,
+            "bottom": bottom,
+            "top": top,
+            "hill": params["hill"],
+        }
+    return fit
 
 
 def transform_dataframe(
@@ -1450,6 +1484,41 @@ def _with_range_note(exc: ValueError, preset: ELISAPreset) -> str:
     return f"{exc} {calculation.note().capitalize()}."
 
 
+def reshape_selection(
+    payload: SelectionPayload,
+    choice: ReshapeChoice,
+    *,
+    output_start_cell: str,
+) -> TransformResult:
+    """Long ↔ wide (Transform Data, from 1.8): the reshaped table under a title.
+
+    Long tables can be longer than one writeback table allows, so the rows go
+    out in pieces that sit one under another.
+    """
+    table = reshape_table(payload.values, choice)
+    row, column = parse_cell(output_start_cell)
+    tables = [TableWriteback(start_cell=cell_to_a1(row, column), values=[[reshape_title(choice)]])]
+    step = MAX_SELECTION_ROWS
+    for first in range(0, len(table), step):
+        tables.append(
+            TableWriteback(
+                start_cell=cell_to_a1(row + 1 + first, column),
+                values=table[first:first + step],
+            )
+        )
+    shape = "wide" if choice.mode == LONG_TO_WIDE else "long"
+    return TransformResult(
+        transformed_data=pd.DataFrame(table[1:], columns=pd.Index(table[0], dtype=object)),
+        writeback_plan=WritebackPlan(
+            tables=tables,
+            status_message=(
+                f"XSTARS: Transform data — {shape} table written "
+                f"({len(table) - 1} rows × {len(table[0])} columns)"
+            ),
+        ),
+    )
+
+
 def transform_selection(
     payload: SelectionPayload,
     config: PrismConfig,
@@ -1522,7 +1591,7 @@ def transform_selection(
             writeback_plan=WritebackPlan(
                 tables=tables,
                 status_message=(
-                    f"XSTARS: Transform only — {len(normalized_targets)} target(s) processed"
+                    f"XSTARS: Transform data — {len(normalized_targets)} target(s) processed"
                 ),
             ),
         )
@@ -1563,6 +1632,6 @@ def transform_selection(
         transformed_data=transformed,
         writeback_plan=WritebackPlan(
             tables=tables,
-            status_message=f"XSTARS: Transform only — data written{suffix}",
+            status_message=f"XSTARS: Transform data — data written{suffix}",
         ),
     )

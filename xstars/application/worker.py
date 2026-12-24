@@ -48,6 +48,7 @@ from .analysis import (
     first_column_as_labels,
     guess_preset_control,
     prepare_elisa_standard,
+    reshape_selection,
     split_selection_labels,
     standard_curve_selection,
     transform_selection,
@@ -322,7 +323,14 @@ def _transform_dialog(
     selection: SelectionPayload, base_config: PrismConfig
 ) -> tuple[PrismConfig, TransformOptions]:
     _require_main_thread_dialog()
-    labels, frame = split_selection_labels(selection)
+    try:
+        labels, frame = split_selection_labels(selection)
+    except (TypeError, ValueError):
+        # Only a reshape can read it (two columns with one name, say); the
+        # presets report the problem if they are chosen.
+        import pandas as pd
+
+        labels, frame = None, pd.DataFrame()
     from ..ui_dialog import TransformOnlyDialog
 
     groups = DataHandler.group_names(frame)
@@ -335,10 +343,14 @@ def _transform_dialog(
         groups,
         DataHandler.group_sizes(frame),
         base_config=base_config,
+        table=selection.values,
     ).show()
     if chosen is None:
         raise WorkerCancelled("transform dialog cancelled")
-    return chosen, TransformOptions(bool(getattr(chosen, "_include_stats", False)))
+    return chosen, TransformOptions(
+        bool(getattr(chosen, "_include_stats", False)),
+        reshape=getattr(chosen, "_reshape", None),
+    )
 
 
 def _bca_dialog(selection: SelectionPayload, _config: PrismConfig) -> tuple[Any, bool, Any]:
@@ -921,6 +933,11 @@ def execute_request(
         config.export_path = str(artifact_path)
         config.export_format = "png"
     output_start = _output_start_cell(selection)
+    if command is Command.TRANSFORM_ONLY and transform_options.reshape is not None:
+        reshaped = reshape_selection(
+            selection, transform_options.reshape, output_start_cell=output_start
+        )
+        return _success(command, reshaped.writeback_plan)
     if command is Command.TRANSFORM_ONLY:
         config.export_path = ""
         transformed = transform_selection(

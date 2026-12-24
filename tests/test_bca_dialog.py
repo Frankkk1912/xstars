@@ -290,6 +290,58 @@ def test_duplicate_gets_a_free_name(manager):
     assert manager.selected().code() == protocol_file.builtin()[0].code()
 
 
+def test_edit_changes_a_saved_protocol_in_place(manager):
+    _select(manager, "Lab 3")
+    manager.buttons["Edit…"].invoke()
+    editor = manager._editor
+    assert list(editor.buttons) == ["Save", "Save as new protocol…", "Cancel"]
+    editor.form._vars["final_concentration"].set("2.5")
+    editor.buttons["Save"].invoke()
+    kept, = protocol_file.saved()
+    assert (kept.name, kept.author, kept.settings.final_concentration) == ("Lab 3", "Lab 3", 2.5)
+    assert kept.settings.fit_method == "linear"
+    assert manager.selected().name == "Lab 3" and "2.5" in manager._details.get("1.0", "end")
+    assert not editor.window.winfo_exists()
+
+
+def test_edit_never_changes_the_built_in(manager):
+    _select(manager, BUILTIN)
+    manager._on_edit()
+    editor = manager._editor
+    assert list(editor.buttons) == ["Save as new protocol…", "Cancel"]
+    assert "stays as it is" in editor._status.cget("text")
+    editor._saved(_protocol("Mine", total_volume=60))
+    assert manager.selected().name == "Mine"
+    assert protocol_file.available()[0].settings == LoadingProtocol()
+
+
+def test_edit_refuses_a_wrong_number_and_cancel_changes_nothing(manager, messages):
+    _select(manager, "Lab 3")
+    manager._on_edit()
+    editor = manager._editor
+    editor.form._vars["final_concentration"].set("abc")
+    editor.buttons["Save"].invoke()
+    assert messages[-1][0] == "showerror" and editor.window.winfo_exists()
+    editor.buttons["Cancel"].invoke()
+    assert protocol_file.saved()[0].settings.final_concentration == 1.5
+
+
+def test_the_bca_window_follows_edits_made_in_the_manager(dialog):
+    dialog._on_manage()
+    dialog._manager._on_edit()
+    dialog._manager._editor.form._vars["final_concentration"].set("2.5")
+    dialog._manager._editor.buttons["Save"].invoke()
+    dialog._manager._on_done()
+    assert dialog.current().name == "Lab 3"
+    assert dialog.current().settings.final_concentration == 2.5
+    dialog._on_manage()
+    _select(dialog._manager, BUILTIN)
+    dialog._manager._on_edit()
+    dialog._manager._editor._saved(_protocol("Mine"))
+    dialog._manager._on_done()
+    assert dialog._protocol_var.get() == "Mine"  # made to be used, like an import
+
+
 def test_delete_asks_first(manager, messages):
     _select(manager, "Lab 3")
     messages.answer = False

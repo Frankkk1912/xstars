@@ -20,7 +20,9 @@ agent asks when it cannot tell. The XSTARS add-in is not needed for either.
 
 ## Install
 
-Three ways. All need the XSTARS version that adds Excel mode or a newer one.
+The server comes with XSTARS 1.8.0 (from files or pasted rows). Excel mode,
+`xstars mcp install` and the copy in the Excel installers come with the
+release after it. Three ways:
 
 **1. Ask your agent.** For agents that can run commands on your computer
 (Claude Code, Cursor, Codex and others). Paste this:
@@ -158,7 +160,9 @@ results) plus a PNG preview of each figure. The main fields:
   `significance`), `groups[]` (`n`, `mean`, `sd`, `sem`), `summary`,
   `processed_data`, `methods_text`, `figure_legend`
 - `figures[]` with the saved `path`s, `data_check[]`, `settings_used`,
-  `standard_curve` (ELISA)
+  `standard_curve` (ELISA), `dose_response` (CCK-8 with `preset_fit_ic50` or a
+  dose curve: `ic50`, `ic50_text` such as `>30` when 50 % is not reached,
+  `ic50_95ci`, `unit`, `method`, `r_squared` and the curve's parameters)
 
 A labeled WB or qPCR table gives one analysis and one figure per target;
 saved files get `_<target>` added to the name.

@@ -110,6 +110,7 @@ a = Analysis(
         "xstars.styles",
         "xstars.ui_dialog",
         "xstars.artifacts",
+        "xstars.verify",
         "xstars.error_log",
         "xstars.mcp_server",
         "xstars.mcp_excel",

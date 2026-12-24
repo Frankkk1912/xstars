@@ -41,12 +41,14 @@ from .config import (
     PrismConfig,
     StatsMethod,
     detects_ordinal,
+    matched_wb_rows,
     posthoc_choices,
 )
 from .control import find_control_group
 from .data_type import Levels, ordinal_levels
 from .letters import compact_letters, means_order
 from .stats_engine import (
+    LOG_SCALE_NOTE,
     PairResult,
     StatsEngine,
     StatsResult,
@@ -398,12 +400,16 @@ def _per_cluster(
     factor, series_factor = factors
     within = []
     first: StatsResult | None = None
+    matched_rows: set[int | None] = set()
+    excluded = 0
     for name, frame in frames:
         try:
             result = StatsEngine(cfg).analyze(frame)
         except ValueError as exc:
             raise ValueError(f"{name}: {exc}") from exc
         first = first or result
+        matched_rows.add(result.paired_rows)
+        excluded += result.excluded_rows
         within.append(ClusterComparisons(
             name, result.pairs, result.letters, result.method, result.summary,
         ))
@@ -423,16 +429,25 @@ def _per_cluster(
             f"Within each {factor}, groups that share a letter are not significantly "
             f"different (P < {_fmt_alpha(cfg.alpha)})."
         )
+    design = ""
+    summary = [["Test", f"{method}, in each {factor} separately"]]
+    if first.log_ratios:
+        design = ", one experiment per row, log ratios"
+        summary.append(["Scale", LOG_SCALE_NOTE])
     return StatsResult(
-        decision_path=f"{first.selection}: {len(frames)} clusters, each on its own → {method}",
+        decision_path=(f"{first.selection}: {len(frames)} clusters, each on its own{design} "
+                       f"→ {method}"),
         normality_test=first.normality_test,
         selection=first.selection,
         method=method,
         auto_method=first.auto_method,
         control_group=first.control_group,
-        summary=[["Test", f"{method}, in each {factor} separately"],
-                 *(["Note", note] for note in notes)],
+        summary=[*summary, *(["Note", note] for note in notes)],
         grouped=grouped,
+        # One number only when every cluster used as many rows
+        paired_rows=matched_rows.pop() if len(matched_rows) == 1 else None,
+        excluded_rows=excluded,
+        log_ratios=first.log_ratios,
     )
 
 
@@ -441,6 +456,11 @@ def _two_way(
     cfg: PrismConfig,
 ) -> StatsResult:
     factor, series_factor = factors
+    if matched_wb_rows(cfg):
+        raise ValueError(
+            "Two-way ANOVA here is not for one experiment per row. Set Statistics "
+            "to Each cluster separately."
+        )
     if cfg.paired:
         raise ValueError(
             "Two-way ANOVA here is for unpaired data; repeated measures are not "

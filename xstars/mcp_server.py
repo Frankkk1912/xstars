@@ -88,7 +88,8 @@ STATISTICS_OPTIONS = (
 PRESET_OPTIONS = (
     "preset_control_group", "preset_has_reference", "preset_reference_protein",
     "preset_reference_gene", "preset_input_format", "preset_blank_group", "preset_readout",
-    "preset_dose_figure", "preset_fit_ic50", "preset_elisa_fit_method", "preset_wb_normalize",
+    "preset_dose_figure", "preset_fit_ic50", "preset_elisa_fit_method", "preset_wb_matched",
+    "preset_wb_normalize",
     "preset_max_group", "preset_count_readout",
 )
 # Recorded by the server from the file it reads; an agent does not set them.
@@ -146,7 +147,8 @@ two-group calls: that is repeated t-testing without correction.
 - Leave `stats_method` and `posthoc` on auto unless the user planned a different test before seeing \
 the data. Never switch tests after seeing P values. A test you set is marked "User" in the result.
 - Paired data (same animal, same batch or same experiment day across groups) needs `paired: true`; \
-ask the user when the design is unclear.
+ask the user when the design is unclear. For a Western blot whose rows are \
+independent experiments set `preset_wb_matched: true` instead.
 - Report what the result says: the test name, the exact P values, n per group and any warnings. \
 Pass on every warning to the user; do not hide them.
 - Use the Methods paragraph and legend line as given, or keep their facts if you reword them.
@@ -524,6 +526,7 @@ def _stats_payload(analysis: api.Analysis) -> dict[str, Any]:
         payload["auto_would_run"] = stats.auto_method
     if stats.paired_rows:
         payload["paired_rows"] = stats.paired_rows
+    if stats.paired_rows or stats.excluded_rows:  # clusters may keep different numbers
         payload["excluded_rows"] = stats.excluded_rows
     if grouped is not None:
         # A comparison belongs to a cluster, so `comparisons` stays empty.
@@ -631,10 +634,12 @@ _PRESETS = {
                  "of rows per protein with the reference protein (loading control) last, and "
                  "replicate k of every protein on the k-th row of its block. Each target is "
                  "divided by the reference in the matching row, then by the control mean. "
-                 "With paired true (each row one experiment, e.g. one membrane each) every row "
-                 "is divided by its own control instead (preset_wb_normalize each_row, or "
-                 "control_mean) and the tests run on log ratios paired by row (ratio paired "
-                 "t-test, repeated-measures ANOVA on logs). "
+                 "When each row is one independent experiment (a membrane, or one pass of "
+                 "the lanes on it; the reference may be on another membrane), set "
+                 "preset_wb_matched true: every row is divided by its own control instead "
+                 "(preset_wb_normalize each_row, or control_mean) and the tests run on log "
+                 "ratios matched by row (ratio paired t-test, repeated-measures ANOVA on "
+                 "logs). paired is not needed for that. "
                  "Without a name column the table is plain intensities per group.",
         "example": [["Label", "Control", "siRNA"], ["p-AKT", 15230.5, 8120.25],
                     ["p-AKT", 14810.0, 7905.5], ["p-AKT", 15502.25, 8344.0],
@@ -721,6 +726,7 @@ _OPTION_HELP: dict[str, Any] = {
     "preset_control_group": "the control group of a preset; guessed from names when empty",
     "preset_has_reference": "WB: divide targets by a reference protein",
     "preset_reference_protein": "WB labeled: which protein is the reference (default: last)",
+    "preset_wb_matched": "WB: true when each row is one independent experiment, false when the replicates are independent samples",
     "preset_wb_normalize": _choices(WBNormalize),
     "preset_reference_gene": "qPCR labeled: which gene is the reference (default: last)",
     "preset_input_format": ["raw_ct", "delta_ct"],
@@ -729,7 +735,7 @@ _OPTION_HELP: dict[str, Any] = {
     "preset_count_readout": _choices(CountReadout),
     "preset_readout": _choices(ViabilityReadout),
     "preset_dose_figure": _choices(DoseFigure),
-    "preset_fit_ic50": "CCK-8: report IC50",
+    "preset_fit_ic50": "CCK-8: report IC50 (in `dose_response`; needs doses as column headers)",
     "preset_elisa_fit_method": ["auto", "four_pl", "three_pl", "linear", "log_linear_reg",
                                 "interpolation"],
     "chart_type": _choices(ChartType),
@@ -794,7 +800,8 @@ def _report(result: api.Result, rows: list[list[Any]], options: dict[str, Any],
     for analysis in result.analyses:
         payload = _stats_payload(analysis)
         payload["methods_text"] = methods_paragraph(analysis, reference=reference,
-                                                    standard_curve=result.standard_curve)
+                                                    standard_curve=result.standard_curve,
+                                                    dose_response=result.dose_response)
         payload["figure_legend"] = significance_legend(analysis.settings)
         analyses.append(payload)
 
@@ -841,6 +848,8 @@ def _report(result: api.Result, rows: list[list[Any]], options: dict[str, Any],
         payload["standard_curve"] = {"method": fit.method, "equation": fit.equation_str,
                                      "r_squared": fit.r_squared, "params": fit.params,
                                      "concentration_range": list(fit.conc_range)}
+    if result.dose_response is not None:
+        payload["dose_response"] = result.dose_response
     payload.update(extra or {})
     return _result(payload, images)
 
@@ -870,9 +879,10 @@ def analyze(
 
     Returns the test and why it was chosen, every comparison with its P value, n/mean/SD/SEM per
     group, the processed data, a Methods paragraph, a legend line, warnings and an `analysis_id`
-    for `redraw`. With `figure` the figure is shown to you; with `figure_path` it is also saved
-    (PNG, SVG, PDF, TIFF or JPEG) with the data fingerprint and source recorded in the file. A
-    labeled table gives one analysis and one figure per target (file name gets _<target>).
+    for `redraw`. CCK-8 with an IC50 or a dose curve adds `dose_response` (IC50, 95 % CI, fit).
+    With `figure` the figure is shown to you; with `figure_path` it is also saved (PNG, SVG, PDF,
+    TIFF or JPEG) with the data fingerprint and source recorded in the file. A labeled table
+    gives one analysis and one figure per target (file name gets _<target>).
     """
     options = dict(settings or {})
     for name in SOURCE_OPTIONS:

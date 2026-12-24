@@ -18,7 +18,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "XSTARS_Templates.xlsx"
-VERSION = "1.7.0"
+VERSION = "1.8.0"
 REPO_URL = "https://github.com/Frankkk1912/xstars"
 # Columns from one example to the next, so results do not run into each other.
 BLOCK_COLUMNS = 9
@@ -36,7 +36,8 @@ class Block:
     rows: list[list]
     column: int = 0  # first column (1 = A), set by build()
     new: bool = False
-    # (label, method) StatsEngine should report for the table as it stands,
+    preset: str | None = None  # the preset ``expected`` runs with, as xstars.api names it
+    # (settings, method) XSTARS should report for the table as it stands,
     # with the config fields given; see tests/test_templates.py
     expected: list[tuple[dict, str]] = field(default_factory=list)
     # Data Check finding kinds the text promises (None = not a Data Check example)
@@ -49,6 +50,7 @@ class Sheet:
     intro: str
     blocks: list[Block]
     new: bool = False
+    link: tuple[str, str] | None = None  # (text, address) to read more, on row 3
 
 
 def _columns(table: dict[str, list]) -> tuple[list[str], list[list]]:
@@ -86,6 +88,66 @@ QPCR_LABELED = [
     ["GAPDH", 18.0, 18.1, 18.0],
     ["GAPDH", 18.2, 17.9, 18.3],
     ["GAPDH", 17.8, 18.0, 17.9],
+]
+LETTERS_ROWS = [
+    [12.9, 16.0, 12.6, 18.5, 14.1],
+    [13.2, 15.0, 16.2, 18.9, 13.7],
+    [12.2, 13.4, 14.1, 18.9, 12.7],
+    [13.1, 15.6, 16.5, 18.6, 14.4],
+    [11.2, 13.7, 15.0, 18.9, 11.8],
+]
+# Day × dose, 4 wells per cell (synthetic)
+TWO_WAY_ROWS = [
+    ["Day 1", 0.95, 0.91, 1.38],
+    ["Day 1", 0.87, 1.29, 1.41],
+    ["Day 1", 0.96, 1.12, 1.49],
+    ["Day 1", 1.34, 0.94, 1.43],
+    ["Day 3", 1.11, 1.47, 2.33],
+    ["Day 3", 1.11, 1.63, 2.14],
+    ["Day 3", 1.05, 1.55, 2.2],
+    ["Day 3", 1.05, 1.41, 2.22],
+    ["Day 7", 1.12, 2.09, 2.9],
+    ["Day 7", 1.18, 2.02, 2.98],
+    ["Day 7", 1.08, 2.11, 2.88],
+    ["Day 7", 1.21, 2.19, 2.9],
+]
+TWO_COLUMN_ROWS = [
+    ["Liver", 3.97, 2.76],
+    ["Liver", 4.26, 1.86],
+    ["Liver", 4.1, 2.17],
+    ["Liver", 4.32, 2.13],
+    ["Liver", 3.88, 2.6],
+    ["Kidney", 2.6, 2.58],
+    ["Kidney", 3.04, 2.85],
+    ["Kidney", 3.16, 3.0],
+    ["Kidney", 3.5, 2.54],
+    ["Kidney", 4.1, 3.18],
+    ["Heart", 2.37, 1.53],
+    ["Heart", 2.46, 1.03],
+    ["Heart", 2.72, 1.37],
+    ["Heart", 2.44, 1.37],
+    ["Heart", 2.42, 1.71],
+]
+# Three membranes that transferred very differently (synthetic)
+WB_PAIRED = [
+    ["Target", 12400, 20900, 8900, 18800],
+    ["Target", 13100, 22000, 8100, 19700],
+    ["Target", 11000, 19900, 7000, 17000],
+    ["GAPDH", 41200, 40100, 42600, 41800],
+    ["GAPDH", 23800, 24500, 23100, 24900],
+    ["GAPDH", 52400, 50900, 53800, 51600],
+]
+# Long tables for Transform Data (1.8, synthetic)
+LONG_TWO_FACTOR = (
+    ["Day", "Genotype", "Value"],
+    [["Day 1", "WT", 1.02], ["Day 1", "WT", 0.95], ["Day 1", "WT", 1.08],
+     ["Day 1", "KO", 0.71], ["Day 1", "KO", 0.78], ["Day 1", "KO", 0.66],
+     ["Day 3", "WT", 1.86], ["Day 3", "WT", 1.95], ["Day 3", "WT", 1.79],
+     ["Day 3", "KO", 1.12], ["Day 3", "KO", 1.05], ["Day 3", "KO", 1.21]],
+)
+LONG_PAIRED = [
+    ["M1", "Pre", 24.1], ["M2", "Pre", 22.8], ["M3", "Pre", 25.3], ["M4", "Pre", 23.6],
+    ["M1", "Post", 21.9], ["M2", "Post", 21.2], ["M3", "Post", 23.0], ["M4", "Post", 21.7],
 ]
 ELISA_STANDARDS = (
     [0, 15.6, 31.2, 62.5, 125, 250, 500, 1000],
@@ -174,11 +236,80 @@ def _sheets() -> list[Sheet]:
         expected=[({}, "Unpaired t-test"),
                   ({"stats_method": "welch"}, "Welch's t-test")],
     )
+    letters = Block(
+        "Letters (a, b, ab) instead of brackets",
+        [
+            "Five groups give ten comparisons: too many brackets.",
+            "Statistics → Annotation Format → Letters → OK.",
+            "Groups that share a letter do not differ (P > 0.05). T4",
+            "is bc: not different from T1 and T2, nor from Control.",
+            "Letters compare all pairs (Tukey) and add no test of",
+            "their own: they show the same P values as the brackets.",
+        ],
+        ["Control", "T1", "T2", "T3", "T4"],
+        LETTERS_ROWS,
+        new=True,
+        expected=[({"annotation_format": "letters"}, "One-way ANOVA + Tukey")],
+    )
     sheets.append(Sheet(
         "Statistics",
         "The Statistics tab of Run Analysis: Data type, Test, Post-hoc, "
-        "Compare and Paired.",
-        [paired_two, paired_three, unequal],
+        "Compare, Paired and Annotation Format.",
+        [paired_two, paired_three, unequal, letters],
+    ))
+
+    grouped = Block(
+        "Two factors: day × dose",
+        [
+            "First column = clusters (Day); the other columns = series.",
+            "1. Select → Run Analysis → Figure → Grouped Chart: tick",
+            "\"One chart, first column = clusters\" → OK.",
+            "Two-way ANOVA: day, dose and their interaction; then each",
+            "dose vs Control within a day (Dunnett).",
+            "2. Again with Annotation Format → Letters, and tick",
+            "\"Letters between clusters (A, B)\" to compare the days too.",
+            "3. \"Swap rows and columns\" makes the doses the clusters.",
+        ],
+        ["Day", "Control", "Low", "High"], TWO_WAY_ROWS,
+        new=True,
+        expected=[
+            ({"grouped_chart": True}, "Two-way ANOVA + Dunnett"),
+            ({"grouped_chart": True, "annotation_format": "letters",
+              "cluster_letters": True}, "Two-way ANOVA + Tukey"),
+        ],
+    )
+    two_columns = Block(
+        "Two columns: WT vs KO in each tissue",
+        [
+            "Select → Run Analysis → Figure → tick Grouped Chart → OK.",
+            "One comparison per tissue, corrected over all tissues",
+            "together (Šídák), as GraphPad Prism does.",
+            "Kidney is ns: the KO acts in liver and heart only, and the",
+            "interaction in the ANOVA table says so.",
+        ],
+        ["Tissue", "WT", "KO"], TWO_COLUMN_ROWS,
+        new=True,
+        expected=[({"grouped_chart": True}, "Two-way ANOVA + Šídák")],
+    )
+    genes = Block(
+        "Several genes in one figure (qPCR)",
+        [
+            "1. Select → Experiment Presets → qPCR.",
+            "2. Figure → tick Grouped Chart → OK: one figure, each gene",
+            "a cluster, fold change with GAPDH as the reference.",
+            "Genes are separate experiments, so each is tested on its",
+            "own (Each cluster separately). Western Blot works alike.",
+        ],
+        ["Gene", "Control", "LPS", "LPS+Dex"], QPCR_LABELED,
+        new=True,
+        preset="qpcr",
+        expected=[({"grouped_chart": True}, "One-way ANOVA + Dunnett")],
+    )
+    sheets.append(Sheet(
+        "Grouped Chart",
+        "One figure with clusters of bars: a table whose first column names the "
+        "clusters. Rows with the same name are replicates.",
+        [grouped, two_columns, genes], new=True,
     ))
 
     h, r = _columns({
@@ -270,7 +401,6 @@ def _sheets() -> list[Sheet]:
             "statistics; an analysis does not run it.",
         ],
         *_columns({"Control": CONTROL, "Drug_A": TREATMENT_A, "Drug_B": TREATMENT_B}),
-        new=True,
         findings=[],
     )
     reordered = Block(
@@ -282,7 +412,6 @@ def _sheets() -> list[Sheet]:
         ],
         *_columns({"Control": CONTROL, "Drug_A": TREATMENT_A,
                    "Drug_B": [14.2, 13.5, 14.6, 12.8, 15.0, 13.1, 14.4, 13.9]}),
-        new=True,
         findings=["reordered"],
     )
     offset = Block(
@@ -294,14 +423,13 @@ def _sheets() -> list[Sheet]:
         ],
         *_columns({"Control": CONTROL, "Drug_A": TREATMENT_A,
                    "Drug_B": [round(v + 1.5, 1) for v in TREATMENT_A]}),
-        new=True,
         findings=["offset"],
     )
     sheets.append(Sheet(
         "Data Check",
         "Tools → Data Check looks for numbers that may have been entered "
         "twice. A finding is a prompt to check the record, not a verdict.",
-        [clean, reordered, offset], new=True,
+        [clean, reordered, offset],
     ))
 
     h, r = ["Control", "Treatment_A", "Treatment_B"], [
@@ -327,8 +455,30 @@ def _sheets() -> list[Sheet]:
         ["Protein", "Control", "Treatment_A", "Treatment_B"], WB_LABELED,
 
     )
+    wb_paired = Block(
+        "One experiment per row",
+        [
+            "Row 1 of Target and row 1 of GAPDH = membrane 1, and so on.",
+            "1. Select → Western Blot → One experiment per row → OK.",
+            "Each row is divided by its own Control (= 1), and the",
+            "ratios are tested on the log scale, matched by row.",
+            "2. Independent samples finds nothing: the membranes",
+            "differ more from each other than the drugs do.",
+        ],
+        ["Protein", "Control", "Drug_A", "Drug_B", "Drug_A+B"], WB_PAIRED,
+        new=True,
+        preset="wb",
+        expected=[
+            ({"preset_wb_matched": True},
+             "Repeated-measures ANOVA (Geisser-Greenhouse) + Holm"),
+            ({}, "One-way ANOVA + Dunnett"),
+        ],
+    )
     sheets.append(Sheet("WB", "Western Blot: band intensities to fold change.",
-                        [wb_simple, wb_labeled]))
+                        [wb_simple, wb_labeled, wb_paired],
+                        link=("Which replicate option fits my blots? Read the article · "
+                              "WB 的重复怎么选？看这篇文章",
+                              "https://xstars.figvela.com/blog/wb-replicates/")))
 
     delta = Block(
         "ΔCt input",
@@ -422,10 +572,11 @@ def _sheets() -> list[Sheet]:
         ["Top 4 rows: firefly. Bottom 4 rows: Renilla of the same",
          "wells, in the same order.",
          "1. Select → Experiment Presets → More → Dual Luciferase.",
-         "Firefly ÷ Renilla per well, then ÷ the Vector mean (Vector = 1)."],
+         "Firefly ÷ Renilla per well, then ÷ the Vector mean (Vector = 1).",
+         "The mimic halves the signal; mutating its site brings it back."],
         ["Vector", "miR-mimic", "miR-mimic+Mut"],
-        [[15230, 7810, 14120], [14870, 8125, 13980], [15510, 7590, 14630],
-         [15020, 7960, 14310],
+        [[14590, 7400, 14690], [15550, 8790, 13410], [14070, 7710, 15750],
+         [15430, 7270, 14030],
          [5120, 5210, 4980], [4985, 5330, 5040], [5210, 5105, 5115],
          [5060, 5270, 5010]],
         new=True,
@@ -456,20 +607,47 @@ def _sheets() -> list[Sheet]:
 
     t_wb = Block(
         "Western Blot values only",
-        ["Select → Tools → Transform Only → Western Blot.",
+        ["Select → Tools → Transform Data → Western Blot.",
          "Writes the normalised fold changes, no figure."],
         ["Protein", "Control", "Treatment_A", "Treatment_B"], WB_LABELED,
 
     )
     t_q = Block(
         "qPCR values only",
-        ["Select → Tools → Transform Only → qPCR.",
+        ["Select → Tools → Transform Data → qPCR.",
          "Writes ΔΔCt and fold change, no figure."],
         ["Gene", "Control", "LPS", "LPS+Dex"], QPCR_LABELED,
 
     )
-    sheets.append(Sheet("Transform", "Transform Only: the processed values for "
-                        "your own plots or tables.", [t_wb, t_q]))
+    t_long = Block(
+        "Long table → wide (1.8)",
+        ["One row per measurement, as plate readers and R write it.",
+         "1. Select → Tools → Transform Data → Long → wide.",
+         "2. Groups: Genotype, Values: Value, Row names: Day.",
+         "Writes Day | WT | KO: ready for a grouped chart."],
+        *LONG_TWO_FACTOR,
+        new=True,
+    )
+    t_paired = Block(
+        "Paired long table → wide (1.8)",
+        ["1. Select → Tools → Transform Data → Long → wide.",
+         "2. Pair rows by: Mouse keeps each mouse on one row,",
+         "   so Pre and Post stay paired (tick Paired in Run Analysis)."],
+        ["Mouse", "Time", "Weight (g)"], LONG_PAIRED,
+        new=True,
+    )
+    t_wide = Block(
+        "Wide table → long (1.8)",
+        ["1. Select → Tools → Transform Data → Wide → long.",
+         "2. Add replicate number to pair the rows again later.",
+         "Writes Group | Value, one row per value, for R or other software."],
+        ["Control", "Treatment_A", "Treatment_B"],
+        [list(row) for row in zip(CONTROL[:4], TREATMENT_A[:4], TREATMENT_B[:4])],
+        new=True,
+    )
+    sheets.append(Sheet("Transform", "Transform Data: the processed values for "
+                        "your own plots or tables, and long ↔ wide tables.",
+                        [t_wb, t_q, t_long, t_paired, t_wide]))
 
     curve = Block(
         "Standards (pg/mL)",
@@ -494,7 +672,8 @@ def _sheets() -> list[Sheet]:
     # 2 µg/µL in 100 µL, so its row shows what it can reach instead.
     bca_std = Block(
         "BSA standards (mg/mL)",
-        ["1. Select the standards → Tools → BCA.",
+        ["1. Select the standards → Experiment Presets → More →",
+         "   BCA Protein Loading.",
          "2. Confirm the protocol (built-in: 2 µg/µL in 100 µL, 5× buffer,",
          "   PBS) and click OK. Edit… changes its settings.",
          "3. Select the sample OD table on the right."],
@@ -530,24 +709,25 @@ RIBBON = [
     ("Experiment Presets", "Western Blot · qPCR · CCK-8 · ELISA", False,
      "Assay workflows: normalisation, fold change, viability, IC50, standard curve.",
      "实验流程：归一化、倍数变化、存活率、IC50、标准曲线。"),
+    ("Experiment Presets", "More → BCA Protein Loading", True,
+     ("BCA protein assay: sample concentrations and a loading table (µL of sample, "
+      "buffer and diluent for equal protein)."),
+     "BCA 蛋白定量：样本浓度和上样表（每个样本取多少 µL 蛋白液、缓冲液和稀释液）。"),
     ("Experiment Presets", "More", True,
      ("LDH Cytotoxicity, Dual Luciferase, Migration / Invasion / Colony "
       "(counts, % of control or wound closure)."),
      "LDH 细胞毒性、双荧光素酶、迁移/侵袭/克隆形成（计数、相对对照 % 或划痕愈合率）。"),
-    ("Tools", "Transform Only", False,
-     "Writes the processed values without a figure.",
-     "只写出处理后的数值，不画图。"),
+    ("Tools", "Transform Data", True,
+     ("Writes a preset's processed values without a figure, or turns a long table "
+      "wide (and a wide one long). Called Transform Only before 1.8."),
+     "只写出预设处理后的数值，不画图；或把长表转成宽表（宽表转长表）。1.8 之前叫 Transform Only。"),
     ("Tools", "Standard Curve", False,
      "Fits a 4PL or linear curve and back-calculates samples.",
      "拟合 4PL 或线性标准曲线并反算样本浓度。"),
-    ("Tools", "BCA", True,
-     ("BCA protein assay: sample concentrations and a loading table (µL of sample, "
-      "buffer and diluent for equal protein)."),
-     "BCA 蛋白定量：样本浓度和上样表（每个样本取多少 µL 蛋白液、缓冲液和稀释液）。"),
     ("Tools", "Protocols", True,
      "Imports, exports and manages protocols: a lab's settings for an experiment, as a file.",
      "导入、导出和管理实验方案：把课题组的实验设置存成文件分享（目前用于 BCA）。"),
-    ("Tools", "Data Check", True,
+    ("Tools", "Data Check", False,
      "Lists groups or rows that may be the same numbers entered twice.",
      "查找可能录了两次的组或行（数据查重）。"),
     ("Tools", "Export Image", False,
@@ -572,16 +752,18 @@ RIBBON = [
 SHEET_GUIDE = {
     "Basics": ("Two and three groups: t-test, ANOVA + Dunnett vs Control.",
                "两组与三组：t 检验、ANOVA + Dunnett（与对照比较）。"),
-    "Statistics": ("Paired time points with a line per subject, and unequal SDs.",
-                   "配对的时间点（每个个体连线）与方差不齐。"),
+    "Statistics": ("Paired time points with a line per subject, unequal SDs, and letter marks.",
+                   "配对的时间点（每个个体连线）、方差不齐，以及字母标记（a、b、ab）。"),
+    "Grouped Chart": ("Two-way ANOVA (day × dose, tissue × genotype), several genes in one figure.",
+                      "分组图：双因素方差分析（天数 × 剂量、组织 × 基因型），多个基因画在一张图里。"),
     "Scores": ("Injury and histology scores: Auto picks the rank tests.",
                "损伤、病理评分：Auto 自动改用秩和检验。"),
     "Figure Look": ("Style, Size and Palette from the ribbon.",
                     "用功能区的 Style、Size、Palette 改变图的外观。"),
     "Data Check": ("Numbers that may have been entered twice.",
                    "数据查重：可能录了两次的数字。"),
-    "WB": ("Band intensity to fold change, with a reference protein.",
-           "条带灰度到倍数变化，含内参蛋白。"),
+    "WB": ("Band intensity to fold change, with a reference protein; one experiment per row.",
+           "条带灰度到倍数变化，含内参蛋白；每行一次实验的配对分析。"),
     "qPCR": ("ΔCt, raw Ct, and several genes with a reference gene.",
              "ΔCt、原始 Ct，以及多基因加内参基因。"),
     "CCK8": ("Viability or inhibition, dose-response curve and IC50.",
@@ -590,8 +772,8 @@ SHEET_GUIDE = {
               "标准曲线、样本浓度和组间比较。"),
     "More Presets": ("LDH cytotoxicity, dual luciferase, Transwell, colonies, wound healing.",
                      "LDH 细胞毒性、双荧光素酶、Transwell、克隆形成、划痕愈合。"),
-    "Transform": ("Processed WB and qPCR values without a figure.",
-                  "只要 WB、qPCR 的处理结果，不画图。"),
+    "Transform": ("Processed WB and qPCR values without a figure; long ↔ wide tables.",
+                  "只要 WB、qPCR 的处理结果，不画图；长表与宽表互转。"),
     "Standard Curve": ("Any standard curve and back-calculation.",
                        "任意标准曲线与反算。"),
     "BCA": ("Protein assay to a loading table: equal protein in every lane.",
@@ -618,6 +800,13 @@ STATISTICS = [
     ("Paired", False,
      "Each row is one subject or experiment, for any number of groups.",
      "每一行是同一个体或同一次实验。"),
+    ("Annotation Format", True,
+     "Stars, P values, or letters: groups that share a letter do not differ.",
+     "星号、P 值或字母；带有相同字母的组之间差异不显著。"),
+    ("Grouped Chart", True,
+     ("Two-way ANOVA (default), or each cluster on its own (default for Western blot "
+      "and qPCR)."),
+     "双因素方差分析（默认），或每簇单独分析（WB 和 qPCR 的默认）。"),
 ]
 
 
@@ -709,18 +898,24 @@ def _start_here(ws) -> None:
         row += 2
 
     section(f"New in {VERSION}", "新功能")
-    for label, en, zh in [
-        ("Data Check", "Tools → Data Check lists numbers that may have been entered twice.",
-         "Tools → Data Check 查找可能录了两次的数字。"),
-        ("Data fingerprint", ("Saved figures, and figures in the sheet, carry the fingerprint "
-                              "of their data table and how they were made; XLUMEN uses it."),
-         "保存的图和表格里的图都带有数据表指纹和出处，XLUMEN 据此认出图的来源。"),
-        ("Editable text", "Text in PDF and SVG files stays text, ready to edit in Illustrator.",
-         "PDF 和 SVG 里的文字可直接在 Illustrator 等软件里编辑。"),
-        ("Update notice", "A gray line in the settings window when a newer XSTARS is out.",
-         "有新版本时，设置窗口底部显示一行灰字提示。"),
+    for label, target, en, zh in [
+        ("Grouped chart", "Grouped Chart",
+         "Two factors in one figure, with a two-way ANOVA; or several genes or proteins.",
+         "两个因素画在一张图里，做双因素方差分析；多个基因或蛋白也可以放在一张图里。"),
+        ("Letters", "Statistics",
+         "a, b, ab above each group instead of brackets.",
+         "每组上方标 a、b、ab，代替连线。"),
+        ("One experiment per row", "WB",
+         "For a membrane, or one pass of the lanes, per experiment: log ratios matched by row.",
+         "WB 每行是一次独立实验时选 One experiment per row，按行配对，在对数上检验比值。"),
+        ("BCA and Protocols", "BCA",
+         "Protein assay to a loading table; a lab's settings are saved and shared as a file.",
+         "BCA 蛋白定量直接出上样表；课题组的设置可以存成方案文件分享。"),
+        ("More presets", "More Presets",
+         "LDH cytotoxicity, dual luciferase, migration / invasion / colony formation.",
+         "LDH 细胞毒性、双荧光素酶、迁移/侵袭/克隆形成。"),
     ]:
-        item(label, en, zh, new=True)
+        item(label, en, zh, new=True, target=target)
 
     section("Three steps", "三步上手")
     for n, en, zh in [
@@ -737,7 +932,8 @@ def _start_here(ws) -> None:
     section("Example sheets", "示例表")
     for sheet in SHEETS:
         en, zh = SHEET_GUIDE[sheet.name]
-        item(sheet.name, en, zh, new=sheet.new, target=sheet.name)
+        item(sheet.name, en, zh, new=sheet.new or any(b.new for b in sheet.blocks),
+             target=sheet.name)
 
     section("The XSTARS tab", "功能区")
     current = None
@@ -749,14 +945,15 @@ def _start_here(ws) -> None:
 
     section("Settings window", "设置窗口")
     for tab, en, zh in [
-        ("Preset", "Western Blot, qPCR, CCK-8, ELISA and their options.",
-         "WB、qPCR、CCK-8、ELISA 及其选项。"),
+        ("Preset", ("Western Blot, qPCR, CCK-8, ELISA, LDH, dual luciferase, migration, "
+                    "and their options."),
+         "WB、qPCR、CCK-8、ELISA、LDH、双荧光素酶、迁移及其选项。"),
         ("Statistics", ("Data type, test, post-hoc, comparisons, Paired, brackets, "
-                        "star or p-value labels."),
+                        "star, p-value or letter labels."),
          "数据类型、检验、事后检验、比较方式、配对、显著性标注。"),
         ("Figure", ("Chart type (Bar, Violin, Box, Line), Data points, error bars, "
-                    "title, y-axis label."),
-         "图表类型（Bar、Violin、Box、Line）、Data points（散点）、误差线、标题、纵轴标签。"),
+                    "title, y-axis label, Grouped Chart."),
+         "图表类型（Bar、Violin、Box、Line）、Data points（散点）、误差线、标题、纵轴标签、分组图。"),
         ("Theme", "Style, Frame, Bracket feet, Size, Palette.",
          "Style、Frame、Bracket feet（括号短脚）、Size、Palette。"),
         ("Export", "Format, DPI and folder.", "格式、DPI 和保存位置。"),
@@ -813,6 +1010,9 @@ def build(path: Path = OUTPUT) -> Path:
         ws.column_dimensions["A"].width = 3
         ws.cell(1, 2, f"{spec.name}  ★ New in {VERSION}" if spec.new else spec.name).font = h2
         ws.cell(2, 2, spec.intro).font = muted
+        if spec.link:
+            ws.cell(3, 2, spec.link[0]).font = Font(color="0563C1", underline="single")
+            ws.cell(3, 2).hyperlink = spec.link[1]
         ws.cell(1, 1).hyperlink = "#'Start Here'!A1"
         ws.cell(1, 1, "←").font = Font(color="0563C1")
         steps = max(len(b.steps) for b in spec.blocks)
@@ -827,6 +1027,8 @@ def build(path: Path = OUTPUT) -> Path:
             # Results under a block take 6 columns, and their text runs on.
             next_column += max(span + 1, BLOCK_COLUMNS)
             ws.cell(4, c, block.title).font = bold
+            if block.new and not spec.new:
+                ws.cell(3, c, f"★ New in {VERSION}").font = Font(bold=True, color="C0392B")
             for k in range(span):
                 ws.cell(4, c + k).fill = note_fill
             for i, step in enumerate(block.steps):

@@ -84,14 +84,14 @@ The statistics and the preset curve fits were run on the same data sets in XSTAR
 | GraphPad Prism 11.2, two-way ANOVA (from 1.8) | 624 sums of squares, F, t and P values and row means | all agree |
 | R 4.3 (car, emmeans, multcompView), two-way ANOVA | 765 sums of squares, F, p-values and letters | all agree |
 | R 4.3 (multcompView), letter marks | 312 patterns of significant pairs | all agree |
-| GraphPad Prism 11.2, paired Western blot ratios (from 1.8) | 98 t, F, epsilon and P values (49, each checked for both normalizations) | all agree |
-| R 4.3 (car), paired Western blot ratios | 82 t, F, epsilon, P values and Friedman statistics (41, each for both normalizations) | all agree |
+| GraphPad Prism 11.2, Western blot ratios matched by experiment (from 1.8) | 98 t, F, epsilon and P values (49, each checked for both normalizations) | all agree |
+| R 4.3 (car), Western blot ratios matched by experiment | 82 t, F, epsilon, P values and Friedman statistics (41, each for both normalizations) | all agree |
 
 - **Compared:** Welch's, Student's and paired t-tests; Mann-Whitney and Wilcoxon; Welch's ANOVA with Games-Howell or Dunnett T3; one-way ANOVA with Tukey, Dunnett, Holm-Šídák or Bonferroni; Kruskal-Wallis with Dunn; repeated-measures ANOVA (Geisser-Greenhouse) with paired t-tests; Friedman with Dunn.
 - **Exact p-values:** like Prism, XSTARS computes exact p-values for Mann-Whitney, Wilcoxon, Kruskal-Wallis and Friedman on small samples, ties included, up to the same sample sizes as Prism, and says in the results whether a p-value is exact.
 - **Presets:** the CCK-8 IC50 curve and the ELISA 4PL standard curve, 0 standards included, agree with Prism to 2e-8, and the 95 % CIs of the IC50 (profile likelihood, Prism's default) to 1e-12. XSTARS reports both the IC50 where the curve crosses 50 % (Prism's absolute IC50) and the curve's midpoint (Prism's usual, relative IC50) ([validation/curves](validation/curves/README.md)). Fold change and ΔΔCt are covered by the test suite.
 - **Two-way ANOVA (from 1.8):** Type III sums of squares, the comparisons within each cluster on the pooled error (Tukey, Dunnett, Holm-Šídák, Bonferroni), the comparison of clusters through estimated marginal means and both sets of letters agree with R on balanced and unbalanced designs ([validation/twoway](validation/twoway/README.md), [validation/letters](validation/letters/README.md)). GraphPad Prism 11.2 gives the same ANOVA table, comparisons and row means on the same data sets. With only two columns a cluster holds a single comparison, so XSTARS corrects across all clusters as one family (Šídák), which is also what Prism does ([details](validation/twoway/README.md#against-graphpad-prism)).
-- **Paired Western blot (from 1.8):** with one membrane per experiment, the ratio paired t-test, repeated-measures ANOVA on the log ratios and the comparisons with the control agree with Prism and R, whether each row is divided by its own control or by the mean of the controls. That includes a b c d on 3 membranes (fewer membranes than groups), where R's car gives no Geisser-Greenhouse correction and Prism does ([validation/wbratio](validation/wbratio/README.md)).
+- **Western blot, one experiment per row (from 1.8):** with **One experiment per row** chosen, the ratio paired t-test, repeated-measures ANOVA on the log ratios and the comparisons with the control agree with Prism and R, whether each row is divided by its own control or by the mean of the controls. That includes a b c d on 3 membranes (fewer membranes than groups), where R's car gives no Geisser-Greenhouse correction and Prism does ([validation/wbratio](validation/wbratio/README.md)).
 - **Check it yourself:** the data, scripts, R and Prism output and the tolerances are in [validation/stats](validation/stats/README.md) and [validation/curves](validation/curves/README.md). The test suite reruns every comparison.
 
 ---
@@ -115,7 +115,7 @@ No more guessing which test to use. By default (Auto) XSTARS starts where GraphP
 | --- | --- | --- |
 | Unpaired | Unpaired t-test | One-way ANOVA + Tukey (all pairs) or Dunnett (vs control) |
 | Paired | Paired t-test | Repeated-measures ANOVA (Geisser-Greenhouse) + paired t-tests with Holm |
-| Paired, WB preset | Ratio paired t-test | Repeated-measures ANOVA on the logs + ratio paired t-tests with Holm |
+| WB preset, one experiment per row | Ratio paired t-test | Repeated-measures ANOVA on the logs + ratio paired t-tests with Holm |
 
 With three values per group, Welch's tests, which do not assume equal SDs, find a real difference far less often: in simulations, 21 % of true pairwise differences instead of 36 %. When the SDs clearly differ, choose **Parametric, unequal SD**. Shapiro-Wilk and Brown-Forsythe are reported in the results but do not pick the test: with a few values per group they are unreliable, and switching tests on their outcome distorts the error rate.
 
@@ -124,7 +124,7 @@ With three values per group, Welch's tests, which do not assume equal SDs, find 
 - **Test:** Auto, Parametric (unequal SD) for Welch's t-test and Welch's ANOVA + Games-Howell or Dunnett T3, Parametric (equal SD), or Nonparametric (Mann–Whitney, Kruskal–Wallis + Dunn; Wilcoxon or Friedman + Dunn when paired).
 - **Post-hoc:** only the tests that fit the other choices. There is no uncorrected option.
 - **Compare:** each group vs the control, or all pairs. When exactly one group is named like a control (Control, Vehicle, NC, siNC, DMSO, Mock, 对照组, …), or a preset names one, new figures compare with it; otherwise all pairs. Comparisons with a control are corrected for those comparisons only.
-- **Paired:** each row is one subject or experiment, for any number of groups. Rows with a missing value are left out and counted.
+- **Paired:** each row is one subject or experiment, for any number of groups. Rows with a missing value are left out and counted. The WB preset has **Replicates are** instead.
 
 Below each comparisons table, the results sheet lists the test, whether Auto or you chose it, the overall test, and the normality and equal-variance tests. The test choice is kept with each figure but not saved as a default; Quick Run repeats it with the rest of the last analysis.
 
@@ -145,7 +145,7 @@ From 1.8 a table with two factors is drawn as one grouped chart. Put the first f
 
 - **Letters between clusters (A, B)**, off by default: a line and an uppercase letter above each cluster compare the clusters through their estimated marginal means (Tukey). When the interaction is significant the results say so, because the difference between clusters then depends on the column.
 - **Swap rows and columns** draws the columns as clusters and the labels as the series, and compares accordingly.
-- Two-way ANOVA needs at least 2 values in every cell (cells may differ in size) and is for unpaired, continuous data: with Data type set to Ordinal it is refused, and values that Auto-detect takes for scores still run, with a note in the results that points to Each cluster separately for the rank tests. Residual normality and equal variances are reported but do not change the test. Repeated measures, three factors and Duncan / LSD are not offered.
+- Two-way ANOVA needs at least 2 values in every cell (cells may differ in size) and is for unpaired, continuous data: with Data type set to Ordinal it is refused, and values that Auto-detect takes for scores still run, with a note in the results that points to Each cluster separately for the rank tests. Residual normality and equal variances are reported but do not change the test. Repeated measures and three factors are not offered; Duncan and LSD are not available yet.
 - The results sheet gets the ANOVA table, the comparisons within each cluster and, when asked for, the comparisons between clusters.
 
 **Canvas size:** In Run Analysis → Figure, choose:
@@ -171,7 +171,11 @@ Built-in workflows for common lab assays — no manual calculation needed:
 - Normalize band intensities → fold change
 - Reference protein correction (e.g., GAPDH) per lane
 - Multi-target labeled mode: one figure per protein, automatic reference normalization. The reference protein (GAPDH, β-actin, tubulin, …) is recognised by name and can be changed in the settings window
-- One membrane per experiment: tick **Paired**, so each row is one experiment (membrane). Each row is divided by its own control (the control is 1 in every experiment) and the tests run on the log of the ratios, paired by row: GraphPad Prism's ratio paired t-test, or repeated-measures ANOVA on the logs. To show the control with error bars, choose **Divide each row by: The mean of the controls**; the P values stay the same. Across membranes those error bars also hold the differences between membranes (transfer, exposure)
+- **Replicates are** (from 1.8) says what the rows of the table are. It takes the place of **Paired** for WB; the order of the lanes and the number of membranes do not matter
+  - **Independent samples** (default): every lane is a sample of its own, such as C C C T T T. Fold change is relative to the mean of the controls, with the same tests as in 1.7
+  - **One experiment per row**: the lanes in a row belong to one independent experiment, such as one membrane, or one pass of A B C D on a membrane that holds three. Each row is divided by its own control (the control is 1 in every experiment) and the tests run on the log of the ratios, matched by row: GraphPad Prism's ratio paired t-test, or repeated-measures ANOVA on the logs. To show the control with error bars, choose **Divide each row by: The mean of the controls**; the P values stay the same. Those error bars also hold the differences between experiments (transfer, exposure)
+  - The reference protein may be on another membrane, when the same samples were loaded in the same way. Keep the rows of all proteins in the same order
+  - One sample loaded three times is one replicate, not three: average its lanes first
 
 🧬 **qPCR**
 
@@ -193,18 +197,24 @@ Built-in workflows for common lab assays — no manual calculation needed:
 - Sample concentration back-calculation. Samples outside the standards are shown as `<low` or `>high` instead of being extrapolated, and are left out of the statistics
 - Supports manual parameter input for existing curves
 
-🧪 **BCA protein loading** (Tools → BCA, from 1.8)
+🧪 **BCA protein loading** (Experiment Presets → More, from 1.8)
 
 - Select the BSA standards, then the sample ODs: XSTARS fits the curve, back-calculates every sample and writes a loading table: how many µL of each sample, loading buffer, an optional reducing agent and diluent to mix so that every sample carries the same protein
 - Load to a final concentration in a set volume (for example 2 µg/µL in 100 µL) or a mass per lane (for example 30 µg in 15 µL); standards in mg/mL or µg/mL; any buffer strength (5×, 4×, 6×) and diluent (PBS, RIPA, water)
 - Samples too dilute to reach the target are flagged with the highest concentration they allow; one switch brings every sample to what the most dilute one allows
-- A lab's habits are a **protocol file** (`.xstars-protocol.json`, settings only, no data): pick one from the list in the BCA window, or change its settings with Edit… for one run or as a new protocol. **Tools → Protocols** imports, exports, copies and deletes them. Results name the protocol and its short code so others can repeat the calculation ([format](docs/contract/protocol-file.md))
+- A lab's habits are a **protocol file** (`.xstars-protocol.json`, settings only, no data): pick one from the list in the BCA window, or change its settings with Edit… for one run or as a new protocol. **Tools → Protocols** edits, imports, exports, copies and deletes them. Results name the protocol and its short code so others can repeat the calculation ([format](docs/contract/protocol-file.md))
 
 🧫 **More presets** (Experiment Presets → More, from 1.8)
 
 - **LDH cytotoxicity:** choose the spontaneous release (untreated cells) and maximum release (lysed cells) columns, and a medium blank if there is one. Cytotoxicity (%) = (sample − spontaneous) ÷ (maximum − spontaneous) × 100, with the means of the two release columns. The maximum release and blank columns are not plotted
 - **Dual luciferase:** each column holds one group's wells, the firefly readings in the top half and the Renilla readings of the same wells, in the same order, in the bottom half (the layout of the WB reference protein). Each well's firefly ÷ Renilla is divided by the control's mean ratio, so the control is 1
 - **Migration / invasion / colony formation:** Transwell cells per field or colonies per well, one column per group. Readout **Count** uses the values as entered, **% of control** divides by the control's mean, and **Wound closure** takes the wound areas (or widths) at 0 h in the top half of each column and the same wounds at the later time below: closure (%) = (A0 − At) ÷ A0 × 100
+
+🔁 **Transform Data** (Tools → Transform Data; called Transform Only before 1.8)
+
+- Runs a preset's data processing (fold change, ΔΔCt, viability %, …) and writes the processed values under the data, with statistics if you like, without a chart
+- **Long → wide** (from 1.8): a table with one row per measurement (a group column and a value column, as plate readers, R and other software write it) becomes XSTARS's layout, one column per group. A second factor (time point, genotype) becomes the first column of a grouped chart, and an ID column (mouse, patient) keeps paired values on the same row
+- **Wide → long** (from 1.8): the other way round, with an optional replicate number so the pairs can be rebuilt
 
 ### 🔬 Western Blot — Band quantification to fold change
 
@@ -244,12 +254,12 @@ Save figures as **PNG**, **TIFF**, **SVG**, or **PDF** — with custom DPI up to
 
 ### Option A: 📥 Installer (Recommended — no Python needed)
 
-1. Download `XSTARS_v1.7.0_Windows_Excel_Setup.exe` from [Releases](https://github.com/Frankkk1912/xstars/releases)
+1. Download `XSTARS_v1.8.0_Windows_Excel_Setup.exe` from [Releases](https://github.com/Frankkk1912/xstars/releases)
 2. Run the installer — it sets up the Excel add-in automatically
 3. Open Excel → you'll see the **XSTARS** tab in the ribbon
 4. Select your data (with headers) → click **Run** 🎉
 
-> 💡 **New to XSTARS?** Download `XSTARS_Templates_v1.7.0.xlsx` from the [latest release](https://github.com/Frankkk1912/xstars/releases/latest) for ready-to-run example datasets covering every chart type and experiment preset — just click Run on any sheet to see XSTARS in action.
+> 💡 **New to XSTARS?** Download `XSTARS_Templates_v1.8.0.xlsx` from the [latest release](https://github.com/Frankkk1912/xstars/releases/latest) for ready-to-run example datasets covering every chart type and experiment preset — just click Run on any sheet to see XSTARS in action.
 
 ### Option B: 📑 WPS Office Support (Windows)
 
@@ -258,11 +268,11 @@ XSTARS provides a standalone distribution for **Kingsoft WPS Spreadsheet**:
 - **Official Support**: WPS 365 / 12.x 64-bit (Professional, Commercial, Enterprise, and Education editions).
 - **Personal Edition**: Supported as Beta preview.
 - **Offline & Secure**: Runs entirely on local loopback (`127.0.0.1`) without external network dependencies.
-- See the [WPS Installation & User Guide](docs/wps-installation.md) for full setup instructions (`XSTARS_v1.7.0_Windows_WPS_Setup.exe`).
+- See the [WPS Installation & User Guide](docs/wps-installation.md) for full setup instructions (`XSTARS_v1.8.0_Windows_WPS_Setup.exe`).
 
 ### macOS: 📦 Installer (Recommended — no Python needed)
 
-On an Apple Silicon Mac, download `XSTARS_v1.7.0_macOS_Excel_Setup.pkg`, double-click it, and follow Installer. The per-user package includes Python 3.12, all dependencies, the Excel startup add-in, and the xlwings bridge—there is no Python environment or manual VBA import to prepare. See the [macOS Installer Guide](docs/macos-installer.md) for requirements, unsigned-package release options, and uninstall instructions. WPS for Mac is not supported.
+On an Apple Silicon Mac, download `XSTARS_v1.8.0_macOS_Excel_Setup.pkg`, double-click it, and follow Installer. The per-user package includes Python 3.12, all dependencies, the Excel startup add-in, and the xlwings bridge—there is no Python environment or manual VBA import to prepare. See the [macOS Installer Guide](docs/macos-installer.md) for requirements, unsigned-package release options, and uninstall instructions. WPS for Mac is not supported.
 
 #### macOS Developer Mode (source-debugging fallback)
 
@@ -294,7 +304,7 @@ From 1.7.0, programs call XSTARS through `xstars.api` (stable within 1.x: `api.a
 
 A saved figure can be traced back to its data without Excel: `xstars verify figure.png workbook.xlsx` reports the sheet and range that hold the figure's table, and `--search FOLDER` finds the workbook ([details](docs/contract/verify.md)).
 
-From the release after 1.7.0, AI agents can call XSTARS as a tool through its MCP server: `pip install "xstars[mcp]"`, then `xstars mcp install` adds it to the Claude desktop app. The agent works in your open Excel workbook, like the ribbon button, or from files and pasted tables. It gets XSTARS's test choice, P values, a Methods paragraph and the figure, instead of doing the maths itself ([set-up and tools](docs/mcp.md)).
+From 1.8.0, AI agents can call XSTARS as a tool through its MCP server: `pip install "xstars[mcp]"`, then add `xstars mcp` to Claude, Cursor or another MCP client. The agent gets XSTARS's test choice, P values, a Methods paragraph and the figure, instead of doing the maths itself. From the release after 1.8.0 it can also work in your open Excel workbook, like the ribbon button, and `xstars mcp install` adds it to the Claude desktop app ([set-up and tools](docs/mcp.md)).
 
 ---
 

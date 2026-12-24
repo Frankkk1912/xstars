@@ -6,12 +6,13 @@ and used again. It holds **settings only**: no data, no formulas, no code.
 Opening one never runs anything.
 
 The first kind is `bca-loading`: how a BCA (or Bradford) plate becomes a
-protein loading table in the BCA tool (ribbon: Tools → BCA). Protocols for
+protein loading table in the BCA tool (ribbon: Experiment Presets → More). Protocols for
 other experiments can follow, each with its own `kind`. How figures look
 (colours, fonts, sizes) is never part of a protocol.
 
-Protocols are imported, exported, copied and deleted in one window for all
-kinds (ribbon: Tools → Protocols). An imported protocol appears in its tool's
+Protocols are edited, imported, exported, copied and deleted in one window for
+all kinds (ribbon: Tools → Protocols). The built-in one can only be saved as a
+new protocol. An imported protocol appears in its tool's
 protocol list next to the built-in one.
 
 ## File

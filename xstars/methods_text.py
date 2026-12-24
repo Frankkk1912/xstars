@@ -26,7 +26,7 @@ from .config import (
     QPCRErrorSpace,
     ViabilityReadout,
     WBNormalize,
-    ratio_tests,
+    matched_wb_rows,
 )
 
 _POSTHOC_TEXT = {
@@ -80,9 +80,9 @@ def group_counts(data: Any) -> dict[str, int]:
     return {str(column): int(data[column].notna().sum()) for column in data.columns}
 
 
-def _n_text(counts: dict[str, int], paired_rows: int | None) -> str:
+def _n_text(counts: dict[str, int], paired_rows: int | None, experiments: bool = False) -> str:
     if paired_rows:
-        return f"n = {paired_rows} matched sets"
+        return f"n = {paired_rows} {'experiments' if experiments else 'matched sets'}"
     values = sorted(set(counts.values()))
     if not values:
         return ""
@@ -91,14 +91,34 @@ def _n_text(counts: dict[str, int], paired_rows: int | None) -> str:
     return f"n = {values[0]}-{values[-1]} per group"
 
 
+def _dose_response(settings: PrismConfig, fit: Any) -> str:
+    """What was fitted to the doses, and the IC50 only when there is one."""
+    if fit is None:
+        return ""
+    if fit["method"] == "three_pl":
+        fixed = ("bottom fixed at 0%" if settings.preset_readout is ViabilityReadout.INHIBITION
+                 else "top fixed at 100%")
+        how = f"a three-parameter logistic fit ({fixed})"
+    else:
+        how = "log-linear interpolation between the tested doses"
+    if not settings.preset_fit_ic50:
+        return f" The dose-response curve was drawn from {how}."
+    if fit["ic50"] is not None:
+        return f" The IC50 (concentration giving 50% viability) was estimated from {how}."
+    if fit["ic50_text"]:
+        return (" Viability did not cross 50% within the tested doses, so the IC50 is given as "
+                f"{fit['ic50_text']}{' ' + fit['unit'] if fit['unit'] else ''}.")
+    return f" The IC50 could not be determined from {how}."
+
+
 def _processing(settings: PrismConfig, *, target: str, reference: str,
-                standard_curve: Any) -> str:
+                standard_curve: Any, dose_response: Any = None) -> str:
     preset = settings.experiment_preset
     control = settings.preset_control_group or "the control group"
     if preset is ExperimentPreset.WB:
-        each_row = (settings.paired and ratio_tests(settings.analysis_version)
+        each_row = (matched_wb_rows(settings)
                     and settings.preset_wb_normalize is WBNormalize.EACH_ROW)
-        relative = (f"{control} of the same experiment" if each_row
+        relative = (f"{control} in the same experiment" if each_row
                     else f"the mean of {control}")
         if reference:
             what = f"{target} band intensities" if target else "Target band intensities"
@@ -116,9 +136,7 @@ def _processing(settings: PrismConfig, *, target: str, reference: str,
         blank = settings.preset_blank_group
         corrected = f"corrected for the blank ({blank}) and " if blank else ""
         text = f"Absorbance was {corrected}expressed as {readout} relative to {control}."
-        if settings.preset_fit_ic50 or settings.preset_dose_figure.shows_curve:
-            text += " IC50 was estimated from a dose-response curve fit."
-        return text
+        return text + _dose_response(settings, dose_response)
     if preset is ExperimentPreset.LDH:
         spontaneous = settings.preset_control_group or "spontaneous release"
         maximum = settings.preset_max_group or "maximum release"
@@ -154,10 +172,17 @@ def _shown_as(settings: PrismConfig, n_text: str) -> str:
     return f"{shown} ({n_text})." if n_text else f"{shown}."
 
 
+def _log_text(stats: Any, method: str) -> str:
+    """Names the scale and matching, unless the test's own name already does."""
+    if not getattr(stats, "log_ratios", False) or method == "Ratio paired t-test":
+        return ""
+    return (" Tests were run on log-transformed ratios, matched by "
+            "experiment.")
+
+
 def _tests(stats: Any) -> str:
     method = stats.method or ""
-    logs = (" Tests were run on log-transformed ratios, paired by experiment."
-            if getattr(stats, "log_ratios", False) and method != "Ratio paired t-test" else "")
+    logs = _log_text(stats, method)
     if stats.omnibus_test is None:
         test = _TWO_GROUP_TEXT.get(method, method)
         exact = " Exact P values were computed." if stats.p_exact else ""
@@ -198,13 +223,14 @@ def _grouped_tests(stats: Any, settings: PrismConfig) -> str:
         methods = list(dict.fromkeys(item.method for item in grouped.within if item.method))
         if len(methods) != 1:
             return (f"{many[0].upper()}{many[1:]} were compared within each {factor} "
-                    f"separately ({stats.method}).")
+                    f"separately ({stats.method})." + _log_text(stats, stats.method))
         test, follow = _split_method(methods[0])
         if not follow:
             test = _TWO_GROUP_TEXT.get(methods[0], methods[0])
-            return f"Within each {factor} separately, the two {many} were compared with {test}."
+            return (f"Within each {factor} separately, the two {many} were compared with {test}."
+                    + _log_text(stats, methods[0]))
         return (f"Within each {factor} separately, {many} were compared with {test}, "
-                f"followed by {follow} {family}.")
+                f"followed by {follow} {family}." + _log_text(stats, methods[0]))
     _, _, posthoc = (stats.method or "").partition(" + ")
     follow = _POSTHOC_TEXT.get(posthoc, posthoc)
     text = (f"Data were analysed by two-way ANOVA with {factor} and {series} as factors and "
@@ -234,11 +260,12 @@ def _grouped_counts(grouped: Any) -> dict[str, int]:
 
 
 def methods_paragraph(analysis: Any, *, reference: str = "", standard_curve: Any = None,
-                      version: str = __version__) -> str:
+                      dose_response: Any = None, version: str = __version__) -> str:
     """One English paragraph for the statistics section of a Methods.
 
     *analysis* is an ``xstars.api.Analysis``. *reference* names the WB
-    reference protein or qPCR reference gene when one was used.
+    reference protein or qPCR reference gene when one was used; *standard_curve*
+    and *dose_response* are the fits of the ``Result`` it came from.
     """
     settings: PrismConfig = analysis.settings
     stats = analysis.stats
@@ -246,8 +273,8 @@ def methods_paragraph(analysis: Any, *, reference: str = "", standard_curve: Any
     counts = _grouped_counts(grouped) if grouped is not None else group_counts(analysis.data)
     parts = [
         _processing(settings, target=analysis.name, reference=reference,
-                    standard_curve=standard_curve),
-        _shown_as(settings, _n_text(counts, stats.paired_rows)),
+                    standard_curve=standard_curve, dose_response=dose_response),
+        _shown_as(settings, _n_text(counts, stats.paired_rows, matched_wb_rows(settings))),
     ]
     if stats.ordinal:
         parts.append("Values were analysed as ordinal scores.")

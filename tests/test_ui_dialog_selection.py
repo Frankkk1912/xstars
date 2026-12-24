@@ -986,24 +986,65 @@ def test_reset_turns_the_grouped_chart_off(selection_dialog):
     assert dialog._swap_check.instate(["disabled"])
 
 
-def test_paired_wb_offers_what_each_row_is_divided_by(selection_dialog):
-    """Paired WB rows are experiments: each row's control = 1, or the mean of the controls."""
+def test_wb_asks_what_the_replicates_are_instead_of_paired(selection_dialog):
     dialog = selection_dialog
     select_groups(dialog, ["Con", "siRNA"], wells=3)
+    dialog._paired_var.set(True)
     dialog._exp_var.set(dialog._exp_label_map["wb"])
     dialog._on_preset_change()
-    assert not dialog._wb_normalize_frame.winfo_ismapped()
-    dialog._paired_var.set(True)
-    dialog._on_paired_toggle()
-    dialog._root.update_idletasks()
+    assert dialog._paired_check.winfo_manager() == ""  # one place decides
+    independent, per_row = dialog._wb_design_radios
+    assert not dialog._wb_matched_var.get()
+    assert dialog._method_labels[StatsMethod.AUTO] == "Auto (Unpaired t-test)"
+    assert dialog._wb_normalize_frame.winfo_manager() == ""
+
+    per_row.invoke()
     assert dialog._wb_normalize_frame.winfo_manager() == "pack"
     assert dialog._method_labels[StatsMethod.AUTO] == "Auto (Ratio paired t-test)"
     assert dialog._wb_normalize_var.get() == WBNormalize.EACH_ROW.value
-    dialog._paired_var.set(False)
-    dialog._on_paired_toggle()
-    assert dialog._wb_normalize_frame.winfo_manager() == ""
-    dialog._paired_var.set(True)
-    dialog._on_paired_toggle()
+
+    # Another preset has Paired, as it was left; coming back keeps the WB choice
+    dialog._exp_var.set(dialog._exp_label_map["qpcr"])
+    dialog._on_preset_change()
+    assert dialog._paired_check.winfo_manager() == "grid"
+    assert dialog._method_labels[StatsMethod.AUTO] == "Auto (Paired t-test)"
+    dialog._exp_var.set(dialog._exp_label_map["wb"])
+    dialog._on_preset_change()
+    assert dialog._method_labels[StatsMethod.AUTO] == "Auto (Ratio paired t-test)"
+
     dialog._wb_normalize_var.set(WBNormalize.CONTROL_MEAN.value)
     result = submit(dialog)
-    assert result.paired and result.preset_wb_normalize is WBNormalize.CONTROL_MEAN
+    assert result.preset_wb_matched and not result.paired
+    assert result.preset_wb_normalize is WBNormalize.CONTROL_MEAN
+
+
+def test_independent_wb_samples_are_never_paired(selection_dialog):
+    dialog = selection_dialog
+    select_groups(dialog, ["Con", "A", "B"], wells=3)
+    dialog._paired_var.set(True)  # set before the preset was picked
+    dialog._exp_var.set(dialog._exp_label_map["wb"])
+    dialog._on_preset_change()
+    independent, per_row = dialog._wb_design_radios
+    per_row.invoke()
+    assert dialog._posthoc_var.get() == "Holm"  # matched rows
+    independent.invoke()
+    assert dialog._wb_normalize_frame.winfo_manager() == ""
+    assert dialog._method_labels[StatsMethod.AUTO] == "Auto (One-way ANOVA)"
+    result = submit(dialog)
+    assert not result.preset_wb_matched and not result.paired
+
+
+def test_two_way_wb_chart_locks_one_experiment_per_row(selection_dialog):
+    dialog = selection_dialog
+    select_labeled(dialog, labels=("p-AKT", "p-ERK", "GAPDH"))
+    per_row = dialog._wb_design_radios[1]
+    per_row.invoke()
+    dialog._grouped_var.set(True)
+    dialog._sync_grouped()  # each protein on its own: allowed
+    assert dialog._wb_matched() and not per_row.instate(["disabled"])
+    dialog._grouped_stats_var.set("Two-way ANOVA")
+    dialog._sync_grouped()
+    assert not dialog._wb_matched() and per_row.instate(["disabled"])
+    dialog._grouped_stats_var.set("Each cluster separately")
+    dialog._sync_grouped()
+    assert not per_row.instate(["disabled"])

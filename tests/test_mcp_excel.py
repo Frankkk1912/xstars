@@ -170,6 +170,15 @@ def test_elisa_reads_the_standards_beside_the_samples(xl):
         v for v in sheet.cells.values() if v == "Standard Curve Results"]
 
 
+def test_cck8_returns_the_same_fit_as_the_file_tool(xl):
+    settings = {"preset_fit_ic50": True}
+    _sheet_with(xl, CCK8)
+    got = ok("excel_analyze", {"preset": "cck8", "settings": settings})
+    plain = ok("analyze", {"preset": "cck8", "table": CCK8, "settings": settings})
+    assert got["dose_response"]["ic50"] > 0
+    assert got["dose_response"] == plain["dose_response"]
+
+
 def test_same_numbers_as_the_file_tool_and_a_redraw(xl):
     _sheet_with(xl, PLAIN)
     got = ok("excel_analyze")

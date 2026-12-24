@@ -902,6 +902,19 @@ def _frame_fingerprint(raw: pd.DataFrame) -> str:
         return ""
 
 
+def _table_cells(raw: pd.DataFrame) -> list[list[Any]]:
+    """A selection read with its header row as rows of cells (blanks → None)."""
+    from .tools.reshape import is_blank
+
+    # An empty header cell can reach pandas as the text "None" or "nan".
+    header = [
+        None if is_blank(name) or str(name).strip() in ("None", "nan") else name
+        for name in raw.columns
+    ]
+    rows = raw.astype(object).where(raw.notna(), None).values.tolist()
+    return [header] + rows
+
+
 def _has_label_column(df: pd.DataFrame) -> bool:
     """Check if the first column of a raw DataFrame contains non-numeric labels."""
     first_col = pd.Series(df.iloc[:, 0])
@@ -2620,7 +2633,9 @@ def _show_message(book: Any, text: str, *, warning: bool = False) -> None:
 
 
 def run_transform_only() -> None:
-    """Transform-only: apply preset data processing and write results back."""
+    """Transform Data (Transform Only before 1.8): a preset's processing, or
+    long ↔ wide, written back under the selection. The command keeps its old
+    name so the add-ins' VBA and the WPS add-in do not change."""
     book = xw.Book.caller()
     try:
         _run_transform_only_impl(book)
@@ -2637,8 +2652,15 @@ def _run_transform_only_impl(book: Any) -> None:
         return
     sheet = sel.sheet
     handler = DataHandler()
-    wb_labels, df_wide = _read_selection_auto(handler, book)
-    handler.validate(df_wide)
+    raw = cast(pd.DataFrame, sel.options(pd.DataFrame, header=1, index=False).value)
+    table = _table_cells(raw)
+    # A table only a reshape can read (two columns with one name, say)
+    # still opens the window; the presets complain if they are chosen.
+    unreadable: Exception | None = None
+    try:
+        wb_labels, df_wide = _read_selection_auto(handler, book, raw=raw.copy())
+    except (TypeError, ValueError) as exc:
+        unreadable, wb_labels, df_wide = exc, None, pd.DataFrame()
 
     groups = handler.group_names(df_wide)
     sizes = handler.group_sizes(df_wide)
@@ -2651,7 +2673,7 @@ def _run_transform_only_impl(book: Any) -> None:
     if wb_labels is not None:
         base_config.preset_has_reference = True
 
-    dialog = TransformOnlyDialog(groups, sizes, base_config=base_config)
+    dialog = TransformOnlyDialog(groups, sizes, base_config=base_config, table=table)
     config = dialog.show()
     if config is None:
         return
@@ -2661,6 +2683,23 @@ def _run_transform_only_impl(book: Any) -> None:
     sel = book.selection
     start_row = sel.row + sel.rows.count + 2
     start_col = sel.column
+
+    choice = getattr(config, "_reshape", None)
+    if choice is not None:  # long ↔ wide (from 1.8)
+        from .tools import reshape
+
+        reshaped = reshape.reshape(table, choice)
+        sheet.range((start_row, start_col)).value = [[reshape.title(choice)]]
+        sheet.range((start_row + 1, start_col)).value = reshaped
+        shape = "wide" if choice.mode == reshape.LONG_TO_WIDE else "long"
+        book.app.status_bar = (
+            f"XSTARS: Transform data — {shape} table written "
+            f"({len(reshaped) - 1} rows × {len(reshaped[0])} columns)"
+        )
+        return
+    if unreadable is not None:
+        raise ValueError(f"The selection cannot be read as groups: {unreadable}")
+    handler.validate(df_wide)
 
     preset_type = config.experiment_preset
 
@@ -2706,7 +2745,7 @@ def _run_transform_only_impl(book: Any) -> None:
                     sheet, current_row, start_col, stats_result
                 )
         count = len(target_dfs)
-        book.app.status_bar = f"XSTARS: Transform only — {count} target(s) processed"
+        book.app.status_bar = f"XSTARS: Transform data — {count} target(s) processed"
         return
 
     # Single-target mode
@@ -2726,4 +2765,4 @@ def _run_transform_only_impl(book: Any) -> None:
         dest.value = [stats_df.columns.tolist()] + stats_df.values.tolist()
         current_row += len(stats_df) + 2
         current_row = _write_stats_summary(sheet, current_row, start_col, stats_result)
-    book.app.status_bar = "XSTARS: Transform only — data written"
+    book.app.status_bar = "XSTARS: Transform data — data written"

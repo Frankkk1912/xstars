@@ -1,7 +1,7 @@
 (function exposeAddin(root) {
 
   // Keep equal to package.json "version" (checked by tests/main.test.cjs).
-  const ADDIN_VERSION = "1.7.0";
+  const ADDIN_VERSION = "1.8.0";
 
   const CONTROL_COMMANDS = Object.freeze({
     xstarsRun: "run",
@@ -491,7 +491,6 @@
     xstarsMorePresetsMenu: "more-presets",
     xstarsTransform: "transform",
     xstarsStandardCurve: "standard-curve",
-    xstarsBCA: "bca",
     xstarsProtocols: "protocols",
     xstarsDataCheck: "data-check",
     xstarsExport: "export",

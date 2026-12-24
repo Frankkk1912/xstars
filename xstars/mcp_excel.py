@@ -403,6 +403,7 @@ def _as_result(host: Any, preset: str, fingerprint: str, standard_curve: Any) ->
     result.analyses = [
         api.Analysis("", host.transformed_data, host.stats_result, host.render_config, host.figure)
     ]
+    result.dose_response = engine.dose_response_fit(host.preset, host.render_config)
     result.extra_figures.update(host.extra_figures)
     return result
 

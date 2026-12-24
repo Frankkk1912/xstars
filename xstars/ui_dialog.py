@@ -12,7 +12,7 @@
 from __future__ import annotations
 
 import tkinter as tk
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from contextlib import suppress
 from dataclasses import dataclass, field
 from tkinter import filedialog, messagebox
@@ -62,6 +62,7 @@ from .config import (
 from .control import find_control_group, is_control_name
 from .last_run import save_last_run
 from .presets.reference import find_reference
+from .tools import reshape
 from .tools.concentration import DoseHeaders, parse_dose_headers
 from .update_check import notice as update_notice
 from .update_check import start_background_check
@@ -78,7 +79,7 @@ def method_labels(
 
     Paired tests work on the differences, so one parametric choice is enough
     (stored as WELCH). *ordinal*: Auto runs the rank test. *log_ratios*:
-    paired WB data, tested as log ratios (the ratio paired t-test).
+    WB with one experiment per row, tested as log ratios (the ratio paired t-test).
     """
     many = groups != 2
     if paired:
@@ -133,7 +134,7 @@ def _count_readout_label(readout: CountReadout) -> str:
 class SimplePresetControls:
     """The settings of the LDH, dual luciferase and migration presets (1.8).
 
-    Shared by the settings window and Transform Only. Each preset has its
+    Shared by the settings window and Transform Data. Each preset has its
     own frame; the caller packs the one that is chosen.
     """
 
@@ -773,19 +774,29 @@ class SettingsDialog:
         self._wb_reference_row, self._wb_reference_var, self._wb_reference_combo = (
             self._reference_row(ttk, self._wb_frame, self.config.preset_reference_protein)
         )
-        # Paired (each row one experiment): what each row is divided by
+        # What the rows are (from 1.8). For WB this replaces Paired.
+        self._wb_matched_var = tk.BooleanVar(value=self.config.preset_wb_matched)
+        ttk.Label(self._wb_frame, text="Replicates are:").pack(anchor="w", padx=8, pady=(6, 0))
+        self._wb_design_radios = []
+        for text, matched in (("Independent samples", False), ("One experiment per row", True)):
+            radio = ttk.Radiobutton(
+                self._wb_frame, text=text, value=matched,
+                variable=self._wb_matched_var, command=self._on_wb_matched_toggle,
+            )
+            radio.pack(anchor="w", padx=(16, 8), pady=(2, 0))
+            self._wb_design_radios.append(radio)
         self._wb_normalize_frame = ttk.Frame(self._wb_frame)
-        ttk.Label(self._wb_normalize_frame, text="Divide each row by:").pack(anchor="w", padx=8)
+        ttk.Label(self._wb_normalize_frame, text="Divide each row by:").pack(anchor="w", padx=(32, 8))
         self._wb_normalize_var = tk.StringVar(value=self.config.preset_wb_normalize.value)
         ttk.Radiobutton(
             self._wb_normalize_frame, text="Its own control (control = 1)",
             variable=self._wb_normalize_var, value=WBNormalize.EACH_ROW.value,
-        ).pack(anchor="w", padx=16)
+        ).pack(anchor="w", padx=(40, 16))
         ttk.Radiobutton(
             self._wb_normalize_frame,
             text="The mean of the controls",
             variable=self._wb_normalize_var, value=WBNormalize.CONTROL_MEAN.value,
-        ).pack(anchor="w", padx=16)
+        ).pack(anchor="w", padx=(40, 16))
 
         # -- qPCR sub-frame --
         self._qpcr_frame = ttk.Frame(exp_frame)
@@ -1201,7 +1212,10 @@ class SettingsDialog:
         self._sync_test_choices()
 
     def _on_paired_toggle(self) -> None:
-        self._sync_wb_normalize()
+        self._sync_test_choices()
+
+    def _on_wb_matched_toggle(self) -> None:
+        self._sync_wb_matched()
         self._sync_test_choices()
 
     def _sync_paired_check(self) -> None:
@@ -1210,7 +1224,7 @@ class SettingsDialog:
         else:
             self._paired_check.grid_remove()
             self._paired_var.set(False)
-        self._sync_wb_normalize()
+        self._sync_wb_matched()
 
     def _apply_data(self, summary: SelectionSummary) -> None:
         had_data = bool(self.group_names)
@@ -1340,12 +1354,31 @@ class SettingsDialog:
             return "none"
         return getattr(self, "_exp_value_map", {}).get(exp_var.get(), "none")
 
-    def _sync_wb_normalize(self) -> None:
-        """The WB "divide by" choice shows only for paired data."""
+    def _wb_matched(self) -> bool:
+        """Whether this is a Western blot with one experiment per row."""
+        variable = getattr(self, "_wb_matched_var", None)  # None: widgets not built yet
+        return variable is not None and bool(variable.get()) and self._preset_value() == "wb"
+
+    def _paired(self) -> bool:
+        """Paired as it applies: a Western blot has "Replicates are" instead."""
+        return bool(self._paired_var.get()) and self._preset_value() != "wb"
+
+    def _sync_wb_matched(self) -> None:
+        """For WB the rows are matched by "Replicates are", not by Paired; the
+        "divide by" choice shows only with one experiment per row."""
         if not hasattr(self, "_wb_normalize_frame"):
             return
-        if self._paired_var.get():
-            self._wb_normalize_frame.pack(fill="x", pady=(4, 0))
+        two_way = self._grouped() and self._grouped_mode() is GroupedStats.TWO_WAY
+        if two_way:  # for unpaired data only
+            self._wb_matched_var.set(False)
+        self._wb_design_radios[1].configure(state="disabled" if two_way else "normal")
+        matched = self._wb_matched()
+        if self._preset_value() == "wb":
+            self._paired_check.grid_remove()
+        elif len(self.group_names) >= 2:
+            self._paired_check.grid()
+        if matched:
+            self._wb_normalize_frame.pack(fill="x", pady=(2, 0))
         else:
             self._wb_normalize_frame.pack_forget()
 
@@ -1366,7 +1399,7 @@ class SettingsDialog:
             self._elisa_frame.pack(fill="x", pady=4)
         elif val in simple:
             simple[val].pack(fill="x", pady=4)
-        self._sync_wb_normalize()
+        self._sync_wb_matched()
         self._sync_test_choices()
         self._sync_error_space(val)
         self._sync_cck8()
@@ -1443,7 +1476,7 @@ class SettingsDialog:
         if two_way:
             self._paired_var.set(False)
         self._paired_check.configure(state="disabled" if two_way else "normal")
-        self._sync_wb_normalize()
+        self._sync_wb_matched()
         choices = ["All pairwise", *self._series_names()]
         self._control_combo.configure(values=choices)
         if self._control_combo.get() not in choices:
@@ -1491,10 +1524,10 @@ class SettingsDialog:
     def _current_method_labels(self) -> dict[StatsMethod, str]:
         if self._grouped() and self._grouped_mode() is GroupedStats.TWO_WAY:
             return {StatsMethod.AUTO: "Two-way ANOVA"}  # the only test of this design
-        paired = bool(self._paired_var.get())
+        matched = self._wb_matched()
         return method_labels(
-            paired, len(self.group_names), self._auto_ordinal(),
-            log_ratios=paired and self._preset_value() == "wb",
+            matched or self._paired(), len(self.group_names),
+            self._auto_ordinal(), log_ratios=matched,
         )
 
     def _label_for(self, method: StatsMethod) -> str:
@@ -1536,7 +1569,7 @@ class SettingsDialog:
             return posthoc_choices(StatsMethod.EQUAL_VARIANCE, False, vs_control)
         return posthoc_choices(
             self._selected_method(),
-            bool(self._paired_var.get()),
+            self._wb_matched() or self._paired(),
             vs_control,
             ordinal=self._auto_ordinal(),
         )
@@ -1745,8 +1778,9 @@ class SettingsDialog:
         self._update_bracket_summary()
         self._eb_var.set(defaults.error_bar.value)
         self._paired_var.set(defaults.paired)
+        self._wb_matched_var.set(defaults.preset_wb_matched)
         self._wb_normalize_var.set(defaults.preset_wb_normalize.value)
-        self._sync_wb_normalize()
+        self._sync_wb_matched()
         self._data_type_var.set(DATA_TYPE_LABELS[defaults.data_type])
         self._method_var.set(self._method_labels[StatsMethod.AUTO])
         self._posthoc_picked = False
@@ -1795,8 +1829,10 @@ class SettingsDialog:
         preset_fit_ic50 = False
         preset_dose_box = False
         preset_qpcr_error_space = QPCRErrorSpace.LINEAR
+        preset_wb_matched = False
         preset_wb_normalize = WBNormalize.EACH_ROW
         if exp_val == "wb":
+            preset_wb_matched = self._wb_matched()
             preset_wb_normalize = WBNormalize(self._wb_normalize_var.get())
             preset_control = self._wb_control_var.get()
             preset_has_ref = self._wb_ref_var.get()
@@ -1845,7 +1881,7 @@ class SettingsDialog:
             fig_width=self.config.fig_width,
             fig_height=self.config.fig_height,
             error_bar=ErrorBarType(self._eb_var.get()),
-            paired=self._paired_var.get(),
+            paired=self._paired(),
             stats_method=self._selected_method(),
             data_type=self._selected_data_type(),
             posthoc=self._selected_posthoc(),
@@ -1885,6 +1921,7 @@ class SettingsDialog:
             preset_reference_gene=preset_reference_gene,
             preset_input_format=preset_input_fmt,
             preset_qpcr_error_space=preset_qpcr_error_space,
+            preset_wb_matched=preset_wb_matched,
             preset_wb_normalize=preset_wb_normalize,
             preset_blank_group=preset_blank,
             preset_readout=preset_readout,
@@ -1939,35 +1976,45 @@ def fit_window_to_screen(
 
 
 class TransformOnlyDialog:
-    """Simplified dialog for transform-only mode.
+    """The Transform Data window (called Transform Only before 1.8).
 
-    Shows only experiment preset selection and an option to include statistics.
-    Returns an updated ``PrismConfig`` or ``None`` on cancel.
+    Applies an experiment preset (optionally with statistics) or, from 1.8,
+    turns a long table wide or a wide table long. Returns a ``PrismConfig``
+    or ``None`` on cancel; a reshape rides on it as ``_reshape``.
     """
+
+    MODE_LABELS = {
+        "preset": "Experiment preset",
+        reshape.LONG_TO_WIDE: "Long → wide",
+        reshape.WIDE_TO_LONG: "Wide → long",
+    }
 
     def __init__(
         self,
         group_names: list[str],
         group_sizes: dict[str, int],
         base_config: PrismConfig | None = None,
+        table: Sequence[Sequence[Any]] | None = None,
     ) -> None:
         self.group_names = group_names
         self.group_sizes = group_sizes
         saved = PrismConfig.load()
         self.config = base_config if base_config is not None else saved
         self.result: PrismConfig | None = None
+        self.table = [list(row) for row in table] if table else None
+        self._long = self.table is not None and reshape.looks_long(self.table)
 
     def show(self) -> PrismConfig | None:
         if HAS_TTKB:
             self._root = ttkb.Window(
-                title="XSTARS — Transform Only",
+                title="XSTARS — Transform Data",
                 themename="cosmo",
                 resizable=(False, False),
                 minsize=(460, 400),
             )
         else:
             self._root = tk.Tk()
-            self._root.title("XSTARS — Transform Only")
+            self._root.title("XSTARS — Transform Data")
             self._root.resizable(False, False)
             self._root.minsize(420, 380)
         self._build_ui()
@@ -1987,13 +2034,29 @@ class TransformOnlyDialog:
         # --- Data summary ---
         summary_frame = ttk.Labelframe(root, text="Detected Data", padding=8)
         summary_frame.pack(fill="x", **pad)
-        summary_text = "  |  ".join(
-            f"{g}: n={self.group_sizes.get(g, 0)}" for g in self.group_names
+        self._summary_var = tk.StringVar()
+        ttk.Label(
+            summary_frame, textvariable=self._summary_var, wraplength=380
+        ).pack(anchor="w")
+
+        # --- What to do (from 1.8: long ↔ wide next to the presets) ---
+        self._mode_var = tk.StringVar(
+            value=reshape.LONG_TO_WIDE if self._long else "preset"
         )
-        ttk.Label(summary_frame, text=summary_text, wraplength=380).pack(anchor="w")
+        if self.table is not None:
+            mode_frame = ttk.Labelframe(root, text="Transform", padding=6)
+            mode_frame.pack(fill="x", **pad)
+            for mode, label in self.MODE_LABELS.items():
+                ttk.Radiobutton(
+                    mode_frame, text=label, variable=self._mode_var, value=mode,
+                ).pack(side="left", padx=8)
+        self._body = ttk.Frame(root)
+        self._body.pack(fill="x")
+        self._preset_part = ttk.Frame(self._body)
+        self._build_reshape_parts(ttk, pad)
 
         # --- Experiment Preset ---
-        exp_frame = ttk.Labelframe(root, text="Experiment Type", padding=6)
+        exp_frame = ttk.Labelframe(self._preset_part, text="Experiment Type", padding=6)
         exp_frame.pack(fill="x", **pad)
 
         self._exp_var = tk.StringVar(value=self.config.experiment_preset.value)
@@ -2013,7 +2076,7 @@ class TransformOnlyDialog:
         self._wb_frame = ttk.Frame(exp_frame)
         ttk.Label(self._wb_frame, text="Control group:").pack(anchor="w", padx=8)
         self._wb_control_var = tk.StringVar(
-            value=self.config.preset_control_group or self.group_names[0]
+            value=self.config.preset_control_group or (self.group_names[0] if self.group_names else "")
         )
         ttk.Combobox(
             self._wb_frame, textvariable=self._wb_control_var,
@@ -2029,7 +2092,7 @@ class TransformOnlyDialog:
         self._qpcr_frame = ttk.Frame(exp_frame)
         ttk.Label(self._qpcr_frame, text="Control group:").pack(anchor="w", padx=8)
         self._qpcr_control_var = tk.StringVar(
-            value=self.config.preset_control_group or self.group_names[0]
+            value=self.config.preset_control_group or (self.group_names[0] if self.group_names else "")
         )
         ttk.Combobox(
             self._qpcr_frame, textvariable=self._qpcr_control_var,
@@ -2057,7 +2120,7 @@ class TransformOnlyDialog:
         self._cck8_frame = ttk.Frame(exp_frame)
         ttk.Label(self._cck8_frame, text="Control group:").pack(anchor="w", padx=8)
         self._cck8_control_var = tk.StringVar(
-            value=self.config.preset_control_group or self.group_names[0]
+            value=self.config.preset_control_group or (self.group_names[0] if self.group_names else "")
         )
         ttk.Combobox(
             self._cck8_frame, textvariable=self._cck8_control_var,
@@ -2102,7 +2165,7 @@ class TransformOnlyDialog:
         self._on_preset_change()
 
         # --- Options ---
-        opts_frame = ttk.Labelframe(root, text="Options", padding=6)
+        opts_frame = ttk.Labelframe(self._preset_part, text="Options", padding=6)
         opts_frame.pack(fill="x", **pad)
 
         self._stats_var = tk.BooleanVar(value=False)
@@ -2131,6 +2194,106 @@ class TransformOnlyDialog:
                 side="right", padx=4
             )
 
+        self._mode_var.trace_add("write", lambda *_: self._on_mode_change())
+        self._on_mode_change()
+
+    # -- long ↔ wide ---------------------------------------------------
+
+    def _build_reshape_parts(self, ttk: Any, pad: dict[str, int]) -> None:
+        headers = reshape.headers_of(self.table) if self.table else []
+        # Two columns with the same name stay apart in the lists.
+        self._column_names = [
+            f"{name} ({index + 1})" if headers.count(name) > 1 else name
+            for index, name in enumerate(headers)
+        ]
+        none = "(none)"
+        try:
+            layout = reshape.guess_long_layout(self.table) if self.table else None
+        except ValueError:
+            layout = None
+
+        def name(column: int | None) -> str:
+            return self._column_names[column] if column is not None else none
+
+        self._long_part = ttk.Labelframe(self._body, text="Long → Wide", padding=6)
+        self._long_part.columnconfigure(1, weight=1)
+        self._long_vars: dict[str, tk.StringVar] = {}
+        roles = [
+            ("groups", "Groups:", False),
+            ("values", "Values:", False),
+            ("rows", "Row names:", True),
+            ("pair_by", "Pair rows by:", True),
+        ]
+        for row, (role, text, optional) in enumerate(roles):
+            column = getattr(layout, role) if layout is not None else None
+            if column is None and not optional and self._column_names:
+                column = len(self._column_names) - 1 if role == "values" else 0
+            var = tk.StringVar(value=name(column))
+            self._long_vars[role] = var
+            ttk.Label(self._long_part, text=text).grid(
+                row=row, column=0, sticky="w", padx=8, pady=2)
+            ttk.Combobox(
+                self._long_part, textvariable=var, state="readonly", width=24,
+                values=([none] if optional else []) + self._column_names,
+            ).grid(row=row, column=1, sticky="ew", padx=8, pady=2)
+
+        self._wide_part = ttk.Labelframe(self._body, text="Wide → Long", padding=6)
+        self._names_var = tk.BooleanVar(
+            value=bool(self.table) and reshape.first_column_is_names(self.table)
+        )
+        ttk.Checkbutton(
+            self._wide_part, text="First column is row names", variable=self._names_var,
+        ).pack(anchor="w", padx=8)
+        self._replicate_var = tk.BooleanVar(value=False)
+        ttk.Checkbutton(
+            self._wide_part, text="Add replicate number", variable=self._replicate_var,
+        ).pack(anchor="w", padx=8)
+        self._pad = pad
+
+    def _on_mode_change(self) -> None:
+        mode = self._mode_var.get()
+        parts = {
+            "preset": self._preset_part,
+            reshape.LONG_TO_WIDE: self._long_part,
+            reshape.WIDE_TO_LONG: self._wide_part,
+        }
+        for part in parts.values():
+            part.pack_forget()
+        if mode == "preset":
+            parts[mode].pack(fill="x")
+        else:
+            parts[mode].pack(fill="x", **self._pad)
+        if mode == "preset" or self.table is None:
+            self._summary_var.set("  |  ".join(
+                f"{g}: n={self.group_sizes.get(g, 0)}" for g in self.group_names
+            ))
+        else:
+            rows = sum(
+                1 for row in self.table[1:]
+                if not all(reshape.is_blank(cell) for cell in row)
+            )
+            self._summary_var.set(f"{rows} rows × {len(self.table[0])} columns")
+
+    def _reshape_choice(self) -> reshape.ReshapeChoice:
+        mode = self._mode_var.get()
+        if mode == reshape.WIDE_TO_LONG:
+            return reshape.ReshapeChoice(
+                mode, first_column_names=self._names_var.get(),
+                replicate=self._replicate_var.get(),
+            )
+        index = {name: i for i, name in enumerate(self._column_names)}
+        picked = {role: index.get(var.get()) for role, var in self._long_vars.items()}
+        if picked["groups"] is None or picked["values"] is None:
+            raise ValueError("Choose the Groups and Values columns.")
+        layout = reshape.LongLayout(
+            groups=picked["groups"], values=picked["values"],
+            rows=picked["rows"], pair_by=picked["pair_by"],
+        )
+        used = layout.columns()
+        if len(set(used)) != len(used):
+            raise ValueError("Choose a different column for each role.")
+        return reshape.ReshapeChoice(mode, layout=layout)
+
     def _on_preset_change(self) -> None:
         label = self._exp_var.get()
         val = self._exp_value_map.get(label, "none")
@@ -2156,6 +2319,17 @@ class TransformOnlyDialog:
             self._qpcr_format_frame.pack(fill="x", pady=2)
 
     def _on_ok(self) -> None:
+        if self._mode_var.get() != "preset":
+            try:
+                choice = self._reshape_choice()
+            except ValueError as exc:
+                messagebox.showwarning("XSTARS", str(exc), parent=self._root)
+                return
+            self.result = PrismConfig.load()
+            self.result._reshape = choice  # type: ignore[attr-defined]
+            self.result._include_stats = False  # type: ignore[attr-defined]
+            self._root.destroy()
+            return
         exp_label = self._exp_var.get()
         exp_val = self._exp_value_map.get(exp_label, "none")
         exp_preset = ExperimentPreset(exp_val)

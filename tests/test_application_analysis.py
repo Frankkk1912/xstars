@@ -604,7 +604,7 @@ class ApplicationAnalysisTests(unittest.TestCase):
         self.assertEqual(result.writeback_plan.images, [])
         self.assertEqual(
             result.writeback_plan.status_message,
-            "XSTARS: Transform only — data written",
+            "XSTARS: Transform data — data written",
         )
 
 
