@@ -18,8 +18,9 @@ pytest.importorskip("xlwings", reason="the ribbon code needs xlwings")
 
 from mcp import Client  # noqa: E402
 
-from tests.fake_excel import excel  # noqa: E402
+from tests.fake_excel import LAST_COLUMN, excel  # noqa: E402
 from xstars import api, artifacts, main, mcp_excel, mcp_server  # noqa: E402
+from xstars.application.contracts import cell_to_a1  # noqa: E402
 from xstars.config import ExperimentPreset, PrismConfig  # noqa: E402
 from xstars.fingerprint import data_fingerprint  # noqa: E402
 
@@ -226,6 +227,24 @@ def test_a_picture_alone_blocks_the_place(xl):
     assert "'B29'" in text
     sheet.charts[0].left = 5000
     assert ok("excel_analyze")
+
+
+def test_a_picture_over_many_narrow_columns_is_checked_to_its_edge(xl):
+    _book, sheet = _sheet_with(xl, PLAIN)
+    sheet.column_width = 1.0
+    sheet.cells[(30, 120)] = "my notes"
+    assert "has content" in refused("excel_analyze")
+    assert not sheet.pictures
+
+
+def test_results_at_the_right_edge_of_the_sheet(xl):
+    _book, sheet = _sheet_with(xl, PLAIN)
+    text = refused("excel_analyze", {"output_cell": "XFD1"})
+    assert "do not fit" in text and not sheet.pictures
+    ok("excel_analyze", {"output_cell": "A20"})
+    width = max(column for row, column in sheet.cells if row >= 20)
+    edge = cell_to_a1(1, LAST_COLUMN - width + 1)
+    assert ok("excel_analyze", {"output_cell": edge})["written"]["start_cell"] == edge
 
 
 def test_a_repeated_target_gets_its_own_picture(xl):

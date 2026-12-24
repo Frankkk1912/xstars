@@ -14,7 +14,7 @@ from xstars import mcp_install
 @pytest.fixture
 def config(tmp_path, monkeypatch):
     path = tmp_path / "Claude" / "claude_desktop_config.json"
-    monkeypatch.setattr(mcp_install, "config_path", lambda client: path)
+    monkeypatch.setattr(mcp_install, "config_paths", lambda client: [path])
     return path
 
 
@@ -67,12 +67,20 @@ def test_command_for_each_kind_of_install(monkeypatch, tmp_path):
     assert entry["args"] == ["--mode", "excel"]
 
 
-def test_store_version_of_claude_on_windows(monkeypatch, tmp_path):
+def test_both_versions_of_claude_on_windows(monkeypatch, tmp_path, capsys):
     monkeypatch.setattr(sys, "platform", "win32")
     monkeypatch.setenv("APPDATA", str(tmp_path / "Roaming"))
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "Local"))
     name = "claude_desktop_config.json"
-    assert mcp_install.config_path("claude") == tmp_path / "Roaming" / "Claude" / name
+    classic = tmp_path / "Roaming" / "Claude"
+    assert mcp_install.config_paths("claude") == [classic / name]
     package = tmp_path / "Local/Packages/Claude_abc/LocalCache/Roaming/Claude"
     package.mkdir(parents=True)
-    assert mcp_install.config_path("claude") == package / name
+    assert mcp_install.config_paths("claude") == [package / name]
+    # Both are there and nothing tells which one is in use: both get the server.
+    classic.mkdir(parents=True)
+    assert mcp_install.main([]) == 0
+    said = capsys.readouterr().out
+    for folder in (package, classic):
+        assert "xstars" in json.loads((folder / name).read_text(encoding="utf-8"))["mcpServers"]
+        assert str(folder / name) in said

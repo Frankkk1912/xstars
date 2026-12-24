@@ -10,7 +10,7 @@ import pandas as pd
 
 from xstars.application.contracts import cell_to_a1
 
-COLUMN_WIDTH, ROW_HEIGHT = 65.0, 15.0
+COLUMN_WIDTH, ROW_HEIGHT, LAST_COLUMN = 65.0, 15.0, 16384
 
 
 class Range:
@@ -24,7 +24,8 @@ class Range:
     columns = property(lambda self: SimpleNamespace(count=self._end[1] - self.column + 1))
     count = property(lambda self: self.rows.count * self.columns.count)
     last_cell = property(lambda self: Range(self.sheet, self._end))
-    left = property(lambda self: (self.column - 1) * COLUMN_WIDTH)
+    left = property(lambda self: (self.column - 1) * self.sheet.column_width)
+    width = property(lambda self: self.columns.count * self.sheet.column_width)
     top = property(lambda self: (self.row - 1) * self.sheet.row_height)
 
     @property
@@ -93,14 +94,23 @@ class Pictures(list):
         return picture
 
 
+class Cells(dict[tuple[int, int], Any]):
+    """The filled cells by (row, column)."""
+
+    last_cell = SimpleNamespace(row=1048576, column=LAST_COLUMN)
+
+
 class Sheet:
     def __init__(self, book: Book, name: str):
-        self.book, self.name, self.row_height = book, name, ROW_HEIGHT
-        self.cells: dict[tuple[int, int], Any] = {}
+        self.book, self.name = book, name
+        self.row_height, self.column_width = ROW_HEIGHT, COLUMN_WIDTH
+        self.cells = Cells()
         self.pictures, self.charts = Pictures(self), []
         self.api = SimpleNamespace(ProtectContents=False)
 
     def range(self, first: Any, last: tuple[int, int] | None = None) -> Range:
+        for _row, column in (first, last or first):
+            assert column <= LAST_COLUMN, "outside the sheet"
         return Range(self, first, last)
 
     @property

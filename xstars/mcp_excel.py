@@ -239,11 +239,15 @@ def _plain_cell(value: Any) -> Any:
 # ---------------------------------------------------------------------------
 
 
+def _last_column(sheet: Any) -> int:
+    return int(sheet.cells.last_cell.column)
+
+
 def _columns_covered(sheet: Any, row: int, column: int, width: float) -> int:
     """The last column a picture *width* points wide reaches from *column*."""
     right = float(sheet.range((row, column)).left) + width
-    last = column
-    while last < column + 100 and float(sheet.range((row, last + 1)).left) < right:
+    last, end = column, _last_column(sheet)
+    while last < end and float(sheet.range((row, last + 1)).left) < right:
         last += 1
     return last
 
@@ -276,7 +280,8 @@ def _require_free(sheet: Any, row: int, column: int, last_column: int) -> None:
 
     filled = _filled_cells(sheet, row, column, last_column)
     left = float(sheet.range((row, column)).left)
-    right = float(sheet.range((row, last_column + 1)).left)
+    edge = sheet.range((row, last_column))  # may be the sheet's last column
+    right = float(edge.left) + float(edge.width)
     top = float(sheet.range((row, column)).top)
     drawings = []
     for item in [*sheet.pictures, *sheet.charts]:
@@ -370,7 +375,11 @@ def _write(book: Any, sheet: Any, host: Any, standard: tuple[Any, Any] | None) -
         parse_cell(cell) for cell in
         [image.anchor_cell for image in plan.images] + [table.start_cell for table in plan.tables]
     )
-    last = max([column, *(column + len(table.values[0]) - 1 for table in plan.tables)])
+    last = max([column, *(parse_cell(table.start_cell)[1] + len(table.values[0]) - 1
+                          for table in plan.tables)])
+    if last > _last_column(sheet):
+        raise ToolError(f"Nothing was written: the tables do not fit to the right of "
+                        f"{sheet.name}!{_a1(row, column)}. Use an output_cell further left.")
     for image in plan.images:
         width = image.width or host.figure_sources[image.source_key].get_size_inches()[0] * 72
         last = max(last, _columns_covered(sheet, row, column, float(width)))

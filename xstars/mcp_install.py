@@ -20,21 +20,26 @@ SERVER = "xstars"
 CLIENTS = {"claude": "the Claude desktop app", "cursor": "Cursor"}
 
 
-def config_path(client: str) -> Path:
-    """Where *client* keeps its MCP servers on this computer."""
+def config_paths(client: str) -> list[Path]:
+    """Where *client* keeps its MCP servers on this computer.
+
+    More than one only when both Windows versions of Claude have settings here:
+    nothing tells which of them the user opens.
+    """
     home = Path.home()
     if client == "cursor":
-        return home / ".cursor" / "mcp.json"
+        return [home / ".cursor" / "mcp.json"]
     name = "claude_desktop_config.json"
     if sys.platform == "darwin":
-        return home / "Library" / "Application Support" / "Claude" / name
+        return [home / "Library" / "Application Support" / "Claude" / name]
     if sys.platform == "win32":
         # The Microsoft Store style package keeps its own copy of AppData.
         local = Path(os.environ.get("LOCALAPPDATA") or home / "AppData" / "Local")
-        for package in sorted(local.glob("Packages/Claude_*/LocalCache/Roaming/Claude")):
-            return package / name
-        return Path(os.environ.get("APPDATA") or home / "AppData" / "Roaming") / "Claude" / name
-    return Path(os.environ.get("XDG_CONFIG_HOME") or home / ".config") / "Claude" / name
+        packages = sorted(local.glob("Packages/Claude_*/LocalCache/Roaming/Claude"))
+        classic = Path(os.environ.get("APPDATA") or home / "AppData" / "Roaming") / "Claude"
+        folders = [*packages, *([classic] if classic.is_dir() or not packages else [])]
+        return [folder / name for folder in folders]
+    return [Path(os.environ.get("XDG_CONFIG_HOME") or home / ".config") / "Claude" / name]
 
 
 def _uvx() -> str | None:
@@ -100,18 +105,24 @@ def main(arguments: list[str]) -> int:
     parser.add_argument("--print", action="store_true", dest="show",
                         help="only show what would be added")
     options = parser.parse_args(arguments)
-    path, entry = config_path(options.client), server_entry(options.mode)
+    paths, entry = config_paths(options.client), server_entry(options.mode)
     if options.show:
-        print(f"File: {path}")
+        for path in paths:
+            print(f"File: {path}")
         print(json.dumps({"mcpServers": {SERVER: entry}}, ensure_ascii=False, indent=2))
         return 0
-    try:
-        backup = install(path, entry)
-    except (OSError, ValueError) as exc:
-        print(f"XSTARS was not added: {exc}", file=sys.stderr)
+    failed = False
+    for path in paths:
+        try:
+            backup = install(path, entry)
+        except (OSError, ValueError) as exc:
+            print(f"XSTARS was not added: {exc}", file=sys.stderr)
+            failed = True
+            continue
+        print(f"Added XSTARS to {CLIENTS[options.client]}: {path}")
+        if backup is not None:
+            print(f"The file as it was: {backup}")
+    if failed:
         return 1
-    print(f"Added XSTARS to {CLIENTS[options.client]}: {path}")
-    if backup is not None:
-        print(f"The file as it was: {backup}")
     print(f"Quit {CLIENTS[options.client]} completely and open it again to load XSTARS.")
     return 0
