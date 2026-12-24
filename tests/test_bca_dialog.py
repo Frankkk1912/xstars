@@ -279,6 +279,13 @@ def test_manager_lists_kinds_and_protects_the_built_in(manager):
     assert {p.name for p in protocol_file.available()} == {BUILTIN, "Lab 3"}
 
 
+def test_community_button_opens_the_shared_protocols(manager, monkeypatch):
+    opened = []
+    monkeypatch.setattr(protocols_dialog.webbrowser, "open", opened.append)
+    manager.buttons["Community protocols…"].invoke()
+    assert opened == ["https://github.com/Frankkk1912/xstars-community"]
+
+
 def test_duplicate_gets_a_free_name(manager):
     _select(manager, BUILTIN)
     manager._on_duplicate()

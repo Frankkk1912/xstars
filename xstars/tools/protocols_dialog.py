@@ -27,7 +27,7 @@ from ..protocol_file import KIND_LABELS, ProtocolFile
 from .protocol_dialog import EditProtocolDialog, center_on, close_modal
 
 TITLE = "XSTARS Protocols"
-COMMUNITY_URL = ""  # the public protocol library; its button shows once this is set
+COMMUNITY_URL = "https://github.com/Frankkk1912/xstars-community"  # protocols users share
 
 
 def details(protocol: ProtocolFile) -> str:
@@ -116,11 +116,9 @@ class ProtocolsDialog:
 
         bottom = ttk.Frame(window, padding=(12, 0, 12, 12))
         bottom.pack(fill="x")
-        if COMMUNITY_URL:
-            ttk.Button(
-                bottom, text="Community protocols…",
-                command=lambda: webbrowser.open(COMMUNITY_URL),
-            ).pack(side="left")
+        self.buttons["Community protocols…"] = ttk.Button(
+            bottom, text="Community protocols…", command=lambda: webbrowser.open(COMMUNITY_URL))
+        self.buttons["Community protocols…"].pack(side="left")
         ttk.Button(bottom, text="Done", command=self._on_done).pack(side="right")
         self._load(self._chosen)
         window.resizable(False, False)
