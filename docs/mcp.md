@@ -11,7 +11,7 @@ online.
 
 ## Install
 
-Comes with the XSTARS release after 1.7.0 and needs Python 3.11 or newer.
+Comes with XSTARS 1.8.0 and needs Python 3.11 or newer.
 
 ```bash
 pip install "xstars[mcp]"

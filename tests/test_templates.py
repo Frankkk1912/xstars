@@ -93,6 +93,13 @@ def test_matched_experiments_find_what_independent_samples_miss():
     assert all(pair.p_value > 0.05 for pair in plain.pairs)
 
 
+def test_wb_sheet_links_to_the_article():
+    openpyxl = pytest.importorskip("openpyxl")
+    spec = next(s for s in BUILDER.SHEETS if s.name == "WB")
+    cell = openpyxl.load_workbook(ROOT / "XSTARS_Templates.xlsx")["WB"]["B3"]
+    assert (cell.value, cell.hyperlink.target) == spec.link
+
+
 def test_every_sheet_is_in_the_guide():
     assert [s.name for s in BUILDER.SHEETS] == list(BUILDER.SHEET_GUIDE)
 
