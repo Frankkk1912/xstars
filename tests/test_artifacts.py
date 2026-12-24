@@ -141,6 +141,8 @@ def test_cautions_are_saved_with_the_figure(tmp_path, identity, frame, stats_res
     # Figures saved before 1.8.1 have no such field
     _, document = _saved_document(tmp_path, identity)
     del document["stats_result"]["cautions"]
+    document.pop("checksum")
+    document["checksum"] = artifacts._document_checksum(document)
     _rewrite_document(tmp_path, identity, document)
     assert load_artifact(identity, tmp_path).stats_result.cautions == []
 
