@@ -60,7 +60,7 @@ AI agents can call XSTARS through its MCP server (Python 3.11+):
 
 ```bash
 pip install "xstars[mcp]"
-xstars mcp --check     # then add `xstars mcp` to your MCP client
+xstars mcp install     # adds it to the Claude desktop app
 ```
 
 Set-up and tools: https://github.com/Frankkk1912/xstars/blob/main/docs/mcp.md

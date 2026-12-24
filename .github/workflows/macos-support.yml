@@ -67,6 +67,38 @@ jobs:
       - name: Compile Python sources and tests
         run: python -m compileall -q xstars tests
 
+  mcp-tests:
+    name: ${{ matrix.os }} / MCP server
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install project with the MCP extra
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev,mcp]" pyinstaller
+      - name: Run MCP tests
+        run: python -m pytest tests/test_mcp_server.py tests/test_mcp_excel.py tests/test_mcp_install.py
+      - name: The server offers the Excel tools
+        shell: bash
+        run: python -m xstars.cli mcp --check 2>&1 | grep excel_analyze
+      - name: Build the Windows programs
+        if: runner.os == 'Windows'
+        run: python -m PyInstaller xstars.spec --clean
+      - name: The packaged server answers a client
+        if: runner.os == 'Windows'
+        env:
+          XSTARS_MCP_COMMAND: dist/xstars/xstars-mcp.exe
+        run: python -m pytest tests/test_mcp_stdio.py
+
   macos-pkg-build:
     name: macOS / Build installer package
     runs-on: macos-latest
@@ -96,6 +128,8 @@ jobs:
           scipy, scikit_posthocs, seaborn; import sys;
           assert sys.prefix in xstars.__file__, xstars.__file__;
           print('OK', xstars.__version__)"
+      - name: The bundled runtime has the MCP server with its Excel tools
+        run: installer/mac/staging/python/bin/python3 -m xstars.cli mcp --check 2>&1 | grep excel_analyze
       - name: Check bundled runtime dependency consistency
         run: installer/mac/staging/python/bin/python3 -m pip check
       - name: Build unsigned macOS installer

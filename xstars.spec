@@ -6,6 +6,7 @@ Build command:
 
 Output:
     Windows: dist/xstars/xstars.exe  (one-dir mode)
+             dist/xstars/xstars-mcp.exe  (MCP server for AI agents)
     macOS:   dist/xstars/xstars       (one-dir Unix binary)
              dist/XSTARS.app          (BUNDLE wrapping the same binary so
                                        Tkinter dialogs render correctly)
@@ -15,7 +16,7 @@ import re
 import sys
 from pathlib import Path
 
-from PyInstaller.utils.hooks import collect_all
+from PyInstaller.utils.hooks import collect_all, collect_submodules, copy_metadata
 
 block_cipher = None
 IS_MAC = sys.platform == "darwin"
@@ -48,9 +49,13 @@ else:
     ]
 
 pandas_datas, pandas_binaries, pandas_hiddenimports = collect_all("pandas")
+# The MCP server (xstars-mcp); the SDK reads its own version at run time.
+# mcp.cli is its developer command and needs packages XSTARS does not install.
+mcp_hiddenimports = collect_submodules("mcp", filter=lambda name: not name.startswith("mcp.cli"))
+mcp_datas = copy_metadata("mcp")
 
 a = Analysis(
-    ["xstars/cli.py"],
+    ["xstars/cli.py", "xstars/mcp_main.py"],
     pathex=[],
     binaries=[*pandas_binaries],
     datas=[
@@ -59,6 +64,7 @@ a = Analysis(
         # ttkbootstrap themes
         (str(ttkb_root), "ttkbootstrap"),
         *pandas_datas,
+        *mcp_datas,
     ],
     hiddenimports=[
         *xlwings_backend,
@@ -81,6 +87,7 @@ a = Analysis(
         "pandas._libs.tslibs.np_datetime",
         "pandas._libs.tslibs.nattype",
         *pandas_hiddenimports,
+        *mcp_hiddenimports,
         # tkinter
         "tkinter",
         "tkinter.ttk",
@@ -105,6 +112,11 @@ a = Analysis(
         "xstars.artifacts",
         "xstars.verify",
         "xstars.error_log",
+        "xstars.mcp_server",
+        "xstars.mcp_excel",
+        "xstars.mcp_install",
+        "xstars.methods_text",
+        "xstars.verify",
         "xstars.wps_service",
         "xstars.application",
         "xstars.application.analysis",
@@ -145,9 +157,14 @@ a = Analysis(
 
 pyz = PYZ(a.pure, a.zipped_data, cipher=block_cipher)
 
+def scripts_without(name):
+    """One program's scripts: everything analysed but the other entry point."""
+    return [script for script in a.scripts if script[0] != name]
+
+
 exe = EXE(
     pyz,
-    a.scripts,
+    scripts_without("mcp_main"),
     [],
     exclude_binaries=True,
     name="xstars",
@@ -162,8 +179,25 @@ exe = EXE(
     icon=None,  # add .ico (Win) / .icns (Mac) path here if desired
 )
 
+# The MCP server for AI agents. It talks over standard input and output, which
+# a program without a console does not reliably have.
+mcp_exe = EXE(
+    pyz,
+    scripts_without("cli"),
+    [],
+    exclude_binaries=True,
+    name="xstars-mcp",
+    debug=False,
+    bootloader_ignore_signals=False,
+    strip=False,
+    upx=not IS_MAC,
+    console=True,
+    icon=None,
+)
+
 coll = COLLECT(
     exe,
+    mcp_exe,
     a.binaries,
     a.datas,
     strip=False,

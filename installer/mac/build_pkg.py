@@ -395,7 +395,7 @@ def install_project(
     ]
     if xlwings_requirement is not None:
         argv.append(xlwings_requirement)
-    argv.append(f"{repo_root}[excel]")
+    argv.append(f"{repo_root}[excel,mcp]")
     _run_checked(
         argv,
         runner,
