@@ -145,7 +145,7 @@ From 1.8 a table with two factors is drawn as one grouped chart. Put the first f
 
 - **Letters between clusters (A, B)**, off by default: a line and an uppercase letter above each cluster compare the clusters through their estimated marginal means (Tukey). When the interaction is significant the results say so, because the difference between clusters then depends on the column.
 - **Swap rows and columns** draws the columns as clusters and the labels as the series, and compares accordingly.
-- Two-way ANOVA needs at least 2 values in every cell (cells may differ in size) and is for unpaired, continuous data: with Data type set to Ordinal it is refused, and values that Auto-detect takes for scores still run, with a note in the results that points to Each cluster separately for the rank tests. Residual normality and equal variances are reported but do not change the test. Repeated measures, three factors and Duncan / LSD are not offered.
+- Two-way ANOVA needs at least 2 values in every cell (cells may differ in size) and is for unpaired, continuous data: with Data type set to Ordinal it is refused, and values that Auto-detect takes for scores still run, with a note in the results that points to Each cluster separately for the rank tests. Residual normality and equal variances are reported but do not change the test. Repeated measures and three factors are not offered; Duncan and LSD are not available yet.
 - The results sheet gets the ANOVA table, the comparisons within each cluster and, when asked for, the comparisons between clusters.
 
 **Canvas size:** In Run Analysis → Figure, choose:
@@ -254,12 +254,12 @@ Save figures as **PNG**, **TIFF**, **SVG**, or **PDF** — with custom DPI up to
 
 ### Option A: 📥 Installer (Recommended — no Python needed)
 
-1. Download `XSTARS_v1.7.0_Windows_Excel_Setup.exe` from [Releases](https://github.com/Frankkk1912/xstars/releases)
+1. Download `XSTARS_v1.8.0_Windows_Excel_Setup.exe` from [Releases](https://github.com/Frankkk1912/xstars/releases)
 2. Run the installer — it sets up the Excel add-in automatically
 3. Open Excel → you'll see the **XSTARS** tab in the ribbon
 4. Select your data (with headers) → click **Run** 🎉
 
-> 💡 **New to XSTARS?** Download `XSTARS_Templates_v1.7.0.xlsx` from the [latest release](https://github.com/Frankkk1912/xstars/releases/latest) for ready-to-run example datasets covering every chart type and experiment preset — just click Run on any sheet to see XSTARS in action.
+> 💡 **New to XSTARS?** Download `XSTARS_Templates_v1.8.0.xlsx` from the [latest release](https://github.com/Frankkk1912/xstars/releases/latest) for ready-to-run example datasets covering every chart type and experiment preset — just click Run on any sheet to see XSTARS in action.
 
 ### Option B: 📑 WPS Office Support (Windows)
 
@@ -268,11 +268,11 @@ XSTARS provides a standalone distribution for **Kingsoft WPS Spreadsheet**:
 - **Official Support**: WPS 365 / 12.x 64-bit (Professional, Commercial, Enterprise, and Education editions).
 - **Personal Edition**: Supported as Beta preview.
 - **Offline & Secure**: Runs entirely on local loopback (`127.0.0.1`) without external network dependencies.
-- See the [WPS Installation & User Guide](docs/wps-installation.md) for full setup instructions (`XSTARS_v1.7.0_Windows_WPS_Setup.exe`).
+- See the [WPS Installation & User Guide](docs/wps-installation.md) for full setup instructions (`XSTARS_v1.8.0_Windows_WPS_Setup.exe`).
 
 ### macOS: 📦 Installer (Recommended — no Python needed)
 
-On an Apple Silicon Mac, download `XSTARS_v1.7.0_macOS_Excel_Setup.pkg`, double-click it, and follow Installer. The per-user package includes Python 3.12, all dependencies, the Excel startup add-in, and the xlwings bridge—there is no Python environment or manual VBA import to prepare. See the [macOS Installer Guide](docs/macos-installer.md) for requirements, unsigned-package release options, and uninstall instructions. WPS for Mac is not supported.
+On an Apple Silicon Mac, download `XSTARS_v1.8.0_macOS_Excel_Setup.pkg`, double-click it, and follow Installer. The per-user package includes Python 3.12, all dependencies, the Excel startup add-in, and the xlwings bridge—there is no Python environment or manual VBA import to prepare. See the [macOS Installer Guide](docs/macos-installer.md) for requirements, unsigned-package release options, and uninstall instructions. WPS for Mac is not supported.
 
 #### macOS Developer Mode (source-debugging fallback)
 
@@ -304,7 +304,7 @@ From 1.7.0, programs call XSTARS through `xstars.api` (stable within 1.x: `api.a
 
 A saved figure can be traced back to its data without Excel: `xstars verify figure.png workbook.xlsx` reports the sheet and range that hold the figure's table, and `--search FOLDER` finds the workbook ([details](docs/contract/verify.md)).
 
-From the release after 1.7.0, AI agents can call XSTARS as a tool through its MCP server: `pip install "xstars[mcp]"`, then add `xstars mcp` to Claude, Cursor or another MCP client. The agent gets XSTARS's test choice, P values, a Methods paragraph and the figure, instead of doing the maths itself ([set-up and tools](docs/mcp.md)).
+From 1.8.0, AI agents can call XSTARS as a tool through its MCP server: `pip install "xstars[mcp]"`, then add `xstars mcp` to Claude, Cursor or another MCP client. The agent gets XSTARS's test choice, P values, a Methods paragraph and the figure, instead of doing the maths itself ([set-up and tools](docs/mcp.md)).
 
 ---
 

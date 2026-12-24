@@ -85,7 +85,11 @@ Other `PrismConfig` fields are accepted but may change.
 
 `Result`: `preset`, `fingerprint`, `labeled`, `analyses` (list of
 `Analysis`), `extra_figures` (`"dose_response_figure"`,
-`"standard_curve_figure"`), `standard_curve` (ELISA fit), `target(name)`, and
+`"standard_curve_figure"`), `standard_curve` (ELISA fit), `dose_response`
+(CCK-8 fit, from 1.8; `None` unless a curve or IC50 was asked for: a dict
+with `ic50`, `ic50_text`, `ic50_95ci`, `unit`, `method`, `r_squared` and, for
+the 3PL fit, `relative_ic50`, `relative_ic50_95ci`, `bottom`, `top`, `hill`;
+`ic50` is `None` when the tested doses do not reach 50 %), `target(name)`, and
 for a single analysis the shortcuts `data`, `stats`, `stats_table`,
 `figure`, `settings`.
 
