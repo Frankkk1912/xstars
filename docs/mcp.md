@@ -5,27 +5,60 @@ as a tool instead of doing the statistics itself. Same table and settings,
 same numbers as the Excel and WPS add-ins, every time, with a Methods
 paragraph and a record of how the figure was made.
 
-It runs on your computer over stdio. It reads only the files the agent points
-it at, writes only the figure files it is asked to save, and never goes
-online.
+It runs on your computer over stdio and never goes online. There are two ways
+to use it, and one server offers both:
+
+- **In Excel** (Windows and Mac): the agent reads the table you selected in
+  the open workbook and puts the figure and the statistics tables under it,
+  as the XSTARS ribbon button does. Your data and the results stay in the
+  workbook.
+- **From files or pasted rows**: the agent gets the results in the chat and
+  saves the figure where you ask. Excel need not be installed.
+
+Say which you want ("analyse my selection in Excel", "use data.xlsx"); the
+agent asks when it cannot tell. The XSTARS add-in is not needed for either.
 
 ## Install
 
-Comes with XSTARS 1.8.0 and needs Python 3.11 or newer.
+The server comes with XSTARS 1.8.0 (from files or pasted rows). Excel mode,
+`xstars mcp install` and the copy in the Excel installers come with the
+release after it. Three ways:
 
-```bash
-pip install "xstars[mcp]"
-xstars mcp --check        # lists the tools and exits
+**1. Ask your agent.** For agents that can run commands on your computer
+(Claude Code, Cursor, Codex and others). Paste this:
+
+> Install the XSTARS MCP server for me and connect it to the app I am using.
+> Follow https://github.com/Frankkk1912/xstars/blob/main/docs/mcp-install.md
+
+**2. With the XSTARS installer.** The Windows and Mac Excel installers bring
+the server along, with nothing else to install. Run once, in PowerShell or
+Terminal, to add it to the Claude desktop app:
+
+```powershell
+# Windows
+& "$((Get-ItemProperty HKCU:\Software\XSTARS).InstallPath)\xstars\xstars-mcp.exe" install
 ```
 
-Or let [uv](https://docs.astral.sh/uv/) manage it, with nothing installed
-by hand:
-
 ```bash
-uvx --python 3.12 --from "xstars[mcp]" xstars mcp --check
+# Mac
+"$HOME/Library/Application Support/XSTARS/python/bin/python3" -m xstars.cli mcp install
 ```
 
-## Connect a client
+**3. With uv or pip.** [uv](https://docs.astral.sh/uv/) brings its own Python:
+
+```bash
+uvx --python 3.12 --from "xstars[mcp]" xstars mcp --check     # lists the tools
+uvx --python 3.12 --from "xstars[mcp]" xstars mcp install     # adds it to the Claude desktop app
+```
+
+With pip (Python 3.11 or newer): `pip install "xstars[mcp]"`, then
+`xstars mcp install`.
+
+`install` keeps everything else in the app's settings file and saves a copy
+of it first. `--client cursor` is for Cursor, `--print` only shows what would
+be added. Quit the app completely and open it again afterwards.
+
+### Add it by hand
 
 **Claude Code**
 
@@ -33,37 +66,62 @@ uvx --python 3.12 --from "xstars[mcp]" xstars mcp --check
 claude mcp add xstars -- uvx --python 3.12 --from "xstars[mcp]" xstars mcp
 ```
 
-**Claude Desktop, Cursor and other clients** (the `mcpServers` block of the
-client's MCP config file):
+**Claude desktop app, Cursor and other clients** (the `mcpServers` block of
+the client's MCP settings file; use the full path of `uvx`, because a desktop
+app does not see your terminal's PATH):
 
 ```json
 {
   "mcpServers": {
     "xstars": {
-      "command": "uvx",
+      "command": "/full/path/to/uvx",
       "args": ["--python", "3.12", "--from", "xstars[mcp]", "xstars", "mcp"]
     }
   }
 }
 ```
 
-With `pip install` instead, use the full path of the `xstars` command
-(`which xstars`, or `where xstars` on Windows) as `command` and `["mcp"]` as
-`args`.
+### Choose one mode
+
+Add `--mode file` or `--mode excel` after `mcp` (also for `install`) to offer
+only one set of tools. The default is `both`. On Linux only `file` exists.
+
+## Working in Excel
+
+1. Open the workbook in Excel and select the table with its header row.
+2. Ask, for example: "Use XSTARS on my selection in Excel. The rows are
+   paired by experiment."
+
+- Results go two rows below the data on the same sheet, or where you say.
+- Nothing is overwritten or covered. If the place is taken the agent is told
+  so, with the next free cell, and nothing is written.
+- The workbook is not saved for you. Excel's Undo does not take the results
+  back, as with the ribbon buttons; delete the figure and tables instead.
+- Export Image in the ribbon works on these figures. On a Mac, save a new
+  workbook once before the analysis for that.
+- On a Mac, the first use asks whether the app may control Microsoft Excel.
+  Allow it. To change it later: System Settings > Privacy & Security >
+  Automation.
+- When Excel does not answer, a cell is usually still being edited: press Esc.
+- WPS is not supported in this mode yet; use a file.
 
 ## Tools
 
 | Tool | What it does |
 | --- | --- |
 | `list_presets` | Version, each preset's table layout with an example, every setting and its allowed values. |
-| `analyze` | One experiment: preset processing (WB, qPCR, CCK-8, ELISA or plain groups), the test XSTARS chooses, every comparison with its P value, n / mean / SD / SEM per group, processed data, a Methods paragraph, a legend line, warnings. Shows the figure to the agent and, with `figure_path`, saves it. |
+| `analyze` | One experiment: preset processing (WB, qPCR, CCK-8, ELISA, LDH, dual luciferase, migration or plain groups), the test XSTARS chooses, every comparison with its P value, n / mean / SD / SEM per group, processed data, a Methods paragraph, a legend line, warnings. Shows the figure to the agent and, with `figure_path`, saves it. |
 | `redraw` | New look for a stored analysis (chart type, labels, palette, size ...). Statistics are not rerun; settings that would change them are refused. |
+| `excel_workbooks` | The open workbooks, their sheets and the current selection. |
+| `excel_read` | The cells of a range in an open workbook. |
+| `excel_analyze` | `analyze` for the table in the open workbook (default: the selection). Writes the figure and tables into the sheet and returns the same results plus `written` (where). |
+| `excel_data_check` | `data_check` for the table in the open workbook. |
 | `data_check` | Groups or values that look entered twice. Runs no statistics. |
 | `read_figure` | The fingerprint and record a saved XSTARS figure carries. |
 | `verify_figure` | Whether a workbook still holds the table a figure was drawn from, and where. |
 | `find_source` | The workbooks in a folder that hold a figure's data. |
 
-Tables go in as rows (header row of group names first) or as a file:
+For `analyze`, tables go in as rows (header row of group names first) or as a file:
 `.xlsx`, `.xlsm`, `.csv` or `.tsv`, with `sheet` and an A1 `cell_range`. A
 figure made from a file records the file name, sheet and range, so
 `verify_figure` can find the data again later.

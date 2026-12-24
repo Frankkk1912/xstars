@@ -211,6 +211,53 @@ def _preset(value: Any) -> ExperimentPreset:
         raise ValueError(f"preset must be one of {', '.join(PRESETS)}; got {value!r}") from None
 
 
+def _table_fingerprint(rows: list[list[Any]]) -> str:
+    try:
+        return data_fingerprint(rows)
+    except ValueError:
+        return ""
+
+
+def _resolve_settings(
+    rows: list[list[Any]],
+    preset: str | ExperimentPreset,
+    settings: PrismConfig | Mapping[str, Any] | None,
+    options: Mapping[str, Any],
+) -> tuple[PrismConfig, Any, Any]:
+    """The settings an analysis of *rows* runs with, and the table split in labels and values.
+
+    Fills in what the Excel dialog would: the control, blank and LDH maximum
+    release guessed from the names, and the reference of a labeled WB or qPCR
+    table.
+    """
+    from .application import analysis as engine
+
+    config = make_settings(settings, **options)
+    config = replace(config, experiment_preset=_preset(preset), export_path="")
+    if not rows or not rows[0]:
+        raise ValueError("The table needs a header row and data rows.")
+    if not config.data_sha256:
+        config = replace(config, data_sha256=_table_fingerprint(rows))
+
+    # A grouped chart's cluster names, numbers included, are no group: read
+    # them before the preset's control and reference are guessed.
+    labels, frame = engine.grouped_labels(*engine.split_labels(rows), config)
+    groups = [str(column) for column in frame.columns]
+    explicit = set(options) | (
+        set(settings) if isinstance(settings, Mapping) else set()
+    )
+    kind = config.experiment_preset
+    engine.fill_preset_groups(config, groups)
+    if (
+        labels is not None
+        and kind in (ExperimentPreset.WB, ExperimentPreset.QPCR)
+        and "preset_has_reference" not in explicit
+        and not isinstance(settings, PrismConfig)
+    ):
+        config = replace(config, preset_has_reference=True)
+    return config, labels, frame
+
+
 def analyze(
     table: Any,
     preset: str | ExperimentPreset = "none",
@@ -241,35 +288,10 @@ def analyze(
     """
     from .application import analysis as engine
 
-    config = make_settings(settings, **options)
-    config = replace(config, experiment_preset=_preset(preset), export_path="")
     rows = table_rows(table)
-    if not rows or not rows[0]:
-        raise ValueError("The table needs a header row and data rows.")
-    try:
-        data_sha256 = data_fingerprint(rows)
-    except ValueError:
-        data_sha256 = ""
-    if not config.data_sha256:
-        config = replace(config, data_sha256=data_sha256)
-
-    # A grouped chart's cluster names, numbers included, are no group: read
-    # them before the preset's control and reference are guessed.
-    labels, frame = engine.grouped_labels(*engine.split_labels(rows), config)
-    groups = [str(column) for column in frame.columns]
-    explicit = set(options) | (
-        set(settings) if isinstance(settings, Mapping) else set()
-    )
+    config, labels, frame = _resolve_settings(rows, preset, settings, options)
     kind = config.experiment_preset
-    config = replace(config)
-    engine.fill_preset_groups(config, groups)
-    if (
-        labels is not None
-        and kind in (ExperimentPreset.WB, ExperimentPreset.QPCR)
-        and "preset_has_reference" not in explicit
-        and not isinstance(settings, PrismConfig)
-    ):
-        config = replace(config, preset_has_reference=True)
+    data_sha256 = _table_fingerprint(rows)
 
     result = Result(preset=kind.value, fingerprint=data_sha256, analyses=[])
     if engine.uses_grouped_chart(labels, config):

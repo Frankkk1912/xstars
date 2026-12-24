@@ -439,7 +439,7 @@ def test_assemble_staging_installs_non_editably_and_gathers_assets(
     xlwings_pin = (
         f"xlwings=={build_pkg.embedded_xlwings_vba_version(assets / 'XSTARS_mac.xlsm')}"
     )
-    project_req = f"{repo}[excel]"
+    project_req = f"{repo}[excel,mcp]"
     assert install == (
         str(python_executable),
         "-m",

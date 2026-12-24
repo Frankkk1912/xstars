@@ -13,7 +13,8 @@ other experiments can follow, each with its own `kind`. How figures look
 Protocols are edited, imported, exported, copied and deleted in one window for
 all kinds (ribbon: Tools → Protocols). The built-in one can only be saved as a
 new protocol. An imported protocol appears in its tool's
-protocol list next to the built-in one.
+protocol list next to the built-in one. Users share theirs in
+[xstars-community](https://github.com/Frankkk1912/xstars-community).
 
 ## File
 
