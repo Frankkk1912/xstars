@@ -2,7 +2,7 @@
 ; Produces XSTARS_vX.Y.Z_Windows_WPS_Setup.exe for Windows 10/11 x64 (WPS 365/12.x)
 
 #ifndef AppVersion
-#define AppVersion "1.8.0"
+#define AppVersion "1.8.1"
 #endif
 
 [Setup]

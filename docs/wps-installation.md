@@ -30,7 +30,7 @@ XSTARS for WPS 采用独立的双组件架构：
 
 ### 步骤一：运行安装包
 
-1. 下载并运行 `XSTARS_v1.8.0_Windows_WPS_Setup.exe`。
+1. 下载并运行 `XSTARS_v1.8.1_Windows_WPS_Setup.exe`。
 2. 安装器为当前用户单用户安装（无需管理员提权，默认安装路径为 `%LOCALAPPDATA%\XSTARS-WPS`）。
 3. 安装器会自动完成以下配置：
    - 释放后台 Python 服务及运行环境到 `{app}\service`；
@@ -75,7 +75,7 @@ XSTARS for WPS 采用独立的双组件架构：
 
 ### 升级
 
-- 直接运行新版 `XSTARS_v1.8.0_Windows_WPS_Setup.exe` 进行覆盖安装。
+- 直接运行新版 `XSTARS_v1.8.1_Windows_WPS_Setup.exe` 进行覆盖安装。
 - 升级后同样打开安装页面并保持窗口开启，重启 WPS 表格：页面启动时会移除 WPS 缓存的旧版加载项，WPS 重启后自动加载新版，原有的启用状态保留。
 - 安装前会自动将现有 WPS 加载项配置备份至 `%LOCALAPPDATA%\XSTARS-WPS\backup\backup_<时间戳>\`。
 - 安装器会自动继承 `%USERPROFILE%\.xstars\wps_service.json` 中的现有安全令牌与端口，用户个性化设置（`%USERPROFILE%\.xstars\settings.json`）与历史数据保持完好。

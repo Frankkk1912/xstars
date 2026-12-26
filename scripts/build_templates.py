@@ -18,7 +18,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "XSTARS_Templates.xlsx"
-VERSION = "1.8.0"
+VERSION = "1.8.1"
+# 1.8 features stay marked as 1.8.0; a later patch bump keeps that label.
+NEW_IN = "1.8.0"
 REPO_URL = "https://github.com/Frankkk1912/xstars"
 # Columns from one example to the next, so results do not run into each other.
 BLOCK_COLUMNS = 9
@@ -897,7 +899,7 @@ def _start_here(ws) -> None:
             ws.cell(row + 1, c).border = rule
         row += 2
 
-    section(f"New in {VERSION}", "新功能")
+    section(f"New in {NEW_IN}", "新功能")
     for label, target, en, zh in [
         ("Grouped chart", "Grouped Chart",
          "Two factors in one figure, with a two-way ANOVA; or several genes or proteins.",
@@ -1008,7 +1010,7 @@ def build(path: Path = OUTPUT) -> Path:
         ws = wb.create_sheet(spec.name)
         ws.sheet_view.showGridLines = True
         ws.column_dimensions["A"].width = 3
-        ws.cell(1, 2, f"{spec.name}  ★ New in {VERSION}" if spec.new else spec.name).font = h2
+        ws.cell(1, 2, f"{spec.name}  ★ New in {NEW_IN}" if spec.new else spec.name).font = h2
         ws.cell(2, 2, spec.intro).font = muted
         if spec.link:
             ws.cell(3, 2, spec.link[0]).font = Font(color="0563C1", underline="single")
@@ -1028,7 +1030,7 @@ def build(path: Path = OUTPUT) -> Path:
             next_column += max(span + 1, BLOCK_COLUMNS)
             ws.cell(4, c, block.title).font = bold
             if block.new and not spec.new:
-                ws.cell(3, c, f"★ New in {VERSION}").font = Font(bold=True, color="C0392B")
+                ws.cell(3, c, f"★ New in {NEW_IN}").font = Font(bold=True, color="C0392B")
             for k in range(span):
                 ws.cell(4, c + k).fill = note_fill
             for i, step in enumerate(block.steps):
