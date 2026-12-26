@@ -411,7 +411,7 @@ def keep_shared_bio(table: SuperplotTable) -> SuperplotTable:
         group: [item for item in table.replicates[group] if item.bio_id in shared]
         for group in table.groups
     }
-    return SuperplotTable(
+    kept = SuperplotTable(
         groups=list(table.groups),
         replicates=replicates,
         layout=table.layout,
@@ -419,8 +419,13 @@ def keep_shared_bio(table: SuperplotTable) -> SuperplotTable:
         bio_column=table.bio_column,
         tech_column=table.tech_column,
         value_column=table.value_column,
-        missing=table.missing,
+        missing=False,
     )
+    # Judge missing values on the paired IDs that remain. A blank that
+    # belonged only to an excluded replicate must not suggest Nested.
+    counts = kept.tech_counts()
+    kept.missing = bool(table.missing and counts and min(counts) < max(counts))
+    return kept
 
 
 def table_from_dict(value: Any) -> SuperplotTable | None:

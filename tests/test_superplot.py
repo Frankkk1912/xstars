@@ -257,6 +257,14 @@ def test_migration_sample_averaging_methods_text():
     text = methods_paragraph(result.analyses[0])
     assert "sample ID" in text
     assert "n is the number of samples" in text
+    nested = api.analyze(
+        nested, "migration", plot=False, preset_aggregate_by_sample=True,
+        preset_superplot_test="nested",
+    )
+    nested_text = methods_paragraph(nested.analyses[0])
+    assert "nested model" in nested_text
+    assert "reduced to the mean" not in nested_text
+    assert "n is the number of samples" in nested_text
 
 
 def test_missing_named_column_is_not_treated_as_wide():
@@ -280,6 +288,21 @@ def test_paired_figure_omits_unmatched_biological_replicates():
     )
     # M3 is excluded: 8 technical points + 4 biological means
     assert n_points == 12
+
+
+def test_paired_missing_warning_ignores_excluded_replicates():
+    from xstars.superplot import NESTED_HINT
+
+    table = [
+        ["Before", "Before", "Before", "After", "After"],
+        ["M1", "M2", "M3", "M1", "M2"],
+        [10.0, 11.0, 12.0, 7.0, 8.0],
+        [10.4, 11.2, None, 7.2, 7.8],
+    ]
+    result = api.analyze(table, "superplot", plot=False, paired=True)
+    notes = [cell for row in result.analyses[0].summary for cell in row]
+    assert NESTED_HINT not in notes
+    assert result.stats.paired_rows == 2
 
 
 def test_saved_superplot_figure_rebuilds(tmp_path):

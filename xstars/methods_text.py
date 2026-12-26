@@ -156,13 +156,19 @@ def _processing(settings: PrismConfig, *, target: str, reference: str,
         else:
             text = ""
         if settings.preset_aggregate_by_sample:
-            how = (
-                "median" if settings.preset_tech_aggregate.value == "median" else "mean"
-            )
-            extra = (
-                f"Fields that share a sample ID were reduced to the {how} of that "
-                "sample before testing; n is the number of samples."
-            )
+            if settings.preset_superplot_test.value == "nested":
+                extra = (
+                    "Fields that share a sample ID were kept in a nested model "
+                    "with samples nested in groups; n is the number of samples."
+                )
+            else:
+                how = (
+                    "median" if settings.preset_tech_aggregate.value == "median" else "mean"
+                )
+                extra = (
+                    f"Fields that share a sample ID were reduced to the {how} of that "
+                    "sample before testing; n is the number of samples."
+                )
             return f"{text} {extra}".strip()
         return text
     if preset is ExperimentPreset.SUPERPLOT:
