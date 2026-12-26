@@ -162,6 +162,18 @@ def data_check(table: Any) -> list[Any]:
     rows = table_rows(table)
     if not rows or not rows[0]:
         raise ValueError("The table needs a header row and data rows.")
+    headers = [str(value).strip() for value in rows[0]]
+    if len(headers) != len(set(headers)):
+        # SuperPlot wide tables repeat the group name. Read each column by
+        # position so a duplicate header is not treated as one Series.
+        width = len(headers)
+        body = [list(row) + [None] * (width - len(row)) for row in rows[1:]]
+        frame = pd.DataFrame(body)
+        for index in range(width):
+            frame.isetitem(index, pd.to_numeric(frame.iloc[:, index], errors="coerce"))
+        frame.columns = headers
+        frame = frame.dropna(how="all").reset_index(drop=True)
+        return check_frame(frame)
     _labels, frame = engine.split_labels(rows)
     return check_frame(frame)
 

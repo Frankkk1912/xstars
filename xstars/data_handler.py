@@ -131,9 +131,9 @@ class DataHandler:
         """Drop all-NaN rows and coerce non-numeric values to NaN."""
         # Ensure column names are strings
         df.columns = [str(c).strip() for c in df.columns]
-        # Coerce by position so duplicate headers (SuperPlot wide tables) stay intact.
-        for index in range(df.shape[1]):
-            df.isetitem(index, pd.to_numeric(df.iloc[:, index], errors="coerce"))
+        # Coerce each column to numeric
+        for col in df.columns:
+            df[col] = pd.to_numeric(df[col], errors="coerce")
         # Drop rows where every value is NaN
         df = df.dropna(how="all").reset_index(drop=True)
         return df

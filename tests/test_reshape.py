@@ -341,6 +341,7 @@ def test_window_opens_on_long_to_wide_for_a_long_table(window_for):
     assert window._summary_var.get() == "12 rows × 3 columns"
     assert {role: var.get() for role, var in window._long_vars.items()} == {
         "groups": "Genotype", "values": "Value", "rows": "Day", "pair_by": "(none)",
+        "bio": "(none)", "tech": "(none)",
     }
     result = _ok(window)
     assert result._reshape == ReshapeChoice(LONG_TO_WIDE, layout=LongLayout(1, 2, rows=0))
