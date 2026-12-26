@@ -168,6 +168,8 @@ def data_check(table: Any) -> list[Any]:
         # position so a duplicate header is not treated as one Series.
         width = len(headers)
         body = [list(row) + [None] * (width - len(row)) for row in rows[1:]]
+        if not body:
+            return []
         frame = pd.DataFrame(body)
         for index in range(width):
             frame.isetitem(index, pd.to_numeric(frame.iloc[:, index], errors="coerce"))
