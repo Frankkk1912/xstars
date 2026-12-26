@@ -121,6 +121,7 @@ class BioReplicate:
     bio_id: str
     values: list[float] = field(default_factory=list)
     tech_ids: list[str] = field(default_factory=list)
+    n_blank: int = 0  # blank technical cells recorded for this replicate
 
     def aggregate(self, how: TechAggregate) -> float:
         array = np.asarray(self.values, dtype=float)
@@ -265,13 +266,24 @@ def _parse_long(rows: list[list[Any]], config: PrismConfig) -> SuperplotTable:
         if all(_blank(cell) for cell in row):
             continue
         value = _number(row[value_i])
+        group = _text(row[group_i])
+        bio = _text(row[bio_i])
         if value is None:
             if not _blank(row[value_i]):
                 raise ValueError(f"Row {number} has a Value that is not a number.")
             missing = True
+            if group and bio:
+                if group not in replicates:
+                    groups.append(group)
+                    replicates[group] = []
+                key = (group, bio)
+                item = index.get(key)
+                if item is None:
+                    item = BioReplicate(bio)
+                    index[key] = item
+                    replicates[group].append(item)
+                item.n_blank += 1
             continue
-        group = _text(row[group_i])
-        bio = _text(row[bio_i])
         if not group or not bio:
             raise ValueError(
                 f"Row {number} has a value but no "
@@ -352,6 +364,7 @@ def _parse_wide(rows: list[list[Any]]) -> SuperplotTable:
             cell = row[column] if column < len(row) else None
             if _blank(cell):
                 missing = True
+                item.n_blank += 1
                 continue
             value = _number(cell)
             if value is None:
@@ -421,10 +434,13 @@ def keep_shared_bio(table: SuperplotTable) -> SuperplotTable:
         value_column=table.value_column,
         missing=False,
     )
-    # Judge missing values on the paired IDs that remain. A blank that
-    # belonged only to an excluded replicate must not suggest Nested.
-    counts = kept.tech_counts()
-    kept.missing = bool(table.missing and counts and min(counts) < max(counts))
+    # Missing means a blank measurement on a kept paired replicate, not
+    # unequal filled counts and not a blank on an excluded ID.
+    kept.missing = any(
+        item.n_blank
+        for group in kept.groups
+        for item in kept.replicates[group]
+    )
     return kept
 
 
@@ -444,6 +460,7 @@ def table_from_dict(value: Any) -> SuperplotTable | None:
                 bio_id=str(item["bio_id"]),
                 values=[float(v) for v in item.get("values", [])],
                 tech_ids=[str(v) for v in item.get("tech_ids", [])],
+                n_blank=int(item.get("n_blank", 0)),
             )
             for item in items
         ]

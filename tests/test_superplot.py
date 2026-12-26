@@ -305,6 +305,37 @@ def test_paired_missing_warning_ignores_excluded_replicates():
     assert result.stats.paired_rows == 2
 
 
+def test_paired_missing_uses_blanks_on_kept_replicates_only():
+    from xstars.superplot import NESTED_HINT
+
+    # Equal filled counts hide a blank on each kept ID if missing is inferred
+    # from counts. The Nested hint must still appear.
+    equal_with_blanks = [
+        ["Before", "Before", "After", "After"],
+        ["M1", "M2", "M1", "M2"],
+        [10.0, 11.0, 7.0, 8.0],
+        [None, None, 7.2, 8.2],
+        [10.4, 11.2, None, None],
+    ]
+    warned = api.analyze(equal_with_blanks, "superplot", plot=False, paired=True)
+    notes = [cell for row in warned.analyses[0].summary for cell in row]
+    assert NESTED_HINT in notes
+
+    # Unequal filled counts on kept IDs, blank only on the excluded ID.
+    # A long table avoids trailing blanks that a short wide column would add.
+    unequal_kept = [
+        ["Group", "Bio", "Value"],
+        ["Before", "M1", 10.0], ["Before", "M1", 10.4], ["Before", "M1", 10.2],
+        ["Before", "M2", 11.0], ["Before", "M2", 11.2],
+        ["Before", "M3", 12.0], ["Before", "M3", None],
+        ["After", "M1", 7.0], ["After", "M1", 7.2], ["After", "M1", 7.1],
+        ["After", "M2", 8.0], ["After", "M2", 8.2],
+    ]
+    quiet = api.analyze(unequal_kept, "superplot", plot=False, paired=True)
+    quiet_notes = [cell for row in quiet.analyses[0].summary for cell in row]
+    assert NESTED_HINT not in quiet_notes
+
+
 def test_saved_superplot_figure_rebuilds(tmp_path):
     from xstars.artifacts import (
         ArtifactIdentity,
