@@ -84,7 +84,7 @@ if ($Clean) {
 
 # 1. Read add-in version from wps-addon/package.json
 $PackageJsonPath = Join-Path $WpsAddonDir "package.json"
-$Version = "1.8.0"
+$Version = "1.8.1"
 if (Test-Path $PackageJsonPath) {
     $PackageJson = Get-Content $PackageJsonPath -Raw | ConvertFrom-Json
     if ($PackageJson.version) {

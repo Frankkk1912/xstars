@@ -20,9 +20,10 @@ agent asks when it cannot tell. The XSTARS add-in is not needed for either.
 
 ## Install
 
-The server comes with XSTARS 1.8.0 (from files or pasted rows). Excel mode,
-`xstars mcp install` and the copy in the Excel installers come with the
-release after it. Three ways:
+The server comes with XSTARS 1.8.0 (from files or pasted rows). From 1.8.1
+it can also work in the open Excel workbook, `xstars mcp install` adds it
+to the Claude desktop app or Cursor, and the Excel installers bring it
+along. Three ways:
 
 **1. Ask your agent.** For agents that can run commands on your computer
 (Claude Code, Cursor, Codex and others). Paste this:
