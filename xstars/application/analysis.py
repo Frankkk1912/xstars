@@ -47,6 +47,11 @@ from ..presets.elisa import ELISAOptions, ELISAPreset
 from ..presets.ldh import LDHOptions, guess_max_group, guess_spontaneous_group
 from ..presets.luciferase import LuciferaseOptions
 from ..presets.migration import MigrationOptions
+from ..superplot import (
+    analyze_table as analyze_superplot_table,
+    attach_plot_data,
+    parse_table as parse_superplot_table,
+)
 from ..presets.qpcr import QPCROptions, QPCRPreset
 from ..presets.reference import is_reference_name, resolve_reference
 from ..presets.wb import WBOptions
@@ -653,6 +658,85 @@ def _qpcr_title_suffix(preset: BasePreset | None) -> str:
     return PROCESSED_DATA_SUFFIX if isinstance(preset, QPCRPreset) else ""
 
 
+def uses_superplot(config: PrismConfig) -> bool:
+    """Whether this run reads a nested SuperPlot table."""
+    if config.experiment_preset is ExperimentPreset.SUPERPLOT:
+        return True
+    return (
+        config.experiment_preset is ExperimentPreset.MIGRATION
+        and config.preset_aggregate_by_sample
+    )
+
+
+def _scale_migration_table(table: Any, config: PrismConfig) -> Any:
+    """Apply the migration readout to every technical measurement."""
+    from copy import deepcopy
+
+    if config.preset_count_readout is CountReadout.CLOSURE:
+        raise ValueError(
+            "Wound closure counts one wound as n. Aggregate by sample "
+            "for migration, invasion or colony counts, not for closure."
+        )
+    if config.preset_count_readout is CountReadout.COUNT:
+        return table
+    scaled = deepcopy(table)
+    control = config.preset_control_group or scaled.groups[0]
+    if control not in scaled.replicates:
+        raise ValueError(f"Control group '{control}' not found in data columns: {scaled.groups}")
+    values = [
+        value
+        for item in scaled.replicates[control]
+        for value in item.values
+    ]
+    mean = float(np.mean(values)) if values else float("nan")
+    if not np.isfinite(mean) or mean == 0:
+        raise ValueError(f"Control '{control}' has a mean of zero; cannot express as percent.")
+    for group in scaled.groups:
+        for item in scaled.replicates[group]:
+            item.values = [value / mean * 100.0 for value in item.values]
+    return scaled
+
+
+def analyze_superplot(
+    rows: Sequence[Sequence[Any]], config: PrismConfig, *, plot: bool = True
+) -> AnalysisResult:
+    """Read a nested table, aggregate by biological replicate, then test and plot.
+
+    *rows* is the user's table (header first). It is not rewritten.
+    Migration with ``preset_aggregate_by_sample`` uses the same aggregation
+    after the count readout; the default migration path is unchanged.
+    """
+    table = parse_superplot_table(rows, config)
+    preset = get_preset(config.experiment_preset)
+    if config.experiment_preset is ExperimentPreset.MIGRATION:
+        fill_preset_groups(config, table.groups)
+        table = _scale_migration_table(table, config)
+        config = preset_config(
+            pd.DataFrame({group: [0.0] for group in table.groups}), config, preset
+        )
+    means, stats_result = analyze_superplot_table(table, config)
+    means = attach_plot_data(means, table)
+    config = replace(config, superplot_data=table)
+    if not plot:
+        return AnalysisResult(
+            transformed_data=means,
+            stats_result=stats_result,
+            figure=None,
+            render_config=config,
+            preset=preset,
+        )
+    figure = PlotEngine(config).plot(means, stats_result)
+    if config.export_path:
+        export_figure(figure, config.export_path, config.export_dpi)
+    return AnalysisResult(
+        transformed_data=means,
+        stats_result=stats_result,
+        figure=figure,
+        render_config=config,
+        preset=preset,
+    )
+
+
 def analyze_dataframe(
     df_wide: pd.DataFrame, config: PrismConfig, *, plot: bool = True
 ) -> AnalysisResult:
@@ -1161,6 +1245,17 @@ def analyze_selection(
 ) -> AnalysisResult | LabeledAnalysisResult:
     """Analyze a serialized selection and return a host-neutral result."""
     config = with_source(config, payload)
+    if uses_superplot(config):
+        result = analyze_superplot(payload.values, config)
+        row, column = parse_cell(output_start_cell)
+        build_analysis_writeback_plan(
+            result,
+            start_row=row,
+            start_column=column,
+            image_name=image_name,
+            include_processed_data=include_processed_data,
+        )
+        return result
     labels, frame = grouped_labels(*split_selection_labels(payload), config)
     return analyze_table(
         labels,

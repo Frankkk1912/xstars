@@ -1,0 +1,211 @@
+"""IF/IHC SuperPlot: n is biological replicates."""
+
+from __future__ import annotations
+
+import pandas as pd
+import pytest
+
+from xstars import api
+from xstars.config import ANALYSIS_VERSION, ExperimentPreset, SuperplotTest
+from xstars.fingerprint import fingerprint
+from xstars.superplot import NESTED_HINT, parse_table
+from xstars.tools.reshape import LongLayout, long_to_wide, superplot_wide_to_long
+
+WIDE = [
+    ["Control", "Control", "Control", "Drug", "Drug", "Drug"],
+    ["C1", "C2", "C3", "D1", "D2", "D3"],
+    [12.1, 13.0, 11.4, 8.4, 8.8, 7.9],
+    [11.8, 12.7, 11.6, 8.1, 8.5, 8.2],
+]
+LONG = [
+    ["Group", "Bio", "Tech", "Value"],
+    ["Control", "C1", "F1", 12.1],
+    ["Control", "C1", "F2", 11.8],
+    ["Control", "C2", "F1", 13.0],
+    ["Control", "C2", "F2", 12.7],
+    ["Control", "C3", "F1", 11.4],
+    ["Control", "C3", "F2", 11.6],
+    ["Drug", "D1", "F1", 8.4],
+    ["Drug", "D1", "F2", 8.1],
+    ["Drug", "D2", "F1", 8.8],
+    ["Drug", "D2", "F2", 8.5],
+    ["Drug", "D3", "F1", 7.9],
+    ["Drug", "D3", "F2", 8.2],
+]
+PAIRED = [
+    ["Before", "Before", "After", "After"],
+    ["M1", "M2", "M1", "M2"],
+    [10.0, 11.0, 7.0, 8.0],
+    [10.4, 11.2, 7.2, 7.8],
+]
+UNEQUAL = [
+    ["Control", "Control", "Drug", "Drug"],
+    ["C1", "C2", "D1", "D2"],
+    [10.0, 12.0, 6.0, 7.0],
+    [10.2, 12.1, 6.1, None],
+    [10.1, None, 6.2, None],
+    [9.9, None, None, None],
+]
+
+
+def means_table(wide):
+    parsed = parse_table(wide)
+    return pd.DataFrame({
+        group: [item.aggregate(api.make_settings().preset_tech_aggregate)
+                for item in parsed.replicates[group]]
+        for group in parsed.groups
+    })
+
+
+def test_analysis_version_stays_1_8():
+    assert ANALYSIS_VERSION == "1.8"
+    assert api.ANALYSIS_VERSION == "1.8"
+    assert "superplot" in api.PRESETS
+
+
+def test_wide_and_long_give_the_same_biological_means():
+    wide = api.analyze(WIDE, "superplot", plot=False)
+    long = api.analyze(LONG, "superplot", plot=False)
+    pd.testing.assert_frame_equal(
+        wide.data.reset_index(drop=True),
+        long.data.reset_index(drop=True),
+        check_names=True,
+    )
+    assert list(wide.data.columns) == ["Control", "Drug"]
+    assert wide.data["Control"].notna().sum() == 3
+    assert wide.stats.pairs[0].p_value == long.stats.pairs[0].p_value
+
+
+def test_default_matches_testing_the_biological_means():
+    result = api.analyze(LONG, "superplot", plot=False)
+    expected = api.analyze(means_table(LONG), "none", plot=False)
+    assert result.stats.method == expected.stats.method
+    assert result.stats.pairs[0].p_value == pytest.approx(expected.stats.pairs[0].p_value)
+    assert result.data["Control"].tolist() == pytest.approx(expected.data["Control"].tolist())
+
+
+def test_technical_rows_are_not_n():
+    averaged = api.analyze(LONG, "superplot", plot=False)
+    raw_wide = [
+        ["Control", "Drug"],
+        [12.1, 8.4], [11.8, 8.1], [13.0, 8.8],
+        [12.7, 8.5], [11.4, 7.9], [11.6, 8.2],
+    ]
+    inflated = api.analyze(raw_wide, "none", plot=False)
+    assert averaged.stats.pairs[0].p_value != pytest.approx(inflated.stats.pairs[0].p_value)
+    assert averaged.data["Control"].notna().sum() == 3
+    assert inflated.data["Control"].notna().sum() == 6
+
+
+def test_long_table_is_not_rewritten():
+    rows = [list(row) for row in LONG]
+    api.analyze(rows, "superplot", plot=False)
+    assert rows == LONG
+
+
+def test_fingerprint_is_the_original_table():
+    result = api.analyze(WIDE, "superplot", plot=False)
+    assert result.fingerprint == fingerprint(WIDE)
+    assert result.settings.data_sha256 == fingerprint(WIDE)
+
+
+def test_missing_bio_id_is_refused():
+    bad = [
+        ["Group", "Bio", "Value"],
+        ["Control", "C1", 1.0],
+        ["Control", "", 1.1],
+        ["Drug", "D1", 2.0],
+        ["Drug", "D2", 2.1],
+    ]
+    with pytest.raises(ValueError, match="biological replicate"):
+        api.analyze(bad, "superplot", plot=False)
+
+
+def test_unequal_or_missing_warns_and_does_not_switch():
+    result = api.analyze(UNEQUAL, "superplot", plot=False)
+    assert result.settings.preset_superplot_test is SuperplotTest.MEANS
+    assert any(NESTED_HINT in cell for row in result.analyses[0].summary for cell in row)
+    nested = api.analyze(UNEQUAL, "superplot", plot=False, preset_superplot_test="nested")
+    assert nested.stats.method == "Nested t-test"
+    assert nested.stats.pairs[0].p_value != pytest.approx(result.stats.pairs[0].p_value)
+
+
+def test_equal_technical_n_nested_matches_means_path():
+    means = api.analyze(LONG, "superplot", plot=False)
+    nested = api.analyze(LONG, "superplot", plot=False, preset_superplot_test="nested")
+    assert nested.stats.pairs[0].p_value == pytest.approx(means.stats.pairs[0].p_value, rel=1e-6)
+
+
+def test_paired_uses_biological_replicate_ids():
+    result = api.analyze(PAIRED, "superplot", plot=False, paired=True)
+    assert "Paired" in result.stats.method or "paired" in result.stats.method.lower()
+    assert result.stats.paired_rows == 2
+
+
+def test_three_groups_anova_on_biological_means():
+    table = [
+        ["A", "A", "A", "B", "B", "B", "C", "C", "C"],
+        ["A1", "A2", "A3", "B1", "B2", "B3", "C1", "C2", "C3"],
+        [1.0, 1.2, 1.1, 2.0, 2.2, 2.1, 3.0, 3.1, 3.2],
+        [1.1, 1.3, 1.0, 2.1, 2.0, 2.2, 3.2, 2.9, 3.0],
+    ]
+    result = api.analyze(table, "superplot", plot=False)
+    expected = api.analyze(means_table(table), "none", plot=False)
+    assert result.stats.omnibus_p == pytest.approx(expected.stats.omnibus_p)
+    assert result.data.shape[1] == 3
+
+
+def test_figure_draws_technical_and_biological_points():
+    result = api.analyze(LONG, "superplot", plot=True)
+    assert result.figure is not None
+    provenance = result.analyses[0].provenance
+    assert provenance["preset"] == "superplot"
+    assert provenance["n_unit"] == "biological"
+    assert provenance["tech_aggregate"] == "mean"
+    assert provenance["fingerprint_rule"] == "xstars-fp-1"
+    ax = result.figure.axes[0]
+    # 12 technical + 6 biological means
+    n_points = sum(
+        len(col.get_offsets())
+        for col in ax.collections
+        if hasattr(col, "get_sizes")
+    )
+    assert n_points == 18
+
+
+def test_transform_adds_biological_replicate_layer():
+    wide = long_to_wide(LONG, LongLayout(groups=0, values=3, bio=1, tech=2))
+    assert wide[0][:2] == ["Control", "Control"]
+    assert wide[1][:2] == ["C1", "C2"]
+    long = superplot_wide_to_long(wide)
+    assert long[0] == ["Group", "Bio", "Value"]
+    assert ["Control", "C1", 12.1] in long
+
+
+def test_migration_default_unchanged_and_sample_option():
+    counts = [
+        ["Control", "siRNA"],
+        [180, 90],
+        [200, 100],
+        [220, 110],
+    ]
+    default = api.analyze(counts, "migration", plot=False)
+    again = api.analyze(counts, "migration", plot=False, preset_aggregate_by_sample=False)
+    assert default.stats.pairs[0].p_value == again.stats.pairs[0].p_value
+    nested = [
+        ["Control", "Control", "siRNA", "siRNA"],
+        ["S1", "S2", "T1", "T2"],
+        [180, 200, 90, 100],
+        [190, 210, 95, 105],
+    ]
+    by_sample = api.analyze(
+        nested, "migration", plot=False, preset_aggregate_by_sample=True,
+    )
+    assert by_sample.data["Control"].notna().sum() == 2
+    assert by_sample.settings.experiment_preset is ExperimentPreset.MIGRATION
+
+
+def test_already_averaged_table_is_not_guessed_as_superplot():
+    plain = api.analyze([["Control", "Drug"], [1.0, 2.0], [1.1, 2.1], [0.9, 1.8]], plot=False)
+    assert plain.preset == "none"
+    assert plain.data["Control"].notna().sum() == 3

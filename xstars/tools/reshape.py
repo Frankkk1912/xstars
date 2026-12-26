@@ -42,9 +42,11 @@ class LongLayout:
     values: int
     rows: int | None = None
     pair_by: int | None = None
+    bio: int | None = None  # biological replicate ID (SuperPlot wide table)
+    tech: int | None = None  # optional technical replicate ID
 
     def columns(self) -> list[int]:
-        used = [self.groups, self.values, self.rows, self.pair_by]
+        used = [self.groups, self.values, self.rows, self.pair_by, self.bio, self.tech]
         return [column for column in used if column is not None]
 
 
@@ -56,6 +58,7 @@ class ReshapeChoice:
     layout: LongLayout | None = None  # long → wide
     first_column_names: bool = False  # wide → long: first column names the rows
     replicate: bool = False  # wide → long: add each value's row number
+    superplot: bool = False  # wide → long: row 2 is the biological replicate ID
 
     def __post_init__(self) -> None:
         if self.mode not in MODES:
@@ -231,6 +234,31 @@ def guess_long_layout(values: Sequence[Sequence[Any]]) -> LongLayout:
         len({name_text(cell) for cell in columns[i]}),
     ))
     rows = row_candidates[0] if row_candidates else None
+    headers = headers_of(values)
+    bio = None
+    tech = None
+    for index, header in enumerate(headers):
+        key = header.strip().lower()
+        if key in {"bio", "biological replicate", "biological replicates",
+                   "生物学重复"}:
+            bio = index
+        elif key in {"tech", "technical replicate", "technical replicates",
+                     "技术重复", "field", "fov", "视野"}:
+            tech = index
+    if bio is not None:
+        groups = next(
+            (i for i, header in enumerate(headers)
+             if header.strip().lower() in {"group", "groups", "组", "treatment", "处理"}),
+            groups,
+        )
+        value_from_header = next(
+            (i for i, header in enumerate(headers)
+             if header.strip().lower() in {"value", "values", "数值"}),
+            value_column,
+        )
+        return LongLayout(
+            groups=groups, values=value_from_header, bio=bio, tech=tech,
+        )
     pair_by = None
     for candidate in rest:
         if candidate == rows:
@@ -264,6 +292,8 @@ def long_to_wide(values: Sequence[Sequence[Any]], layout: LongLayout) -> list[li
         raise ValueError("A chosen column is outside the selection.")
     if len(set(used)) != len(used):
         raise ValueError("Choose a different column for each role.")
+    if layout.bio is not None:
+        return _long_to_superplot_wide(headers, body, layout)
 
     def header(column: int) -> str:
         return headers[column] or f"Column {column + 1}"
@@ -327,11 +357,95 @@ def first_column_is_names(values: Sequence[Sequence[Any]]) -> bool:
     return len(body[0]) >= 2 and _is_text_column([row[0] for row in body])
 
 
+def _long_to_superplot_wide(
+    headers: list[str], body: list[list[Any]], layout: LongLayout
+) -> list[list[Any]]:
+    """Long nested table → SuperPlot wide: group row, bio ID row, technical rows."""
+    def header(column: int) -> str:
+        return headers[column] or f"Column {column + 1}"
+
+    columns: list[tuple[str, str]] = []
+    stacked: dict[tuple[str, str], list[Any]] = {}
+    missing_bio = False
+    for number, row in enumerate(body, start=2):
+        value = row[layout.values]
+        if is_blank(value):
+            continue
+        if is_blank(row[layout.groups]):
+            raise ValueError(f"Row {number} has a value but no {header(layout.groups)}.")
+        if layout.bio is None or is_blank(row[layout.bio]):
+            missing_bio = True
+            raise ValueError(
+                f"Row {number} has a value but no biological replicate ID. "
+                "XSTARS does not guess which rows belong together."
+            )
+        group = name_text(row[layout.groups])
+        bio = name_text(row[layout.bio])
+        key = (group, bio)
+        if key not in stacked:
+            columns.append(key)
+            stacked[key] = []
+        stacked[key].append(_cell(value))
+    if missing_bio:
+        raise ValueError("Every measurement needs a biological replicate ID.")
+    if not columns:
+        raise ValueError(f"The {header(layout.values)} column has no values.")
+    height = max(len(stacked[key]) for key in columns)
+    table: list[list[Any]] = [
+        [group for group, _bio in columns],
+        [bio for _group, bio in columns],
+    ]
+    for index in range(height):
+        table.append([
+            stacked[key][index] if index < len(stacked[key]) else None
+            for key in columns
+        ])
+    return table
+
+
+def superplot_wide_to_long(values: Sequence[Sequence[Any]]) -> list[list[Any]]:
+    """SuperPlot wide table → long Group, Bio, Value. Does not average."""
+    rows = [list(row) for row in values]
+    if len(rows) < 3 or not rows[0]:
+        raise ValueError(
+            "A SuperPlot wide table needs a group row, a biological replicate "
+            "row, and technical measurements."
+        )
+    width = len(rows[0])
+    groups: list[str] = []
+    last = ""
+    for cell in rows[0]:
+        name = name_text(cell) if not is_blank(cell) else ""
+        if name:
+            last = name
+        groups.append(last)
+    bios = [name_text(cell) if not is_blank(cell) else "" for cell in rows[1]]
+    table: list[list[Any]] = [[GROUP_HEADER, "Bio", VALUE_HEADER]]
+    for column in range(width):
+        if not groups[column] and not bios[column]:
+            continue
+        if not bios[column]:
+            if any(not is_blank(row[column]) for row in rows[2:] if column < len(row)):
+                raise ValueError(
+                    f"Column {column + 1} has measurements but no biological replicate ID."
+                )
+            continue
+        for row in rows[2:]:
+            cell = row[column] if column < len(row) else None
+            if is_blank(cell):
+                continue
+            table.append([groups[column], bios[column], _cell(cell)])
+    if len(table) == 1:
+        raise ValueError("The selection has no values to stack.")
+    return table
+
+
 def wide_to_long(
     values: Sequence[Sequence[Any]],
     *,
     first_column_names: bool = False,
     replicate: bool = False,
+    superplot: bool = False,
 ) -> list[list[Any]]:
     """XSTARS's wide table as a long one, header row first.
 
@@ -340,6 +454,8 @@ def wide_to_long(
     ``replicate`` numbers the rows (within each row level) so that paired
     values can be paired again.
     """
+    if superplot:
+        return superplot_wide_to_long(values)
     headers, body = _table(values)
     start = 1 if first_column_names else 0
     if len(headers) - start < 1:
@@ -388,6 +504,7 @@ def reshape(values: Sequence[Sequence[Any]], choice: ReshapeChoice) -> list[list
         values,
         first_column_names=choice.first_column_names,
         replicate=choice.replicate,
+        superplot=choice.superplot,
     )
 
 

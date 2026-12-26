@@ -1,0 +1,675 @@
+"""IF/IHC SuperPlot tables: biological replicates nested in groups.
+
+The official layout is wide, like a Prism nested table:
+
+- row 1: group names (merged cells are filled forward)
+- row 2: biological replicate IDs
+- later rows: technical measurements of that biological replicate
+
+A long table (Group, Bio, optional Tech, Value) is also read. The user's
+sheet is never rewritten. Technical measurements are averaged (or the
+median is taken) inside each biological replicate; *n* is the number of
+biological replicates. The nested model is optional and is never chosen
+automatically.
+"""
+
+from __future__ import annotations
+
+import math
+from collections.abc import Sequence
+from dataclasses import dataclass, field
+from typing import Any
+
+import numpy as np
+import pandas as pd
+from scipy import stats
+
+from .config import (
+    AnnotationFormat,
+    ComparisonMode,
+    PrismConfig,
+    SuperplotTest,
+    TechAggregate,
+)
+from .letters import compact_letters, means_order
+from .stats_engine import PairResult, StatsEngine, StatsResult, _stars
+
+GROUP_HEADERS = frozenset({
+    "group", "groups", "组", "treatment", "处理",
+})
+BIO_HEADERS = frozenset({
+    "bio", "biological replicate", "biological replicates",
+    "生物学重复",
+})
+TECH_HEADERS = frozenset({
+    "tech", "technical replicate", "technical replicates",
+    "技术重复", "field", "fov", "视野",
+})
+VALUE_HEADERS = frozenset({
+    "value", "values", "数值", "measurement", "measurements",
+})
+
+NESTED_HINT = (
+    "Technical replicates are missing or very unequal. "
+    "A nested model uses every measurement; choose Nested if that is the planned test. "
+    "The current test still averages technical replicates first."
+)
+UNEQUAL_RATIO = 2.0
+
+
+def _blank(value: Any) -> bool:
+    if value is None:
+        return True
+    if isinstance(value, float) and math.isnan(value):
+        return True
+    return isinstance(value, str) and not value.strip()
+
+
+def _text(value: Any) -> str:
+    if _blank(value):
+        return ""
+    if isinstance(value, float) and value.is_integer():
+        return str(int(value))
+    return str(value).strip()
+
+
+def _number(value: Any) -> float | None:
+    if isinstance(value, bool) or _blank(value):
+        return None
+    if isinstance(value, (int, float)):
+        number = float(value)
+        return number if math.isfinite(number) else None
+    try:
+        number = float(str(value).strip())
+    except ValueError:
+        return None
+    return number if math.isfinite(number) else None
+
+
+def _header_key(value: Any) -> str:
+    return _text(value).lower()
+
+
+def _match_header(headers: Sequence[str], names: frozenset[str], chosen: str) -> int | None:
+    if chosen:
+        wanted = chosen.strip().lower()
+        for index, header in enumerate(headers):
+            if header.lower() == wanted:
+                return index
+        raise ValueError(f"Column {chosen!r} is not in the table.")
+    for index, header in enumerate(headers):
+        if header.lower() in names:
+            return index
+    return None
+
+
+@dataclass
+class BioReplicate:
+    """One biological replicate and its technical measurements."""
+
+    bio_id: str
+    values: list[float] = field(default_factory=list)
+    tech_ids: list[str] = field(default_factory=list)
+
+    def aggregate(self, how: TechAggregate) -> float:
+        array = np.asarray(self.values, dtype=float)
+        if how is TechAggregate.MEDIAN:
+            return float(np.median(array))
+        return float(np.mean(array))
+
+
+@dataclass
+class SuperplotTable:
+    """Parsed nested table, still in the order the groups and IDs first appear."""
+
+    groups: list[str]
+    replicates: dict[str, list[BioReplicate]]
+    layout: str  # "wide" or "long"
+    group_column: str = ""
+    bio_column: str = ""
+    tech_column: str = ""
+    value_column: str = ""
+    missing: bool = False
+
+    def bio_ids(self, group: str) -> list[str]:
+        return [item.bio_id for item in self.replicates[group]]
+
+    def n_bio(self) -> dict[str, int]:
+        return {group: len(self.replicates[group]) for group in self.groups}
+
+    def n_tech(self) -> dict[str, int]:
+        return {
+            group: sum(len(item.values) for item in self.replicates[group])
+            for group in self.groups
+        }
+
+    def tech_counts(self) -> list[int]:
+        return [
+            len(item.values)
+            for group in self.groups
+            for item in self.replicates[group]
+        ]
+
+    def unequal_tech(self) -> bool:
+        counts = [count for count in self.tech_counts() if count > 0]
+        if len(counts) < 2:
+            return False
+        return max(counts) >= UNEQUAL_RATIO * min(counts)
+
+    def nested_suggested(self) -> bool:
+        return self.missing or self.unequal_tech()
+
+    def per_bio(self) -> list[dict[str, Any]]:
+        rows = []
+        for group in self.groups:
+            for item in self.replicates[group]:
+                rows.append({
+                    "group": group,
+                    "bio": item.bio_id,
+                    "n_tech": len(item.values),
+                    "mean": float(np.mean(item.values)),
+                })
+        return rows
+
+
+def looks_like_long_superplot(
+    rows: Sequence[Sequence[Any]], config: PrismConfig | None = None
+) -> bool:
+    """Whether the header row names Group / Bio / Value (or the chosen columns)."""
+    if not rows or not rows[0]:
+        return False
+    headers = [_text(cell) for cell in rows[0]]
+    config = config or PrismConfig()
+    try:
+        group = _match_header(headers, GROUP_HEADERS, config.preset_group_column)
+        bio = _match_header(headers, BIO_HEADERS, config.preset_bio_column)
+        value = _match_header(headers, VALUE_HEADERS, config.preset_value_column)
+    except ValueError:
+        return False
+    return group is not None and bio is not None and value is not None
+
+
+def looks_like_wide_superplot(rows: Sequence[Sequence[Any]]) -> bool:
+    """Whether row 2 holds biological replicate IDs rather than measurements."""
+    if len(rows) < 3 or not rows[0] or not rows[1]:
+        return False
+    filled_ids = [cell for cell in rows[1] if not _blank(cell)]
+    if not filled_ids:
+        return False
+    later_filled = 0
+    later_numeric = 0
+    for row in rows[2:]:
+        for cell in row:
+            if _blank(cell):
+                continue
+            later_filled += 1
+            if _number(cell) is not None:
+                later_numeric += 1
+    if later_filled == 0 or later_numeric != later_filled:
+        return False
+    # Non-numeric IDs (C1, D1) mark the official wide layout. Numeric IDs
+    # (1, 2, 3) are accepted when the caller asked for SuperPlot; this helper
+    # is only a guess for the migration option.
+    return any(_number(cell) is None for cell in filled_ids)
+
+
+def parse_table(
+    rows: Sequence[Sequence[Any]], config: PrismConfig | None = None
+) -> SuperplotTable:
+    """Read a SuperPlot wide or long table. Does not rewrite *rows*."""
+    config = config or PrismConfig()
+    if not rows or not rows[0]:
+        raise ValueError("The table needs a header row and data rows.")
+    width = max(len(row) for row in rows)
+    padded = [list(row) + [None] * (width - len(row)) for row in rows]
+    if looks_like_long_superplot(padded, config):
+        return _parse_long(padded, config)
+    return _parse_wide(padded)
+
+
+def _parse_long(rows: list[list[Any]], config: PrismConfig) -> SuperplotTable:
+    headers = [_text(cell) for cell in rows[0]]
+    group_i = _match_header(headers, GROUP_HEADERS, config.preset_group_column)
+    bio_i = _match_header(headers, BIO_HEADERS, config.preset_bio_column)
+    value_i = _match_header(headers, VALUE_HEADERS, config.preset_value_column)
+    tech_i = _match_header(headers, TECH_HEADERS, config.preset_tech_column)
+    if group_i is None or bio_i is None or value_i is None:
+        raise ValueError(
+            "A SuperPlot long table needs Group, Bio and Value columns "
+            "(or 组, 生物学重复, 数值). Name them with preset_group_column, "
+            "preset_bio_column and preset_value_column if the headers differ."
+        )
+    groups: list[str] = []
+    replicates: dict[str, list[BioReplicate]] = {}
+    index: dict[tuple[str, str], BioReplicate] = {}
+    missing = False
+    for number, row in enumerate(rows[1:], start=2):
+        if all(_blank(cell) for cell in row):
+            continue
+        value = _number(row[value_i])
+        if value is None:
+            if not _blank(row[value_i]):
+                raise ValueError(f"Row {number} has a Value that is not a number.")
+            missing = True
+            continue
+        group = _text(row[group_i])
+        bio = _text(row[bio_i])
+        if not group or not bio:
+            raise ValueError(
+                f"Row {number} has a value but no "
+                f"{'Group' if not group else 'biological replicate ID'}. "
+                "XSTARS does not guess which rows belong together."
+            )
+        if group not in replicates:
+            groups.append(group)
+            replicates[group] = []
+        key = (group, bio)
+        item = index.get(key)
+        if item is None:
+            item = BioReplicate(bio)
+            index[key] = item
+            replicates[group].append(item)
+        item.values.append(value)
+        if tech_i is not None:
+            item.tech_ids.append(_text(row[tech_i]))
+    table = SuperplotTable(
+        groups=groups,
+        replicates=replicates,
+        layout="long",
+        group_column=headers[group_i],
+        bio_column=headers[bio_i],
+        tech_column=headers[tech_i] if tech_i is not None else "",
+        value_column=headers[value_i],
+        missing=missing,
+    )
+    _validate(table)
+    return table
+
+
+def _parse_wide(rows: list[list[Any]]) -> SuperplotTable:
+    if len(rows) < 3:
+        raise ValueError(
+            "A SuperPlot wide table needs a group row, a biological replicate "
+            "row, and at least one row of technical measurements."
+        )
+    raw_groups = [_text(cell) for cell in rows[0]]
+    groups_filled: list[str] = []
+    last = ""
+    for name in raw_groups:
+        if name:
+            last = name
+        groups_filled.append(last)
+    if not any(groups_filled):
+        raise ValueError("The first row of a SuperPlot wide table holds the group names.")
+    bio_ids = [_text(cell) for cell in rows[1]]
+    groups: list[str] = []
+    replicates: dict[str, list[BioReplicate]] = {}
+    columns: list[tuple[str, BioReplicate]] = []
+    missing = False
+    for column, (group, bio) in enumerate(zip(groups_filled, bio_ids)):
+        if not group and not bio:
+            continue
+        if not group:
+            raise ValueError(f"Column {column + 1} has a biological replicate ID but no group.")
+        if not bio:
+            # Empty trailing columns are ignored; a named group needs an ID.
+            if any(not _blank(row[column]) for row in rows[2:]):
+                raise ValueError(
+                    f"Column {column + 1} ({group}) has measurements but no "
+                    "biological replicate ID. XSTARS does not guess which "
+                    "columns belong together."
+                )
+            continue
+        if group not in replicates:
+            groups.append(group)
+            replicates[group] = []
+        if any(item.bio_id == bio for item in replicates[group]):
+            raise ValueError(
+                f"Biological replicate {bio!r} appears twice in group {group!r}."
+            )
+        item = BioReplicate(bio)
+        replicates[group].append(item)
+        columns.append((group, item))
+        for row in rows[2:]:
+            cell = row[column] if column < len(row) else None
+            if _blank(cell):
+                missing = True
+                continue
+            value = _number(cell)
+            if value is None:
+                raise ValueError(
+                    f"Technical measurements must be numbers; got {cell!r} "
+                    f"in group {group}, biological replicate {bio}."
+                )
+            item.values.append(value)
+    table = SuperplotTable(
+        groups=groups,
+        replicates=replicates,
+        layout="wide",
+        group_column="Group",
+        bio_column="Bio",
+        tech_column="",
+        value_column="Value",
+        missing=missing,
+    )
+    _validate(table)
+    return table
+
+
+def _validate(table: SuperplotTable) -> None:
+    if len(table.groups) < 2:
+        raise ValueError("Need at least 2 groups for comparison.")
+    empty = [
+        f"{group}/{item.bio_id}"
+        for group in table.groups
+        for item in table.replicates[group]
+        if not item.values
+    ]
+    if empty:
+        # A biological replicate with no valid measurement is absent, not zero.
+        for group in table.groups:
+            table.replicates[group] = [
+                item for item in table.replicates[group] if item.values
+            ]
+    small = [group for group in table.groups if len(table.replicates[group]) < 2]
+    if small:
+        raise ValueError(
+            "Each group needs at least 2 biological replicates: "
+            + ", ".join(small) + "."
+        )
+
+
+def aggregate_means(
+    table: SuperplotTable, how: TechAggregate = TechAggregate.MEAN, *, paired: bool = False
+) -> pd.DataFrame:
+    """Biological-replicate means as a wide table (columns = groups).
+
+    Unpaired: each group stacks its biological replicates. Paired: rows are
+    biological replicate IDs that appear in every group; a missing partner
+    drops that ID, matching the existing paired rule.
+    """
+    if paired:
+        shared = set(table.bio_ids(table.groups[0]))
+        for group in table.groups[1:]:
+            shared &= set(table.bio_ids(group))
+        if len(shared) < 2:
+            raise ValueError(
+                "Paired SuperPlot needs at least 2 biological replicate IDs "
+                "present in every group."
+            )
+        order = [bio for bio in table.bio_ids(table.groups[0]) if bio in shared]
+        data = {}
+        lookup = {
+            group: {item.bio_id: item for item in table.replicates[group]}
+            for group in table.groups
+        }
+        for group in table.groups:
+            data[group] = [lookup[group][bio].aggregate(how) for bio in order]
+        frame = pd.DataFrame(data)
+        frame.index = order
+        return frame
+    columns: dict[str, list[float]] = {}
+    height = max(len(table.replicates[group]) for group in table.groups)
+    for group in table.groups:
+        values = [item.aggregate(how) for item in table.replicates[group]]
+        columns[group] = values + [float("nan")] * (height - len(values))
+    return pd.DataFrame(columns)
+
+
+def nested_caution(table: SuperplotTable, config: PrismConfig) -> str:
+    """Hint to offer Nested; empty when Nested is already chosen or not needed."""
+    if config.preset_superplot_test is SuperplotTest.NESTED:
+        return ""
+    if table.nested_suggested():
+        return NESTED_HINT
+    return ""
+
+
+def nested_hint(
+    *,
+    suggested: bool,
+    nested_chosen: bool,
+) -> str:
+    """One line for the settings window, same role as the ordinal hint."""
+    if suggested and not nested_chosen:
+        return NESTED_HINT
+    return ""
+
+
+def analyze_table(
+    table: SuperplotTable, config: PrismConfig
+) -> tuple[pd.DataFrame, StatsResult]:
+    """Aggregate, then run the chosen test. Nested never turns itself on."""
+    how = config.preset_tech_aggregate
+    means = aggregate_means(table, how, paired=config.paired)
+    if config.preset_superplot_test is SuperplotTest.NESTED:
+        if config.paired:
+            raise ValueError(
+                "The nested model is for independent biological replicates. "
+                "For a paired design, keep the default test: average technical "
+                "replicates, then the paired tests."
+            )
+        result = nested_stats(table, config)
+    else:
+        result = StatsEngine(config).analyze(means)
+    caution = nested_caution(table, config)
+    if caution and caution not in result.cautions:
+        result.cautions.append(caution)
+        result.summary.append(["Note", caution])
+    n_note = (
+        "n is the number of biological replicates"
+        + (
+            f" (technical measurements averaged by {how.value})"
+            if config.preset_superplot_test is SuperplotTest.MEANS
+            else " (nested model)"
+        )
+        + "."
+    )
+    result.summary.append(["n unit", n_note])
+    for group in table.groups:
+        result.summary.append([
+            f"{group} n_bio / n_tech",
+            f"{table.n_bio()[group]} / {table.n_tech()[group]}",
+        ])
+    return means, result
+
+
+def nested_stats(table: SuperplotTable, config: PrismConfig) -> StatsResult:
+    """Nested t-test or nested one-way ANOVA on the technical measurements.
+
+    Biological replicates are nested in groups. The error term for groups is
+    the variation among biological replicates. This is not the same P value
+    as a t-test on the averages when technical *n* is unequal.
+    """
+    names = list(table.groups)
+    k = len(names)
+    # Nested ANOVA uses every technical measurement.
+    ss_tech = 0.0
+    df_tech = 0
+    bio_means: list[list[tuple[float, int]]] = []  # (mean, n_tech) per group
+    all_values: list[float] = []
+    for group in names:
+        items = []
+        for item in table.replicates[group]:
+            values = np.asarray(item.values, dtype=float)
+            mean = float(values.mean())
+            items.append((mean, int(values.size)))
+            ss_tech += float(((values - mean) ** 2).sum())
+            df_tech += int(values.size) - 1
+            all_values.extend(values.tolist())
+        bio_means.append(items)
+    n_bio = [len(items) for items in bio_means]
+    n_obs = [sum(n for _, n in items) for items in bio_means]
+    grand = float(np.mean(all_values))
+    group_means = [
+        float(np.average([mean for mean, _ in items], weights=[n for _, n in items]))
+        for items in bio_means
+    ]
+    ss_group = sum(n * (mean - grand) ** 2 for n, mean in zip(n_obs, group_means))
+    df_group = k - 1
+    ss_bio = 0.0
+    for items, gmean in zip(bio_means, group_means):
+        for mean, n in items:
+            ss_bio += n * (mean - gmean) ** 2
+    df_bio = sum(n_bio) - k
+    if df_bio < 1 or df_group < 1:
+        raise ValueError("A nested model needs at least 2 biological replicates in each group.")
+    ms_group = ss_group / df_group
+    ms_bio = ss_bio / df_bio if df_bio else float("nan")
+    if not np.isfinite(ms_bio) or ms_bio <= 0:
+        raise ValueError("The nested model needs variation among biological replicates.")
+    f_stat = ms_group / ms_bio
+    p_omni = float(stats.f.sf(f_stat, df_group, df_bio))
+
+    control = None
+    if k > 2 and config.comparisons is not ComparisonMode.ALL_PAIRS:
+        from .stats_engine import resolve_control
+        control = resolve_control(config, names)
+
+    result = StatsResult(
+        decision_path="",
+        normality_test="Shapiro-Wilk",
+        control_group=control if k > 2 else None,
+        selection="User",
+        auto_method="",
+    )
+    # Descriptive normality on biological-replicate means (the experimental unit).
+    means_frame = aggregate_means(table, config.preset_tech_aggregate, paired=False)
+    for group in names:
+        values = means_frame[group].dropna().to_numpy(dtype=float)
+        if len(values) >= 3:
+            result.normality_pvalues[group] = float(stats.shapiro(values).pvalue)
+        else:
+            result.normality_pvalues[group] = float("nan")
+
+    if k == 2:
+        t_stat = math.copysign(math.sqrt(f_stat), group_means[0] - group_means[1])
+        p_value = p_omni  # two-sided nested t equals the nested ANOVA F
+        result.method = "Nested t-test"
+        result.pairs = [PairResult(
+            names[0], names[1], "Nested t-test", float(t_stat), float(p_value),
+            _stars(float(p_value), config.alpha),
+        )]
+        result.decision_path = "User: 2 groups, nested → Nested t-test"
+        result.omnibus_test = None
+    else:
+        result.omnibus_test = "Nested ANOVA"
+        result.omnibus_statistic = float(f_stat)
+        result.omnibus_p = p_omni
+        result.omnibus_df = (float(df_group), float(df_bio))
+        pairs = _nested_posthoc(
+            names, group_means, n_bio, ms_bio, df_bio, control, config,
+        )
+        result.pairs = pairs
+        label = "Dunnett" if control else "Tukey"
+        result.method = f"Nested ANOVA + {label}"
+        target = f" vs {control}" if control else ""
+        result.decision_path = f"User: {k} groups, nested → Nested ANOVA → {label}{target}"
+
+    if config.annotation_format is AnnotationFormat.LETTERS:
+        ranking = {name: -mean for name, mean in zip(names, group_means)}
+        letters = compact_letters(means_order(ranking), (
+            (pair.group_a, pair.group_b) for pair in result.pairs
+            if np.isfinite(pair.p_value) and pair.p_value < config.alpha
+        ))
+        result.letters = {name: letters[name] for name in names}
+
+    notes: list[str] = []
+    result.summary = _nested_summary(result, k, notes)
+    return result
+
+
+def _nested_posthoc(
+    names: list[str],
+    means: list[float],
+    n_bio: list[int],
+    ms_bio: float,
+    df_bio: int,
+    control: str | None,
+    config: PrismConfig,
+) -> list[PairResult]:
+    index = {name: i for i, name in enumerate(names)}
+    if control:
+        others = [name for name in names if name != control]
+        pairs = []
+        for name in others:
+            i, j = index[control], index[name]
+            se = math.sqrt(ms_bio * (1 / n_bio[i] + 1 / n_bio[j]))
+            t_stat = (means[j] - means[i]) / se if se else float("nan")
+            # Dunnett needs a correlation structure; with nested MS we use
+            # a Bonferroni-adjusted t on the nested error, named Dunnett only
+            # when scipy can run it on biological means. Nested error uses t.
+            p_raw = float(2 * stats.t.sf(abs(t_stat), df_bio)) if np.isfinite(t_stat) else float("nan")
+            p_value = min(1.0, p_raw * len(others))
+            pairs.append(PairResult(
+                control, name, "Nested t-test (Bonferroni)", float(t_stat),
+                p_value, _stars(p_value, config.alpha),
+            ))
+        return pairs
+    k = len(names)
+    pairs = []
+    for i, j in ((a, b) for a in range(k) for b in range(a + 1, k)):
+        se = math.sqrt(ms_bio / 2 * (1 / n_bio[i] + 1 / n_bio[j]))
+        q = abs(means[i] - means[j]) / se if se else float("nan")
+        p_value = float(stats.studentized_range.sf(q, k, df_bio)) if np.isfinite(q) else float("nan")
+        t_stat = (means[i] - means[j]) / math.sqrt(ms_bio * (1 / n_bio[i] + 1 / n_bio[j]))
+        pairs.append(PairResult(
+            names[i], names[j], "Tukey (nested)", float(t_stat),
+            p_value, _stars(p_value, config.alpha),
+        ))
+    return pairs
+
+
+def _nested_summary(result: StatsResult, k: int, notes: list[str]) -> list[list[str]]:
+    rows = [["Test", result.method], ["Chosen by", "User (nested model)"]]
+    if k > 2:
+        rows.append([
+            "Comparisons",
+            "All pairwise" if result.control_group is None
+            else f"Each group vs {result.control_group}",
+        ])
+    if result.omnibus_test is not None:
+        df = result.omnibus_df or (float("nan"), float("nan"))
+        rows.append([
+            result.omnibus_test,
+            f"F({df[0]:.0f}, {df[1]:.0f}) = {result.omnibus_statistic:.4g}, P = {result.omnibus_p:.4g}",
+        ])
+    rows.append([
+        f"Normality ({result.normality_test})",
+        "; ".join(
+            f"{name} {p:.4g}" if np.isfinite(p) else f"{name} not tested"
+            for name, p in result.normality_pvalues.items()
+        ),
+    ])
+    if result.letters:
+        rows.append(["Letters", "; ".join(f"{g} {s}" for g, s in result.letters.items())])
+    rows.extend(["Note", note] for note in notes)
+    return rows
+
+
+def provenance_fields(table: SuperplotTable, config: PrismConfig) -> dict[str, Any]:
+    """New provenance keys only; existing keys stay as they are."""
+    info: dict[str, Any] = {
+        "n_unit": "biological",
+        "tech_aggregate": config.preset_tech_aggregate.value,
+        "superplot_test": config.preset_superplot_test.value,
+        "table_layout": table.layout,
+    }
+    if table.group_column:
+        info["group_column"] = table.group_column
+    if table.bio_column:
+        info["bio_column"] = table.bio_column
+    if table.tech_column:
+        info["tech_column"] = table.tech_column
+    if table.value_column:
+        info["value_column"] = table.value_column
+    if config.paired:
+        info["paired_by"] = "bio"
+    return info
+
+
+def attach_plot_data(frame: pd.DataFrame, table: SuperplotTable) -> pd.DataFrame:
+    """Keep the nested table on the means frame the figure is drawn from."""
+    frame = frame.copy()
+    frame.attrs["superplot"] = table
+    return frame

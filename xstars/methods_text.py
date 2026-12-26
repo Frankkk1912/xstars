@@ -154,6 +154,21 @@ def _processing(settings: PrismConfig, *, target: str, reference: str,
             return ("Wound closure (%) was calculated as (area at 0 h - area at the later "
                     "time point) / area at 0 h × 100 for each wound.")
         return ""
+    if preset is ExperimentPreset.SUPERPLOT or (
+        preset is ExperimentPreset.MIGRATION and settings.preset_aggregate_by_sample
+    ):
+        how = (
+            "median" if settings.preset_tech_aggregate.value == "median" else "mean"
+        )
+        if settings.preset_superplot_test.value == "nested":
+            return (
+                "Technical measurements were kept in a nested model with biological "
+                "replicates nested in groups; n is the number of biological replicates."
+            )
+        return (
+            f"Technical measurements were reduced to the {how} of each biological "
+            "replicate before testing; n is the number of biological replicates."
+        )
     if preset is ExperimentPreset.ELISA:
         method = getattr(standard_curve, "method", "")
         fit = _ELISA_FITS.get(method, "")

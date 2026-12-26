@@ -1008,6 +1008,85 @@
      }
     }
    ]
+  },
+  {
+   "name": "superplot_two_groups",
+   "preset": "superplot",
+   "table": [
+    [
+     "Control",
+     "Control",
+     "Control",
+     "Drug",
+     "Drug",
+     "Drug"
+    ],
+    [
+     "C1",
+     "C2",
+     "C3",
+     "D1",
+     "D2",
+     "D3"
+    ],
+    [
+     12.1,
+     13.0,
+     11.4,
+     8.4,
+     8.8,
+     7.9
+    ],
+    [
+     11.8,
+     12.7,
+     11.6,
+     8.1,
+     8.5,
+     8.2
+    ]
+   ],
+   "options": {},
+   "fingerprint": "1d65f149b6ba9456a82c85da4d968953ee0fedfadc5d291e530333f7513841d7",
+   "labeled": false,
+   "analyses": [
+    {
+     "name": "",
+     "data": {
+      "columns": [
+       "Control",
+       "Drug"
+      ],
+      "rows": [
+       [
+        11.95,
+        8.25
+       ],
+       [
+        12.85,
+        8.65
+       ],
+       [
+        11.5,
+        8.05
+       ]
+      ]
+     },
+     "method": "Unpaired t-test",
+     "selection": "Auto",
+     "omnibus_p": null,
+     "pairs": [
+      {
+       "a": "Control",
+       "b": "Drug",
+       "test": "Unpaired t-test",
+       "statistic": 8.71146046575,
+       "p": 0.000956241295457,
+       "stars": "***"
+      }
+     ]
+    }
+   ]
   }
  ]
 }
