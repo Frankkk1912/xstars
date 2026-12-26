@@ -655,6 +655,14 @@ def _config_from_dict(snapshot: Any) -> PrismConfig:
                 raise CorruptArtifactError(
                     f"The artifact plot configuration has invalid {name}."
                 ) from exc
+        elif name == "superplot_data" and value is not None:
+            from .superplot import table_from_dict
+            try:
+                value = table_from_dict(value)
+            except (KeyError, TypeError, ValueError) as exc:
+                raise CorruptArtifactError(
+                    "The artifact SuperPlot table is invalid."
+                ) from exc
         elif name == "ic50_fit_info" and value is not None:
             if not isinstance(value, dict):
                 raise CorruptArtifactError(

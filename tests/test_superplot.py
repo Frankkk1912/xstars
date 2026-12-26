@@ -209,3 +209,103 @@ def test_already_averaged_table_is_not_guessed_as_superplot():
     plain = api.analyze([["Control", "Drug"], [1.0, 2.0], [1.1, 2.1], [0.9, 1.8]], plot=False)
     assert plain.preset == "none"
     assert plain.data["Control"].notna().sum() == 3
+
+
+THREE = [
+    ["A", "A", "A", "B", "B", "B", "C", "C", "C"],
+    ["A1", "A2", "A3", "B1", "B2", "B3", "C1", "C2", "C3"],
+    [1.0, 1.2, 1.1, 2.0, 2.2, 2.1, 3.0, 3.1, 3.2],
+    [1.1, 1.3, 1.0, 2.1, 2.0, 2.2, 3.2, 2.9, 3.0],
+]
+
+
+def test_nested_anova_tukey_uses_technical_measurement_scale():
+    nested = api.analyze(THREE, "superplot", plot=False, preset_superplot_test="nested")
+    means = api.analyze(means_table(THREE), "none", plot=False)
+    assert nested.stats.method == "Nested ANOVA + Tukey"
+    assert nested.stats.pairs[0].p_value == pytest.approx(means.stats.pairs[0].p_value, rel=1e-6)
+
+
+def test_nested_control_comparisons_are_dunnett_and_honour_posthoc():
+    dunnett = api.analyze(
+        THREE, "superplot", plot=False, preset_superplot_test="nested",
+        comparisons="vs_control", control_group="A",
+    )
+    assert dunnett.stats.method == "Nested ANOVA + Dunnett"
+    assert all(pair.test_name == "Dunnett (nested)" for pair in dunnett.stats.pairs)
+    bonferroni = api.analyze(
+        THREE, "superplot", plot=False, preset_superplot_test="nested",
+        comparisons="vs_control", control_group="A", posthoc="bonferroni",
+    )
+    assert bonferroni.stats.method == "Nested ANOVA + Bonferroni"
+    assert all("Bonferroni" in pair.test_name for pair in bonferroni.stats.pairs)
+    assert bonferroni.stats.pairs[0].p_value != pytest.approx(dunnett.stats.pairs[0].p_value)
+
+
+def test_migration_sample_averaging_methods_text():
+    from xstars.methods_text import methods_paragraph
+
+    nested = [
+        ["Control", "Control", "siRNA", "siRNA"],
+        ["S1", "S2", "T1", "T2"],
+        [180, 200, 90, 100],
+        [190, 210, 95, 105],
+    ]
+    result = api.analyze(
+        nested, "migration", plot=False, preset_aggregate_by_sample=True,
+    )
+    text = methods_paragraph(result.analyses[0])
+    assert "sample ID" in text
+    assert "n is the number of samples" in text
+
+
+def test_missing_named_column_is_not_treated_as_wide():
+    with pytest.raises(ValueError, match="not in the table"):
+        api.analyze(LONG, "superplot", plot=False, preset_bio_column="Animal")
+
+
+def test_paired_figure_omits_unmatched_biological_replicates():
+    table = [
+        ["Before", "Before", "Before", "After", "After"],
+        ["M1", "M2", "M3", "M1", "M2"],
+        [10.0, 11.0, 12.0, 7.0, 8.0],
+        [10.4, 11.2, 12.2, 7.2, 7.8],
+    ]
+    result = api.analyze(table, "superplot", plot=True, paired=True)
+    assert result.stats.paired_rows == 2
+    n_points = sum(
+        len(col.get_offsets())
+        for col in result.figure.axes[0].collections
+        if hasattr(col, "get_sizes")
+    )
+    # M3 is excluded: 8 technical points + 4 biological means
+    assert n_points == 12
+
+
+def test_saved_superplot_figure_rebuilds(tmp_path):
+    from xstars.artifacts import (
+        ArtifactIdentity,
+        build_payload,
+        load_artifact,
+        rebuild_figure,
+        save_artifact,
+    )
+    from xstars.superplot import SuperplotTable
+
+    result = api.analyze(LONG, "superplot", plot=True)
+    identity = ArtifactIdentity(
+        workbook="path:/tmp/superplot.xlsx", sheet="IF", picture="XSTARS_Plot_1",
+    )
+    save_artifact(
+        build_payload(identity, result.data, result.settings, result.stats),
+        tmp_path,
+    )
+    loaded = load_artifact(identity, tmp_path)
+    assert isinstance(loaded.config.superplot_data, SuperplotTable)
+    figure = rebuild_figure(loaded)
+    n_points = sum(
+        len(col.get_offsets())
+        for col in figure.axes[0].collections
+        if hasattr(col, "get_sizes")
+    )
+    assert n_points == 18

@@ -25,14 +25,25 @@ import pandas as pd
 from scipy import stats
 
 from .config import (
+    POSTHOC_LABELS,
     AnnotationFormat,
     ComparisonMode,
+    PostHoc,
     PrismConfig,
+    StatsMethod,
     SuperplotTest,
     TechAggregate,
+    posthoc_choices,
 )
 from .letters import compact_letters, means_order
-from .stats_engine import PairResult, StatsEngine, StatsResult, _stars
+from .stats_engine import (
+    PairResult,
+    StatsEngine,
+    StatsResult,
+    _adjust,
+    _dunnett_p,
+    _stars,
+)
 
 GROUP_HEADERS = frozenset({
     "group", "groups", "组", "treatment", "处理",
@@ -180,12 +191,13 @@ def looks_like_long_superplot(
         return False
     headers = [_text(cell) for cell in rows[0]]
     config = config or PrismConfig()
-    try:
-        group = _match_header(headers, GROUP_HEADERS, config.preset_group_column)
-        bio = _match_header(headers, BIO_HEADERS, config.preset_bio_column)
-        value = _match_header(headers, VALUE_HEADERS, config.preset_value_column)
-    except ValueError:
-        return False
+    # An explicit column name that is not in the table is an error, not a
+    # reason to fall through to the wide layout.
+    group = _match_header(headers, GROUP_HEADERS, config.preset_group_column)
+    bio = _match_header(headers, BIO_HEADERS, config.preset_bio_column)
+    value = _match_header(headers, VALUE_HEADERS, config.preset_value_column)
+    if config.preset_tech_column:
+        _match_header(headers, TECH_HEADERS, config.preset_tech_column)
     return group is not None and bio is not None and value is not None
 
 
@@ -222,7 +234,13 @@ def parse_table(
         raise ValueError("The table needs a header row and data rows.")
     width = max(len(row) for row in rows)
     padded = [list(row) + [None] * (width - len(row)) for row in rows]
-    if looks_like_long_superplot(padded, config):
+    explicit = any((
+        config.preset_group_column,
+        config.preset_bio_column,
+        config.preset_tech_column,
+        config.preset_value_column,
+    ))
+    if explicit or looks_like_long_superplot(padded, config):
         return _parse_long(padded, config)
     return _parse_wide(padded)
 
@@ -379,6 +397,63 @@ def _validate(table: SuperplotTable) -> None:
         )
 
 
+def keep_shared_bio(table: SuperplotTable) -> SuperplotTable:
+    """Drop biological replicates that are missing from any group (paired)."""
+    shared = set(table.bio_ids(table.groups[0]))
+    for group in table.groups[1:]:
+        shared &= set(table.bio_ids(group))
+    if len(shared) < 2:
+        raise ValueError(
+            "Paired SuperPlot needs at least 2 biological replicate IDs "
+            "present in every group."
+        )
+    replicates = {
+        group: [item for item in table.replicates[group] if item.bio_id in shared]
+        for group in table.groups
+    }
+    return SuperplotTable(
+        groups=list(table.groups),
+        replicates=replicates,
+        layout=table.layout,
+        group_column=table.group_column,
+        bio_column=table.bio_column,
+        tech_column=table.tech_column,
+        value_column=table.value_column,
+        missing=table.missing,
+    )
+
+
+def table_from_dict(value: Any) -> SuperplotTable | None:
+    """Rebuild a nested table from an artifact snapshot."""
+    if value is None:
+        return None
+    if isinstance(value, SuperplotTable):
+        return value
+    if not isinstance(value, dict):
+        raise ValueError("SuperPlot rebuild data is not a nested table.")
+    replicates: dict[str, list[BioReplicate]] = {}
+    raw = value.get("replicates") or {}
+    for group, items in raw.items():
+        replicates[str(group)] = [
+            item if isinstance(item, BioReplicate) else BioReplicate(
+                bio_id=str(item["bio_id"]),
+                values=[float(v) for v in item.get("values", [])],
+                tech_ids=[str(v) for v in item.get("tech_ids", [])],
+            )
+            for item in items
+        ]
+    return SuperplotTable(
+        groups=[str(group) for group in value.get("groups", list(replicates))],
+        replicates=replicates,
+        layout=str(value.get("layout") or "wide"),
+        group_column=str(value.get("group_column") or ""),
+        bio_column=str(value.get("bio_column") or ""),
+        tech_column=str(value.get("tech_column") or ""),
+        value_column=str(value.get("value_column") or ""),
+        missing=bool(value.get("missing", False)),
+    )
+
+
 def aggregate_means(
     table: SuperplotTable, how: TechAggregate = TechAggregate.MEAN, *, paired: bool = False
 ) -> pd.DataFrame:
@@ -441,6 +516,8 @@ def analyze_table(
 ) -> tuple[pd.DataFrame, StatsResult]:
     """Aggregate, then run the chosen test. Nested never turns itself on."""
     how = config.preset_tech_aggregate
+    if config.paired:
+        table = keep_shared_bio(table)
     means = aggregate_means(table, how, paired=config.paired)
     if config.preset_superplot_test is SuperplotTest.NESTED:
         if config.paired:
@@ -557,11 +634,12 @@ def nested_stats(table: SuperplotTable, config: PrismConfig) -> StatsResult:
         result.omnibus_statistic = float(f_stat)
         result.omnibus_p = p_omni
         result.omnibus_df = (float(df_group), float(df_bio))
+        posthoc = _nested_posthoc_choice(config, control is not None)
         pairs = _nested_posthoc(
-            names, group_means, n_bio, ms_bio, df_bio, control, config,
+            names, group_means, n_obs, ms_bio, df_bio, control, config, posthoc,
         )
         result.pairs = pairs
-        label = "Dunnett" if control else "Tukey"
+        label = POSTHOC_LABELS[posthoc]
         result.method = f"Nested ANOVA + {label}"
         target = f" vs {control}" if control else ""
         result.decision_path = f"User: {k} groups, nested → Nested ANOVA → {label}{target}"
@@ -579,43 +657,80 @@ def nested_stats(table: SuperplotTable, config: PrismConfig) -> StatsResult:
     return result
 
 
+def _nested_posthoc_choice(config: PrismConfig, vs_control: bool) -> PostHoc:
+    choices = posthoc_choices(StatsMethod.EQUAL_VARIANCE, False, vs_control)
+    if config.posthoc is PostHoc.AUTO:
+        return choices[0]
+    if config.posthoc not in choices:
+        allowed = ", ".join(POSTHOC_LABELS[item] for item in choices)
+        raise ValueError(
+            f"{POSTHOC_LABELS.get(config.posthoc, config.posthoc.value)} does not fit "
+            f"nested ANOVA; choose {allowed}."
+        )
+    return config.posthoc
+
+
 def _nested_posthoc(
     names: list[str],
     means: list[float],
-    n_bio: list[int],
+    n_obs: list[int],
     ms_bio: float,
     df_bio: int,
     control: str | None,
     config: PrismConfig,
+    posthoc: PostHoc,
 ) -> list[PairResult]:
+    """Pairwise tests on nested group means.
+
+    ``ms_bio`` is on the technical-measurement scale, so the standard error
+    uses the number of technical measurements in each group, not the number
+    of biological replicates.
+    """
     index = {name: i for i, name in enumerate(names)}
     if control:
         others = [name for name in names if name != control]
-        pairs = []
-        for name in others:
-            i, j = index[control], index[name]
-            se = math.sqrt(ms_bio * (1 / n_bio[i] + 1 / n_bio[j]))
-            t_stat = (means[j] - means[i]) / se if se else float("nan")
-            # Dunnett needs a correlation structure; with nested MS we use
-            # a Bonferroni-adjusted t on the nested error, named Dunnett only
-            # when scipy can run it on biological means. Nested error uses t.
-            p_raw = float(2 * stats.t.sf(abs(t_stat), df_bio)) if np.isfinite(t_stat) else float("nan")
-            p_value = min(1.0, p_raw * len(others))
-            pairs.append(PairResult(
-                control, name, "Nested t-test (Bonferroni)", float(t_stat),
-                p_value, _stars(p_value, config.alpha),
-            ))
-        return pairs
-    k = len(names)
+        idx = [(index[control], index[name]) for name in others]
+    else:
+        idx = [(i, j) for i in range(len(names)) for j in range(i + 1, len(names))]
+    ts = []
+    raw_p = []
+    for i, j in idx:
+        se = math.sqrt(ms_bio * (1 / n_obs[i] + 1 / n_obs[j]))
+        t_stat = (means[i] - means[j]) / se if se else float("nan")
+        ts.append(t_stat)
+        raw_p.append(
+            float(2 * stats.t.sf(abs(t_stat), df_bio)) if np.isfinite(t_stat) else float("nan")
+        )
+    if posthoc is PostHoc.TUKEY:
+        k = len(names)
+        ps = []
+        stats_out = []
+        for t_stat in ts:
+            q = abs(t_stat) * math.sqrt(2.0) if np.isfinite(t_stat) else float("nan")
+            stats_out.append(q)
+            ps.append(
+                float(stats.studentized_range.sf(q, k, df_bio)) if np.isfinite(q) else float("nan")
+            )
+        label = "Tukey (nested)"
+        ts = stats_out
+    elif posthoc is PostHoc.DUNNETT:
+        assert control is not None
+        c = index[control]
+        weights = [math.sqrt(n_obs[j] / (n_obs[j] + n_obs[c])) for _, j in idx]
+        ps = [
+            _dunnett_p(t, weights, df_bio) if np.isfinite(t) else float("nan")
+            for t in ts
+        ]
+        label = "Dunnett (nested)"
+    else:
+        ps = _adjust(raw_p, posthoc)
+        label = f"Nested t-test ({POSTHOC_LABELS[posthoc]})"
     pairs = []
-    for i, j in ((a, b) for a in range(k) for b in range(a + 1, k)):
-        se = math.sqrt(ms_bio / 2 * (1 / n_bio[i] + 1 / n_bio[j]))
-        q = abs(means[i] - means[j]) / se if se else float("nan")
-        p_value = float(stats.studentized_range.sf(q, k, df_bio)) if np.isfinite(q) else float("nan")
-        t_stat = (means[i] - means[j]) / math.sqrt(ms_bio * (1 / n_bio[i] + 1 / n_bio[j]))
+    for (i, j), t_stat, p_value in zip(idx, ts, ps):
+        a, b = (control, names[j]) if control else (names[i], names[j])
         pairs.append(PairResult(
-            names[i], names[j], "Tukey (nested)", float(t_stat),
-            p_value, _stars(p_value, config.alpha),
+            a, b, label, float(t_stat), float(p_value),
+            _stars(float(p_value), config.alpha),
         ))
     return pairs
 

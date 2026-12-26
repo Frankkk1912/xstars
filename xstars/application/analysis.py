@@ -50,6 +50,7 @@ from ..presets.migration import MigrationOptions
 from ..superplot import (
     analyze_table as analyze_superplot_table,
     attach_plot_data,
+    keep_shared_bio,
     parse_table as parse_superplot_table,
 )
 from ..presets.qpcr import QPCROptions, QPCRPreset
@@ -714,6 +715,8 @@ def analyze_superplot(
         config = preset_config(
             pd.DataFrame({group: [0.0] for group in table.groups}), config, preset
         )
+    if config.paired:
+        table = keep_shared_bio(table)
     means, stats_result = analyze_superplot_table(table, config)
     means = attach_plot_data(means, table)
     config = replace(config, superplot_data=table)
