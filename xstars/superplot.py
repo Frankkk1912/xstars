@@ -261,6 +261,7 @@ def _parse_long(rows: list[list[Any]], config: PrismConfig) -> SuperplotTable:
     groups: list[str] = []
     replicates: dict[str, list[BioReplicate]] = {}
     index: dict[tuple[str, str], BioReplicate] = {}
+    pending_blanks: list[tuple[str, str]] = []
     missing = False
     for number, row in enumerate(rows[1:], start=2):
         if all(_blank(cell) for cell in row):
@@ -271,18 +272,11 @@ def _parse_long(rows: list[list[Any]], config: PrismConfig) -> SuperplotTable:
         if value is None:
             if not _blank(row[value_i]):
                 raise ValueError(f"Row {number} has a Value that is not a number.")
-            missing = True
+            # A blank value does not create a group or replicate. Record it
+            # only when that biological replicate already has a measurement,
+            # or after the table is read if the measurement comes later.
             if group and bio:
-                if group not in replicates:
-                    groups.append(group)
-                    replicates[group] = []
-                key = (group, bio)
-                item = index.get(key)
-                if item is None:
-                    item = BioReplicate(bio)
-                    index[key] = item
-                    replicates[group].append(item)
-                item.n_blank += 1
+                pending_blanks.append((group, bio))
             continue
         if not group or not bio:
             raise ValueError(
@@ -302,6 +296,11 @@ def _parse_long(rows: list[list[Any]], config: PrismConfig) -> SuperplotTable:
         item.values.append(value)
         if tech_i is not None:
             item.tech_ids.append(_text(row[tech_i]))
+    for group, bio in pending_blanks:
+        item = index.get((group, bio))
+        if item is not None and item.values:
+            item.n_blank += 1
+            missing = True
     table = SuperplotTable(
         groups=groups,
         replicates=replicates,
@@ -336,6 +335,10 @@ def _parse_wide(rows: list[list[Any]]) -> SuperplotTable:
     replicates: dict[str, list[BioReplicate]] = {}
     columns: list[tuple[str, BioReplicate]] = []
     missing = False
+    tech_rows = [
+        row for row in rows[2:]
+        if not all(_blank(cell) for cell in row)
+    ]
     for column, (group, bio) in enumerate(zip(groups_filled, bio_ids)):
         if not group and not bio:
             continue
@@ -360,11 +363,11 @@ def _parse_wide(rows: list[list[Any]]) -> SuperplotTable:
         item = BioReplicate(bio)
         replicates[group].append(item)
         columns.append((group, item))
-        for row in rows[2:]:
+        blanks = 0
+        for row in tech_rows:
             cell = row[column] if column < len(row) else None
             if _blank(cell):
-                missing = True
-                item.n_blank += 1
+                blanks += 1
                 continue
             value = _number(cell)
             if value is None:
@@ -373,6 +376,10 @@ def _parse_wide(rows: list[list[Any]]) -> SuperplotTable:
                     f"in group {group}, biological replicate {bio}."
                 )
             item.values.append(value)
+        # A blank counts only inside a replicate that otherwise has measurements.
+        if item.values and blanks:
+            item.n_blank = blanks
+            missing = True
     table = SuperplotTable(
         groups=groups,
         replicates=replicates,

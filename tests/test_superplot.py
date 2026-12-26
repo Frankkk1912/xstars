@@ -336,6 +336,44 @@ def test_paired_missing_uses_blanks_on_kept_replicates_only():
     assert NESTED_HINT not in quiet_notes
 
 
+def test_blank_long_rows_do_not_register_groups_or_replicates():
+    leading = [
+        ["Group", "Bio", "Value"],
+        ["Drug", "D1", None],
+        ["Control", "C1", 12.1],
+        ["Control", "C1", 11.8],
+        ["Control", "C2", 13.0],
+        ["Control", "C2", 12.7],
+        ["Drug", "D1", 8.4],
+        ["Drug", "D1", 8.1],
+        ["Drug", "D2", 8.8],
+        ["Drug", "D2", 8.5],
+        ["BlankOnly", "Z1", None],
+    ]
+    parsed = parse_table(leading)
+    assert parsed.groups == ["Control", "Drug"]
+    assert parsed.bio_ids("Drug") == ["D1", "D2"]
+    result = api.analyze(leading, "superplot", plot=False)
+    assert list(result.data.columns) == ["Control", "Drug"]
+    assert result.data["Drug"].notna().sum() == 2
+
+
+def test_empty_trailing_wide_row_does_not_suggest_nested():
+    table = [
+        ["Before", "Before", "After", "After"],
+        ["M1", "M2", "M1", "M2"],
+        [10.0, 11.0, 7.0, 8.0],
+        [10.4, 11.2, 7.2, 7.8],
+        [None, None, None, None],
+    ]
+    result = api.analyze(table, "superplot", plot=False, paired=True)
+    notes = [cell for row in result.analyses[0].summary for cell in row]
+    assert NESTED_HINT not in notes
+    parsed = parse_table(table)
+    assert parsed.missing is False
+    assert all(item.n_blank == 0 for group in parsed.groups for item in parsed.replicates[group])
+
+
 def test_saved_superplot_figure_rebuilds(tmp_path):
     from xstars.artifacts import (
         ArtifactIdentity,
