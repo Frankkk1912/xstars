@@ -47,11 +47,16 @@
                 label="More"
                 size="large"
                 imageMso="ApplicationOptionsDialog"
-                screentip="More experiment presets: BCA protein loading, LDH cytotoxicity, dual luciferase, migration / invasion / colony formation">
+                screentip="More experiment presets: BCA protein loading, loading control adjustment, LDH cytotoxicity, dual luciferase, migration / invasion / colony formation">
             <button id="run_bca"
                     label="BCA Protein Loading"
                     imageMso="FunctionWizard"
                     screentip="BCA protein assay: standard curve, sample concentrations and a loading table (µL of sample, buffer and diluent for equal protein)"
+                    onAction="RibbonCallbacks.SetFigure"/>
+            <button id="run_adjust_loading"
+                    label="Loading Control Adjustment"
+                    imageMso="GroupChartAnalysis"
+                    screentip="Loading control signals of the first blot → how many µL of each sample to load on the next gel"
                     onAction="RibbonCallbacks.SetFigure"/>
             <button id="run_ldh"
                     label="LDH Cytotoxicity"

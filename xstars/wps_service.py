@@ -48,6 +48,7 @@ _SELECTION_COMMANDS = {
     Command.TRANSFORM_ONLY,
     Command.STANDARD_CURVE,
     Command.BCA,
+    Command.ADJUST_LOADING,
     Command.DATA_CHECK,
 }
 _CURVE_COMMANDS = {Command.STANDARD_CURVE, Command.BCA}

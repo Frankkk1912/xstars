@@ -38,6 +38,7 @@ from ..figure_settings import FIGURE_COMMANDS, apply_figure_setting
 from ..last_run import clear_last_run, quick_run_config, quick_status, repeats_grouped_chart
 from ..plot_engine import export_figure
 from ..styles import get_palette
+from ..tools.loading_adjust import adjust_loading, read_signals
 from .analysis import (
     AnalysisResult,
     LabeledAnalysisResult,
@@ -63,6 +64,7 @@ from .contracts import (
     SelectionPayload,
     StandardCurveOptions,
     TransformOptions,
+    TableWriteback,
     WritebackPlan,
     cell_to_a1,
     parse_cell,
@@ -367,6 +369,14 @@ def _bca_dialog(selection: SelectionPayload, _config: PrismConfig) -> tuple[Any,
     if chosen is None or chosen.fit_result is None:
         raise WorkerCancelled("BCA dialog cancelled")
     return chosen.fit_result, True, chosen.loading
+
+
+def _adjust_loading_dialog(signals: Any) -> Any:
+    """The Loading Control Adjustment window; None when cancelled."""
+    _require_main_thread_dialog()
+    from ..tools.loading_adjust_dialog import LoadingAdjustDialog
+
+    return LoadingAdjustDialog(signals).show()
 
 
 def _protocols_dialog() -> None:
@@ -719,6 +729,7 @@ def execute_request(
         [SelectionPayload, PrismConfig], tuple[Any, ...]
     ] = _bca_dialog,
     protocols_dialog: Callable[[], None] = _protocols_dialog,
+    adjust_loading_dialog: Callable[[Any], Any] = _adjust_loading_dialog,
     elisa_dialog: Callable[
         [SelectionPayload, PrismConfig], tuple[PrismConfig, Any, bool]
     ] = _elisa_dialog,
@@ -764,6 +775,25 @@ def execute_request(
                  "text": f.text, "rows": list(f.rows)}
                 for f in findings
             ],
+        )
+    if command is Command.ADJUST_LOADING:
+        selection_data = request.get("selection")
+        if not isinstance(selection_data, Mapping):
+            raise ContractError(ErrorCode.INVALID_SELECTION, "selection must be an object")
+        payload = SelectionPayload.from_dict(selection_data)
+        signals = read_signals(payload.values)
+        settings = adjust_loading_dialog(signals)
+        _check_cancelled(cancel_path)
+        if settings is None:
+            raise WorkerCancelled("loading adjustment cancelled")
+        adjusted = adjust_loading(signals, settings)
+        return _success(
+            command,
+            WritebackPlan(
+                tables=[TableWriteback(
+                    start_cell=_output_start_cell(payload), values=adjusted.block())],
+                status_message="XSTARS: Loading adjusted for the next gel",
+            ),
         )
     if command is Command.EXPORT:
         export_request = request.get("export")

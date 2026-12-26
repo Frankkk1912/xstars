@@ -424,6 +424,36 @@ def loading_table(
     return frame
 
 
+def adjust_loading(
+    signals: Any, *, reference: str = "", tolerance: float | None = None,
+    lane_volume: float = 10.0, concentration: float = 2.0, max_volume: float = 20.0,
+) -> pd.DataFrame:
+    """The next gel's volumes from the first blot's loading control, from 1.9.
+
+    *signals*: header row of sample names, one row of background-subtracted
+    loading control signals per blot; columns headed by a load (``10 µg``) are
+    a dilution series. *reference*: a sample's name, or ``""`` for the median
+    sample. *tolerance*: % left alone, ``None`` for 20 with one blot and 10
+    with more. *lane_volume* µL of mix at *concentration* µg/µL was loaded
+    before; *max_volume* µL is what a well holds.
+
+    Returns the table as written to Excel; ``attrs`` holds ``"notes"`` and
+    ``"warnings"``.
+    """
+    from .tools.loading_adjust import AdjustSettings, default_tolerance, read_signals
+    from .tools.loading_adjust import adjust_loading as _adjust_loading
+
+    read = read_signals(table_rows(signals))
+    adjusted = _adjust_loading(read, AdjustSettings(
+        reference=reference,
+        tolerance=default_tolerance(read.blots) if tolerance is None else tolerance,
+        lane_volume=lane_volume, concentration=concentration, max_volume=max_volume,
+    ))
+    frame = adjusted.rows.copy()
+    frame.attrs.update(notes=list(adjusted.notes), warnings=list(adjusted.warnings))
+    return frame
+
+
 def save_figure(figure: Any, path: str, dpi: int = 300) -> None:
     """Save a figure from ``analyze`` with XSTARS's export settings.
 
