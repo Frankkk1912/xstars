@@ -12,6 +12,8 @@ hide: [navigation, toc]
 [Install guide](install.md){ .md-button }
 [Watch the demo :material-youtube:](https://youtu.be/RYQnUziHH7Q){ .md-button }
 
+<p class="xs-sub">Installers for Windows (Excel or WPS) and macOS, plus an example workbook, on every <a href="https://github.com/Frankkk1912/xstars/releases/latest">release</a>. Python: <code>pip install xstars</code></p>
+
 ![Quick Run: one click, instant figure](assets/quick_run.gif){ .xs-shot }
 
 <div class="grid cards" markdown>
