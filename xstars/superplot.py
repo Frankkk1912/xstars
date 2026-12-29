@@ -894,8 +894,12 @@ def dialog_preview(
     try:
         table = parse_table(rows, config)
     except ValueError:
-        groups = [name for name in names if name] or ["Group"]
-        layout = "long" if len(groups) >= 3 else "wide"
+        filled = [name for name in names if name]
+        groups = list(dict.fromkeys(filled)) or ["Group"]
+        repeated = len(groups) < len(filled)
+        # Repeated group names are the official wide layout. Only unique
+        # headers of three or more columns are treated as an unmapped long table.
+        layout = "long" if (not repeated and len(filled) >= 3) else "wide"
         return groups, {group: 0 for group in groups}, False, layout, False
     return (
         list(table.groups),

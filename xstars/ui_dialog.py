@@ -1805,14 +1805,21 @@ class SettingsDialog:
         config = self._superplot_column_config()
         try:
             table = parse_table(self.raw_rows, config)
-        except ValueError:
+        except ValueError as exc:
+            self.nested_suggested = False
+            if hasattr(self, "_summary_label"):
+                self._summary_label.configure(text=str(exc))
+            self._sync_nested_hint()
             return
         self.group_names = list(table.groups)
         self.group_sizes = table.n_bio()
         self.nested_suggested = table.nested_suggested()
         self.table_layout = table.layout
         if hasattr(self, "_superplot_layout_var"):
-            self._superplot_layout_var.set(table.layout)
+            # Keep the user's layout choice when parse failed earlier; a
+            # successful parse names the layout that actually read.
+            if self._superplot_layout_var.get() != table.layout:
+                self._superplot_layout_var.set(table.layout)
             self._sync_superplot_layout()
         self._refresh_superplot_columns()
         if hasattr(self, "_summary_label"):
@@ -1828,6 +1835,7 @@ class SettingsDialog:
             self._sync_comparison()
         if hasattr(self, "_paired_check"):
             self._sync_paired_check()
+        self._sync_nested_hint()
 
     def ask_convert_long_table(self) -> bool:
         from .superplot import LONG_CONVERT_PROMPT
@@ -2223,13 +2231,19 @@ class SettingsDialog:
             check_updates=self._update_var.get(),
         )
         self.convert_long_table = False
+        if exp_preset is ExperimentPreset.SUPERPLOT and self.raw_rows:
+            from .superplot import parse_table
+            try:
+                parse_table(self.raw_rows, self.result)
+            except ValueError as exc:
+                messagebox.showerror("XSTARS SuperPlot", str(exc), parent=self._root)
+                self.result = None
+                return
         if (
             exp_preset is ExperimentPreset.SUPERPLOT
             and self.raw_rows
-            and (
-                self._superplot_layout_var.get() == "long"
-                or self._raw_looks_long()
-            )
+            and self._superplot_layout_var.get() == "long"
+            and self._raw_looks_long()
         ):
             self.convert_long_table = self.ask_convert_long_table()
         # Persist settings for next session

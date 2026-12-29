@@ -348,6 +348,112 @@ def test_stub_dialog_without_convert_flag_defaults_to_no_rewrite():
     assert bool(getattr(Dialog(), "convert_long_table", False)) is False
 
 
+INVALID_WIDE = [
+    ["Control", "Control", "Control", "Drug", "Drug", "Drug"],
+    ["C1", "C2", "", "D1", "D2", "D3"],
+    [12.1, 13.0, 11.4, 8.4, 8.8, 7.9],
+    [11.8, 12.7, 11.6, 8.1, 8.5, 8.2],
+]
+UNMAPPED_UNEQUAL = [
+    ["Treatment", "Animal", "FOV", "Intensity"],
+    ["Control", "C1", "F1", 10.0],
+    ["Control", "C1", "F2", 10.2],
+    ["Control", "C1", "F3", 10.1],
+    ["Control", "C1", "F4", 9.9],
+    ["Control", "C2", "F1", 12.0],
+    ["Control", "C3", "F1", 11.0],
+    ["Drug", "D1", "F1", 6.0],
+    ["Drug", "D2", "F1", 7.0],
+    ["Drug", "D3", "F1", 6.5],
+]
+
+
+def test_invalid_wide_table_stays_wide_and_keeps_unique_groups():
+    from xstars.superplot import dialog_preview
+
+    groups, _sizes, _nested, layout, parsed = dialog_preview(
+        INVALID_WIDE, PrismConfig(experiment_preset=ExperimentPreset.SUPERPLOT)
+    )
+    assert parsed is False
+    assert layout == "wide"
+    assert groups == ["Control", "Drug"]
+
+    root = _root()
+    window = SettingsDialog(
+        groups, dict.fromkeys(groups, 0),
+        base_config=PrismConfig(experiment_preset=ExperimentPreset.SUPERPLOT),
+        raw_rows=INVALID_WIDE, column_names=INVALID_WIDE[0], table_layout=layout,
+    )
+    window._root = root
+    try:
+        window._build_ui()
+        assert window._superplot_layout_var.get() == "wide"
+        assert not window._superplot_columns.winfo_manager()
+        with patch.object(PrismConfig, "save"), patch("xstars.ui_dialog.save_last_run"), \
+                patch("xstars.ui_dialog.messagebox.showerror") as error, \
+                patch.object(window, "ask_convert_long_table") as convert:
+            window._on_ok()
+        assert window.result is None
+        error.assert_called_once()
+        convert.assert_not_called()
+    finally:
+        with suppress(tk.TclError):
+            root.destroy()
+        gc.collect()
+
+
+def test_mapping_an_unbalanced_table_shows_the_nested_hint_without_switching():
+    from xstars.superplot import NESTED_HINT
+
+    root = _root()
+    window = SettingsDialog(
+        ["Treatment", "Animal", "FOV", "Intensity"],
+        dict.fromkeys(["Treatment", "Animal", "FOV", "Intensity"], 0),
+        base_config=PrismConfig(experiment_preset=ExperimentPreset.SUPERPLOT),
+        raw_rows=UNMAPPED_UNEQUAL, column_names=UNMAPPED_UNEQUAL[0], table_layout="long",
+    )
+    window._root = root
+    try:
+        window._build_ui()
+        assert window.nested_hint() == ""
+        window._superplot_column_vars["group"].set("Treatment")
+        window._superplot_column_vars["bio"].set("Animal")
+        window._superplot_column_vars["tech"].set("FOV")
+        window._superplot_column_vars["value"].set("Intensity")
+        window._refresh_superplot_from_raw()
+        assert window.nested_suggested is True
+        assert window._nested_var.get() is False
+        assert window.nested_hint() == NESTED_HINT
+        assert window._nested_hint.winfo_manager()
+    finally:
+        with suppress(tk.TclError):
+            root.destroy()
+        gc.collect()
+
+
+def test_leaving_superplot_keeps_ordinary_blank_header_names():
+    pytest.importorskip("xlwings")
+    import pandas as pd
+    from xstars.data_handler import DataHandler
+    from xstars.main import _read_selection_auto, _standard_from_rows, _table_cells
+
+    raw = pd.DataFrame(
+        [[1.0, 2.0], [1.1, 2.1], [0.9, 1.9]],
+        columns=[None, "Drug"],
+    )
+    ordinary = DataHandler()
+    _labels, expected = _read_selection_auto(ordinary, None, selection=object(), raw=raw.copy())
+    rebuilt = DataHandler()
+    _labels, got = _standard_from_rows(rebuilt, _table_cells(raw), sel=None)
+    assert list(expected.columns) == list(got.columns)
+    rebuilt_frame = DataHandler()
+    labels, from_frame = _read_selection_auto(
+        rebuilt_frame, None, selection=object(), raw=raw.copy()
+    )
+    assert labels is None
+    assert list(from_frame.columns) == list(expected.columns)
+
+
 def test_selection_summary_carries_superplot_rows():
     summary = SelectionSummary(
         ["Control", "Drug"], {"Control": 3, "Drug": 3}, "A1", False, object(),

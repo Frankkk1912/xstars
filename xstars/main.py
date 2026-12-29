@@ -950,8 +950,7 @@ def _superplot_summary(handler: DataHandler, sel, raw: pd.DataFrame,
 
 def _standard_from_rows(handler: DataHandler, rows: list[list[Any]], sel):
     """Read *rows* as the ordinary wide or labeled table."""
-    header = ["" if cell is None else cell for cell in rows[0]]
-    raw = pd.DataFrame([list(row) for row in rows[1:]], columns=header)
+    raw = pd.DataFrame([list(row) for row in rows[1:]], columns=list(rows[0]))
     if sel is None:
         handler.data_sha256 = _frame_fingerprint(raw)
         raw.columns = [str(c).strip() for c in raw.columns]
@@ -1154,6 +1153,7 @@ def _analysis_settings(book: Any, preset_type: ExperimentPreset | None = None):
             raw = cast(pd.DataFrame, sel.options(pd.DataFrame, header=1, index=False).value)
         rows = _table_cells(raw)
         handler.raw_rows = rows
+        handler.raw_frame = raw
         handler.used_superplot_summary = False
         use_superplot = (
             preset_type is ExperimentPreset.SUPERPLOT
@@ -1238,9 +1238,14 @@ def _analysis_settings(book: Any, preset_type: ExperimentPreset | None = None):
     if (
         config.experiment_preset is not ExperimentPreset.SUPERPLOT
         and getattr(handler, "used_superplot_summary", False)
-        and handler.raw_rows
     ):
-        labels, frame = _standard_from_rows(handler, handler.raw_rows, sel)
+        raw_frame = getattr(handler, "raw_frame", None)
+        if raw_frame is not None:
+            labels, frame = _read_selection_auto(
+                handler, None, selection=sel, raw=raw_frame.copy()
+            )
+        elif handler.raw_rows:
+            labels, frame = _standard_from_rows(handler, handler.raw_rows, sel)
         handler.validate(frame)
     config.data_sha256 = data_sha256
     _set_source(config, sel)
