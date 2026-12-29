@@ -6,8 +6,13 @@ import pandas as pd
 import pytest
 
 from xstars import api
-from xstars.application.analysis import first_column_is_labels, split_labels
-from xstars.config import ANALYSIS_VERSION
+from xstars.application.analysis import (
+    first_column_is_labels,
+    split_labels,
+    validate_analysis_frame,
+    validate_dialog_frame,
+)
+from xstars.config import ANALYSIS_VERSION, ExperimentPreset, PrismConfig
 
 # Same table as tests/test_mcp_server.py DOSES; IC50 recorded on 1.8.1.
 DOSES = [
@@ -110,6 +115,61 @@ def test_ldh_spontaneous_or_maximum_still_need_three_values():
     ]
     with pytest.raises(ValueError, match="Group 'Maximum'"):
         api.analyze(maximum_two, "ldh", plot=False)
+
+
+def test_dialog_accepts_a_custom_named_blank_with_one_value():
+    table = [
+        ["Medium", "Control", "1 uM", "10 uM"],
+        [0.08, 1.45, 1.05, 0.41],
+        [None, 1.50, 1.02, 0.39],
+        [None, 1.42, 1.08, 0.40],
+    ]
+    _, frame = split_labels(table)
+    validate_dialog_frame(frame)
+    config = PrismConfig(experiment_preset=ExperimentPreset.CCK8)
+    with pytest.raises(ValueError, match="Group 'Medium'"):
+        validate_analysis_frame(frame, config, guess_when_unset=True)
+
+    result = api.analyze(table, "cck8", plot=False, preset_blank_group="Medium")
+    assert result.settings.preset_blank_group == "Medium"
+    assert "Medium" not in result.data.columns
+    with pytest.raises(ValueError, match="Group 'Medium'"):
+        api.analyze(table, "cck8", plot=False)
+
+
+def test_dialog_accepts_sparse_blank_after_another_preset_was_saved():
+    _, frame = split_labels(CCK8_BLANK_ONE)
+    saved = PrismConfig(experiment_preset=ExperimentPreset.WB)
+    with pytest.raises(ValueError, match="Group 'Blank'"):
+        validate_analysis_frame(frame, saved, guess_when_unset=True)
+    validate_dialog_frame(frame)
+    result = api.analyze(CCK8_BLANK_ONE, "cck8", plot=False)
+    assert result.settings.preset_blank_group == "Blank"
+
+
+def test_dialog_still_requires_three_values_in_compared_groups():
+    two_sparse = [
+        ["Medium", "Control", "1 uM"],
+        [0.08, 1.45, 1.05],
+        [None, 1.50, None],
+        [None, 1.42, 1.08],
+    ]
+    _, frame = split_labels(two_sparse)
+    with pytest.raises(ValueError, match="minimum 3"):
+        validate_dialog_frame(frame)
+
+    treatment_two = [
+        ["Control", "Drug"],
+        [1.0, 2.0],
+        [1.1, 2.1],
+        [1.2, None],
+    ]
+    _, frame = split_labels(treatment_two)
+    validate_dialog_frame(frame)
+    with pytest.raises(ValueError, match="Group 'Drug'"):
+        api.analyze(treatment_two, "none", plot=False)
+    with pytest.raises(ValueError, match="Group '1 uM'"):
+        api.analyze(CCK8_TREATMENT_TWO, "cck8", plot=False)
 
 
 def test_other_presets_still_need_three_values_in_a_blank_named_column():

@@ -339,6 +339,35 @@ def validate_analysis_frame(
     )
 
 
+def validate_dialog_frame(df: pd.DataFrame) -> None:
+    """Validate a selection before the settings dialog chooses the preset.
+
+    The user may still pick CCK-8 or LDH and name any column as Blank, so one
+    column may have 1 or 2 values. Every other column still needs 3. A column
+    with no values is never a usable Blank.
+    """
+    n_groups = len(df.columns)
+    if n_groups < 2:
+        raise ValueError(f"Need at least 2 groups, got {n_groups}.")
+    sparse: list[tuple[str, int]] = []
+    for col in df.columns:
+        n = int(df[col].dropna().shape[0])
+        if n < 1:
+            DataHandler.validate(df)  # raises: even a Blank needs one value
+        if n < 3:
+            sparse.append((str(col), n))
+    if len(sparse) > 1:
+        col, n = sparse[0]
+        raise ValueError(
+            f"Group '{col}' has only {n} valid values (minimum 3). "
+            "Optional next steps: add independent replicates; if these "
+            "rows are technical repeats, average them by biological "
+            "replicate first; if this is a Blank or background column, "
+            "check that the CCK-8 or LDH preset recognised it. "
+            "XSTARS does not rewrite the table."
+        )
+
+
 def guess_max(groups: list[str]) -> str:
     """Pick the most likely LDH maximum release column, or an empty string."""
     return guess_max_group(groups)

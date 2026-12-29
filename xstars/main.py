@@ -1027,9 +1027,7 @@ def _analysis_settings(book: Any, preset_type: ExperimentPreset | None = None):
     def read_summary(sel):
         labels, frame = _read_selection_auto(handler, book, selection=sel,
                                              raw=raw_frames.pop(id(sel), None))
-        _application_analysis.validate_analysis_frame(
-            frame, base_config, guess_when_unset=True
-        )
+        _application_analysis.validate_dialog_frame(frame)
         # What the run reads; a grouped chart takes its cluster names from a
         # first column of numbers itself (see ``_run_labeled``).
         payload = (labels, frame, sel.sheet, sel, handler.data_sha256)
