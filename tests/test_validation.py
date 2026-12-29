@@ -23,6 +23,7 @@ CURVES = ROOT / "validation" / "curves"
 LETTERS = ROOT / "validation" / "letters"
 TWOWAY = ROOT / "validation" / "twoway"
 WBRATIO = ROOT / "validation" / "wbratio"
+SURVIVAL = ROOT / "validation" / "survival"
 SIMULATIONS = ROOT / "validation" / "simulations"
 
 
@@ -92,6 +93,13 @@ def test_wb_ratio_tests_match_prism(tmp_path: Path) -> None:
                    str(WBRATIO / "prism" / "raw"), str(tmp_path / "comparison.csv")])
     assert result.returncode == 0, result.stdout + result.stderr
     assert "98 results compared, 0 failed" in result.stdout
+
+
+def test_survival_matches_r(tmp_path: Path) -> None:
+    result = _run([str(SURVIVAL / "compare.py"), str(SURVIVAL / "data.csv"),
+                   str(SURVIVAL / "r_ref.csv"), str(tmp_path / "comparison.csv")])
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert " 0 failed" in result.stdout
 
 
 def test_simulation_rules_decide_as_the_engine_does() -> None:

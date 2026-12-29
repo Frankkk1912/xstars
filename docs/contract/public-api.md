@@ -21,7 +21,8 @@ api.save_figure(result.figure, "viability.pdf")
 
 | Name | Promise |
 | --- | --- |
-| `analyze(table, preset="none", *, settings=None, plot=True, standards=None, **options) -> Result` | The Excel add-in's analysis for the same table and settings, without Excel. |
+| `analyze(table, preset="none", *, settings=None, plot=True, standards=None, **options) -> Result` | The Excel add-in's analysis for the same table and settings, without Excel. `preset="survival"` runs Kaplan–Meier survival analysis (see `analyze_survival`). |
+| `analyze_survival(table, *, settings=None, plot=True, **options) -> Result` | Kaplan–Meier of a long Time/Event/Group table or a Prism survival table. Default test: log-rank. Multivariable Cox is not supported. |
 | `data_check(table) -> list` | Groups or values that may have been entered twice ([data-check.md](data-check.md)); each finding has `kind`, `level`, `groups`, `text`, `rows`. Runs no statistics. |
 | `fingerprint(table) -> str` | Data fingerprint, rule `xstars-fp-1` ([data-fingerprint.md](data-fingerprint.md)). |
 | `save_figure(figure, path, dpi=300)` | Saves like the add-in: metadata ([figure-metadata.md](figure-metadata.md)) and editable text. |
@@ -46,7 +47,9 @@ api.save_figure(result.figure, "viability.pdf")
   first column is the row factor, rows with the same label are replicates)
   and returns one analysis for the whole table, drawn as a grouped chart.
 - `preset`: `"none"`, `"wb"`, `"qpcr"`, `"cck8"`, `"elisa"` and, from 1.8,
-  `"ldh"`, `"luciferase"`, `"migration"`.
+  `"ldh"`, `"luciferase"`, `"migration"`. `"survival"` is accepted by
+  `analyze` and is not added to `PRESETS` until the Excel / WPS / MCP
+  follow-up.
 - `standards` (ELISA only): concentrations as the header row, OD rows below.
 - `plot=False`: no figures are drawn; every number is the same.
 - `settings` / `**options`: `PrismConfig` field names. Enum fields take the

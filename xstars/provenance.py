@@ -102,14 +102,17 @@ def analysis_provenance(config: Any, stats_result: Any = None) -> dict[str, Any]
         data_type = str(getattr(stats_result, "data_type", "") or "")
         if data_type:
             info["data_type"] = data_type
-        info["paired"] = bool(getattr(config, "paired", False))
-        if getattr(stats_result, "log_ratios", False):
-            info["paired"] = True  # matched by row
-            info["wb_matched"] = True
-        control = getattr(stats_result, "control_group", None)
-        info["comparisons"] = "vs_control" if control else "all_pairs"
-        if control:
-            info["control_group"] = str(control)
+        survival_test = str(getattr(stats_result, "test", "") or "")
+        is_survival = survival_test in {"logrank", "gehan_breslow_wilcoxon"}
+        if not is_survival:
+            info["paired"] = bool(getattr(config, "paired", False))
+            if getattr(stats_result, "log_ratios", False):
+                info["paired"] = True  # matched by row
+                info["wb_matched"] = True
+            control = getattr(stats_result, "control_group", None)
+            info["comparisons"] = "vs_control" if control else "all_pairs"
+            if control:
+                info["control_group"] = str(control)
         info["alpha"] = float(getattr(config, "alpha", 0.05))
         grouped = getattr(stats_result, "grouped", None)
         if grouped is not None:
@@ -117,6 +120,21 @@ def analysis_provenance(config: Any, stats_result: Any = None) -> dict[str, Any]
             info["layout"] = "grouped"
             info["grouped_stats"] = str(grouped.mode)
             info["cluster_factor"] = str(grouped.cluster_factor)
+        if is_survival:
+            info["preset"] = "survival"
+            info["survival_test"] = survival_test
+            info["test_choice"] = "auto" if survival_test == "logrank" else "user"
+            table = getattr(stats_result, "table", None)
+            if table is not None:
+                info["censor_code"] = (
+                    f"{table.event_code}=event,{table.censor_code}=censored"
+                )
+                unit = str(getattr(table, "time_unit", "") or "")
+                if unit:
+                    info["time_unit"] = unit
+    unit = str(getattr(config, "survival_time_unit", "") or "")
+    if unit:
+        info["time_unit"] = unit
     return info
 
 
