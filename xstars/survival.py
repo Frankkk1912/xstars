@@ -596,7 +596,9 @@ def _hazard_ratios(table: SurvivalTable, group_a: str, group_b: str) -> dict[str
     )
     o_a, o_b = float(observed[0]), float(observed[1])
     e_a, e_b = float(expected[0]), float(expected[1])
-    if e_a <= 0 or e_b <= 0 or o_a < 0 or o_b < 0:
+    # A zero observed count makes O/E undefined (division by zero or a
+    # ratio of 0). Prism and R leave that hazard ratio undefined.
+    if e_a <= 0 or e_b <= 0 or o_a <= 0 or o_b <= 0:
         logrank_hr = float("nan")
         logrank_se = float("nan")
     else:
@@ -661,6 +663,14 @@ def _fmt_ci(low: float | None, high: float | None) -> str:
     left = "undefined" if low is None else f"{low:g}"
     right = "undefined" if high is None else f"{high:g}"
     return f"{left} to {right}"
+
+
+def _fmt_hr(hr: float, low: float, high: float) -> str:
+    if not math.isfinite(hr):
+        return "undefined"
+    low_text = f"{low:.6g}" if math.isfinite(low) else "undefined"
+    high_text = f"{high:.6g}" if math.isfinite(high) else "undefined"
+    return f"{hr:.6g} ({low_text} to {high_text})"
 
 
 @dataclass
@@ -786,6 +796,14 @@ def analyze_table(
         a, b = table.groups
         hazard = _hazard_ratios(table, a, b)
         notes.append(HAZARD_RATIO_LIMITS)
+        zero_event = [curve.group for curve in curves if curve.events == 0]
+        if zero_event:
+            names = ", ".join(zero_event)
+            notes.append(
+                f"Hazard ratio is undefined: group {names} has 0 events."
+            )
+        elif not math.isfinite(hazard["logrank_hr"]) or not math.isfinite(hazard["mantel_haenszel_hr"]):
+            notes.append("Hazard ratio is undefined for these two groups.")
         curve_a = next(c for c in curves if c.group == a)
         curve_b = next(c for c in curves if c.group == b)
         if _curves_cross(curve_a, curve_b):
@@ -886,12 +904,15 @@ def _summary(
         a, b = hazard["group_a"], hazard["group_b"]
         rows.append([
             f"Hazard ratio log-rank ({a}/{b})",
-            f"{hazard['logrank_hr']:.6g} ({hazard['logrank_hr_low']:.6g} to {hazard['logrank_hr_high']:.6g})",
+            _fmt_hr(hazard["logrank_hr"], hazard["logrank_hr_low"], hazard["logrank_hr_high"]),
         ])
         rows.append([
             f"Hazard ratio Mantel–Haenszel ({a}/{b})",
-            f"{hazard['mantel_haenszel_hr']:.6g} "
-            f"({hazard['mantel_haenszel_hr_low']:.6g} to {hazard['mantel_haenszel_hr_high']:.6g})",
+            _fmt_hr(
+                hazard["mantel_haenszel_hr"],
+                hazard["mantel_haenszel_hr_low"],
+                hazard["mantel_haenszel_hr_high"],
+            ),
         ])
         rows.append(["Hazard ratio limits", HAZARD_RATIO_LIMITS])
     if pairs and len(curves) > 2:
@@ -948,14 +969,20 @@ def plot_survival(
                     label=curve.group, solid_capstyle="butt")
             if ci_band and curve.times.size:
                 # Pointwise complementary log-log intervals, not a simultaneous band.
+                # Stop where the interval is undefined (S(t) = 0); do not invent 0–100%.
                 band_x = [0.0]
                 low = [100.0]
                 high = [100.0]
                 for t, lo, hi in zip(curve.times, curve.lower, curve.upper):
+                    if not math.isfinite(lo) or not math.isfinite(hi):
+                        break
                     band_x.append(float(t))
-                    low.append(100.0 * (0.0 if not math.isfinite(lo) else float(lo)))
-                    high.append(100.0 * (1.0 if not math.isfinite(hi) else float(hi)))
-                ax.fill_between(band_x, low, high, step="post", color=color, alpha=0.18, linewidth=0)
+                    low.append(100.0 * float(lo))
+                    high.append(100.0 * float(hi))
+                if len(band_x) > 1:
+                    ax.fill_between(
+                        band_x, low, high, step="post", color=color, alpha=0.18, linewidth=0
+                    )
             for t in curve.censor_times:
                 y = 100.0 * curve.survival_at(float(t))
                 ax.plot([t, t], [y - 2.2, y + 2.2], color=color, lw=1.0, solid_capstyle="butt")

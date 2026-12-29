@@ -136,6 +136,21 @@ def test_three_groups_pairwise_only_after_significant_overall():
     assert bonf.hazard_ratios is None
 
 
+def test_zero_event_group_leaves_hazard_ratio_undefined():
+    rows = [
+        ["Time", "Event", "Group"],
+        [4, 1, "A"], [5, 1, "A"], [6, 1, "A"],
+        [10, 0, "B"], [11, 0, "B"], [12, 0, "B"],
+    ]
+    result = analyze_table(read_survival_table(rows))
+    hr = result.hazard_ratios
+    assert hr is not None
+    assert not math.isfinite(hr["logrank_hr"])
+    assert not math.isfinite(hr["mantel_haenszel_hr"])
+    assert any("0 events" in note and "undefined" in note.lower() for note in result.notes)
+    assert math.isfinite(result.p_value)
+
+
 def test_two_groups_report_both_hazard_ratios_and_limits():
     result = analyze_table(read_survival_table(TWO_GROUP))
     hr = result.hazard_ratios
@@ -218,6 +233,24 @@ def test_figure_defaults_step_censor_and_at_risk_without_ci_or_median_line():
     assert any(line.get_linestyle() == ":" for line in with_band.figure.axes[0].lines)
 
 
+def test_ci_band_stops_where_survival_reaches_zero():
+    rows = [
+        ["Time", "Event", "Group"],
+        [4, 1, "A"], [5, 1, "A"], [6, 1, "A"],
+        [7, 1, "B"], [8, 1, "B"], [9, 0, "B"],
+    ]
+    result = analyze_survival(rows, survival_ci_band=True)
+    curve_a = next(curve for curve in result.stats.curves if curve.group == "A")
+    assert float(curve_a.survival[-1]) == 0.0
+    assert not math.isfinite(float(curve_a.lower[-1]))
+    bands = result.figure.axes[0].collections
+    assert bands
+    for band in bands:
+        ys = band.get_paths()[0].vertices[:, 1]
+        # An invented band at S = 0 would run from 0% to 100%.
+        assert not (ys.min() <= 0.0 + 1e-9 and ys.max() >= 100.0 - 1e-9)
+
+
 def test_provenance_keys_and_single_figure_verify(tmp_path: Path):
     result = analyze_survival(
         TWO_GROUP, survival_time_unit="days",
@@ -257,3 +290,10 @@ def test_existing_two_group_numbers_are_untouched(two_group_normal):
     assert result.preset == "none"
     assert result.stats.method
     assert ANALYSIS_VERSION == "1.8"
+
+
+def test_time_unit_stays_off_ordinary_provenance(two_group_normal):
+    result = analyze(two_group_normal, plot=False, survival_time_unit="days")
+    assert "time_unit" not in result.analyses[0].provenance
+    survival = analyze_survival(TWO_GROUP, plot=False, survival_time_unit="days")
+    assert survival.analyses[0].provenance["time_unit"] == "days"

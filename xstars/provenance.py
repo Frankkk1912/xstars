@@ -132,9 +132,9 @@ def analysis_provenance(config: Any, stats_result: Any = None) -> dict[str, Any]
                 unit = str(getattr(table, "time_unit", "") or "")
                 if unit:
                     info["time_unit"] = unit
-    unit = str(getattr(config, "survival_time_unit", "") or "")
-    if unit:
-        info["time_unit"] = unit
+            unit = str(getattr(config, "survival_time_unit", "") or "")
+            if unit:
+                info["time_unit"] = unit
     return info
 
 
