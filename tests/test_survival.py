@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
+import csv
 import math
 from pathlib import Path
 
 import pandas as pd
 import pytest
-from openpyxl import Workbook
 from scipy import stats as scipy_stats
 
 from xstars.api import analyze, analyze_survival, fingerprint, read_figure, save_figure, verify_figure
@@ -235,14 +235,12 @@ def test_provenance_keys_and_single_figure_verify(tmp_path: Path):
     assert recorded.fingerprint == result.fingerprint == fingerprint(TWO_GROUP)
     assert recorded.provenance["survival_test"] == "logrank"
 
-    workbook = tmp_path / "surv.xlsx"
-    book = Workbook()
-    sheet = book.active
-    sheet.title = "Sheet1"
-    for row in TWO_GROUP:
-        sheet.append(row)
-    book.save(workbook)
-    checked = verify_figure(str(figure), str(workbook))
+    # Linux CI installs the core package and pytest only; write a CSV rather
+    # than an .xlsx that would need openpyxl.
+    table_path = tmp_path / "surv.csv"
+    with table_path.open("w", newline="", encoding="utf-8") as handle:
+        csv.writer(handle).writerows(TWO_GROUP)
+    checked = verify_figure(str(figure), str(table_path))
     assert checked.ok
     assert checked.status == "match"
 
