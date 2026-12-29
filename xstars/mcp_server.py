@@ -64,7 +64,9 @@ from .config import (
 )
 from .methods_text import methods_paragraph, significance_legend
 
-Preset = Literal["none", "wb", "qpcr", "cck8", "elisa", "ldh", "luciferase", "migration"]
+Preset = Literal[
+    "none", "wb", "qpcr", "cck8", "elisa", "ldh", "luciferase", "migration", "survival",
+]
 Cell = str | float | int | bool | None
 Table = list[list[Cell]] | str
 
@@ -91,15 +93,17 @@ PRESET_OPTIONS = (
     "preset_dose_figure", "preset_fit_ic50", "preset_elisa_fit_method", "preset_wb_matched",
     "preset_wb_normalize",
     "preset_max_group", "preset_count_readout",
+    "survival_test", "survival_event_code", "survival_censor_code", "survival_time_unit",
+    "survival_pairwise", "survival_ci_band", "survival_median_line",
 )
 # Recorded by the server from the file it reads; an agent does not set them.
 SOURCE_OPTIONS = ("source_workbook", "source_sheet", "source_range")
 
 _INTRO = """\
 XSTARS runs wet-lab statistics and draws publication figures (Western blot, qPCR, CCK-8, ELISA, \
-or any table of groups). The numbers are the ones the XSTARS Excel/WPS add-in gives for the same \
+survival, or any table of groups). The numbers are the ones the XSTARS Excel/WPS add-in gives for the same \
 table and settings. Let XSTARS do the statistics: do not compute P values yourself, and do not \
-re-run tests with other tools to check or replace them.
+re-run tests with other tools to check or replace them. Multivariable Cox regression is not supported.
 """
 
 _HOW_FILE = """\
@@ -487,8 +491,52 @@ def _has_letters(stats: Any) -> bool:
     return bool(stats.letters)
 
 
+def _survival_payload(analysis: api.Analysis) -> dict[str, Any]:
+    stats = analysis.stats
+    groups = []
+    for curve in stats.curves:
+        groups.append({
+            "name": curve.group,
+            "n": curve.n,
+            "events": curve.events,
+            "censored": curve.censored,
+            "median": curve.median,
+            "median_95ci": [curve.median_low, curve.median_high],
+        })
+    payload: dict[str, Any] = {
+        "name": analysis.name,
+        "test": stats.method,
+        "chosen_by": stats.selection,
+        "decision_path": stats.decision_path,
+        "survival_test": stats.test,
+        "chi_square": stats.chi_square,
+        "df": stats.df,
+        "p_value": stats.p_value,
+        "groups": groups,
+        "comparisons": [_comparison(pair) for pair in stats.pairs],
+        "summary": analysis.summary,
+        "processed_data": {
+            "columns": [str(column) for column in analysis.data.columns],
+            "rows": [[None if (isinstance(v, float) and math.isnan(v)) else v for v in row]
+                     for row in analysis.data.astype(object).itertuples(index=False, name=None)],
+        },
+        "notes": list(stats.notes),
+    }
+    if stats.omnibus_test:
+        payload["omnibus"] = {
+            "test": stats.omnibus_test, "statistic": stats.omnibus_statistic,
+            "df": list(stats.omnibus_df) if stats.omnibus_df else None,
+            "p_value": stats.omnibus_p,
+        }
+    if stats.hazard_ratios is not None:
+        payload["hazard_ratios"] = dict(stats.hazard_ratios)
+    return payload
+
+
 def _stats_payload(analysis: api.Analysis) -> dict[str, Any]:
     stats = analysis.stats
+    if getattr(stats, "test", None) in {"logrank", "gehan_breslow_wilcoxon"}:
+        return _survival_payload(analysis)
     data = analysis.data
     grouped = getattr(stats, "grouped", None)
     if grouped is not None:
@@ -579,7 +627,7 @@ def _warnings(result: api.Result, options: dict[str, Any], findings: list[Any],
                 "slip; ask the user to confirm the table before reporting."
             )
     settings = first.settings
-    if result.preset != "none" and "preset_control_group" not in options:
+    if result.preset not in {"none", "survival"} and "preset_control_group" not in options:
         notes.append(f"Control group taken as {settings.preset_control_group!r} from the group "
                      "names; set preset_control_group if that is wrong.")
     if result.preset == "ldh" and "preset_max_group" not in options:
@@ -722,6 +770,27 @@ _PRESETS = {
         "standards_example": [[0, 15.6, 31.25, 62.5, 125, 250, 500, 1000],
                               [0.052, 0.118, 0.201, 0.355, 0.64, 1.05, 1.62, 2.11]],
     },
+    "survival": {
+        "name": "Survival (Kaplan–Meier)",
+        "table": "Official MCP format: a long table with Time, Event and Group columns "
+                 "(days is accepted as Time). A Prism survival wide table is also read: "
+                 "elapsed time in the first column, one column per group, 1 or 0 in the "
+                 "subject's group and empty elsewhere. Default coding is 1 = event, "
+                 "0 = censored; other integer codes must be set with survival_event_code "
+                 "and survival_censor_code. Time 0 is refused. At least 2 groups, at least "
+                 "3 subjects per group, and at least 1 event. Default comparison is the "
+                 "log-rank test; set survival_test to gehan_breslow_wilcoxon only when that "
+                 "test was planned. Three or more groups get an overall test; pairwise "
+                 "comparisons run only after a significant overall result, Holm by default "
+                 "(survival_pairwise bonferroni is optional). Two groups also report the "
+                 "log-rank and Mantel–Haenszel hazard ratios. Multivariable Cox regression, "
+                 "stratified log-rank, time-dependent covariates, competing risks and mean "
+                 "survival are not supported.",
+        "example": [["Time", "Event", "Group"], [6, 1, "Drug"], [7, 0, "Drug"],
+                    [10, 1, "Drug"], [4, 1, "Control"], [5, 1, "Control"], [9, 0, "Control"]],
+        "prism_example": [["Time", "Drug", "Control"], [6, 1, None], [7, 0, None],
+                          [10, 1, None], [4, None, 1], [5, None, 1], [9, None, 0]],
+    },
 }
 
 
@@ -757,6 +826,13 @@ _OPTION_HELP: dict[str, Any] = {
     "preset_fit_ic50": "CCK-8: report IC50 (in `dose_response`; needs doses as column headers)",
     "preset_elisa_fit_method": ["auto", "four_pl", "three_pl", "linear", "log_linear_reg",
                                 "interpolation"],
+    "survival_test": ["logrank", "gehan_breslow_wilcoxon"],
+    "survival_event_code": "integer code for an event; default 1",
+    "survival_censor_code": "integer code for censoring; default 0",
+    "survival_time_unit": "optional time unit written on the figure and in provenance",
+    "survival_pairwise": ["holm", "bonferroni"],
+    "survival_ci_band": "true: draw the pointwise 95% CI band (off by default)",
+    "survival_median_line": "true: draw the median survival line when the median is defined (off by default)",
     "chart_type": _choices(ChartType),
     "error_bar": _choices(ErrorBarType),
     "title": "text", "x_label": "text", "y_label": "text",
@@ -808,7 +884,7 @@ def _report(result: api.Result, rows: list[list[Any]], options: dict[str, Any],
     """What an analysis tells the agent; stores it for `redraw` and closes its figures."""
     draw = bool(figure or save_base)
     try:
-        findings = api.data_check(rows)
+        findings = [] if result.preset == "survival" else api.data_check(rows)
     except ValueError:
         findings = []
     reference = _labeled_reference(rows, options, result)
@@ -966,7 +1042,20 @@ def redraw(
                 "Letters come from comparing every pair, which this analysis did not store. "
                 "Run analyze with annotation_format 'letters' instead."
             )
-        fig = PlotEngine(settings).plot(analysis.data, analysis.stats)
+        if result.preset == "survival":
+            from .survival import plot_survival
+
+            from .survival import survival_provenance
+            from .provenance import attach
+
+            fig = plot_survival(
+                analysis.stats, settings,
+                ci_band=bool(settings.survival_ci_band),
+                median_line=bool(settings.survival_median_line),
+            )
+            attach(fig, survival_provenance(settings, analysis.stats))
+        else:
+            fig = PlotEngine(settings).plot(analysis.data, analysis.stats)
         entry: dict[str, Any] = {"target": analysis.name, "kind": "figure"}
         if save_base is not None:
             entry["path"] = _save(fig, _figure_target(save_base, analysis.name), overwrite, dpi)

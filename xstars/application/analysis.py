@@ -1151,6 +1151,54 @@ def _analyze_labeled(
     return LabeledAnalysisResult(targets, preset, plan)
 
 
+def analyze_survival_rows(
+    rows: Sequence[Sequence[Any]],
+    config: PrismConfig,
+    *,
+    output_start_cell: str,
+    image_name: str = "XSTARS_Plot_1",
+    plot: bool = True,
+) -> AnalysisResult:
+    """Kaplan–Meier of a long or Prism survival table, with a writeback plan."""
+    from ..survival import run_survival
+
+    config = with_fingerprint(config, rows)
+    parsed, stats_result, figure, config = run_survival(rows, config, plot=plot)
+    result = AnalysisResult(
+        transformed_data=parsed.frame(),
+        stats_result=stats_result,
+        figure=figure,
+        render_config=config,
+    )
+    if plot:
+        row, column = parse_cell(output_start_cell)
+        build_analysis_writeback_plan(
+            result,
+            start_row=row,
+            start_column=column,
+            image_name=image_name,
+            include_processed_data=True,
+            processed_data_title="Survival subjects",
+        )
+    return result
+
+
+def analyze_survival_selection(
+    payload: SelectionPayload,
+    config: PrismConfig,
+    *,
+    output_start_cell: str,
+    image_name: str = "XSTARS_Plot_1",
+) -> AnalysisResult:
+    """:func:`analyze_survival_rows` for a serialized WPS/Excel selection."""
+    return analyze_survival_rows(
+        payload.values,
+        with_source(config, payload),
+        output_start_cell=output_start_cell,
+        image_name=image_name,
+    )
+
+
 def analyze_selection(
     payload: SelectionPayload,
     config: PrismConfig,

@@ -74,6 +74,7 @@ class RendererKind(str, Enum):
 
     PLOT_ENGINE = "plot_engine"
     STANDARD_CURVE = "standard_curve"
+    SURVIVAL = "survival"
 
 
 class ArtifactError(RuntimeError):
@@ -302,6 +303,14 @@ def rebuild_figure(payload: ArtifactPayload):
         return build_standard_curve_figure(
             params["concentrations"], params["od"], params["fit"], payload.config
         )
+    if payload.renderer_kind == RendererKind.SURVIVAL:
+        from .survival import run_survival
+
+        rows = [list(payload.dataframe.columns)] + payload.dataframe.astype(object).where(
+            payload.dataframe.notna(), None
+        ).values.tolist()
+        _table, _stats, figure, _config = run_survival(rows, payload.config, plot=True)
+        return figure
     raise UnsupportedRendererError(
         f"Unsupported artifact renderer: {payload.renderer_kind}"
     )
@@ -595,6 +604,9 @@ def _config_from_dict(snapshot: Any) -> PrismConfig:
         "check_updates",
         "grouped_chart", "grouped_stats", "swap_factors", "cluster_letters",
         "preset_max_group", "preset_count_readout",
+        "survival_test", "survival_event_code", "survival_censor_code",
+        "survival_time_unit", "survival_pairwise", "survival_ci_band",
+        "survival_median_line", "survival_cox",
     })
     missing = sorted(expected_fields - snapshot.keys() - optional_fields)
     if missing:

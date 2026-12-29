@@ -38,6 +38,7 @@ class Command(str, Enum):
     LDH = "run_ldh"  # from 1.8: the More presets menu
     LUCIFERASE = "run_luciferase"
     MIGRATION = "run_migration"
+    SURVIVAL = "run_survival"
     ELISA = "run_elisa"
     TRANSFORM_ONLY = "run_transform_only"
     STANDARD_CURVE = "run_standard_curve"

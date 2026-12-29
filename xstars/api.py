@@ -33,7 +33,7 @@ from .stats_engine import StatsResult
 from .verify import FigureInfo, VerifyError, VerifyResult, find_source, read_figure, verify_figure
 
 API_VERSION = "1.0"
-PRESETS = tuple(preset.value for preset in ExperimentPreset)
+PRESETS = tuple(preset.value for preset in ExperimentPreset) + ("survival",)
 
 __all__ = [
     "ANALYSIS_VERSION",
@@ -273,8 +273,7 @@ def analyze_survival(
     column, one group column per treatment). Default coding is 1 = event,
     0 = censored. The default comparison is the log-rank test.
 
-    Multivariable Cox regression is not supported. Excel / WPS ribbon entry
-    and MCP ``list_presets`` are a follow-up; this function is the core.
+    Multivariable Cox regression is not supported.
     """
     from .survival import run_survival
 

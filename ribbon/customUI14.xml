@@ -47,7 +47,7 @@
                 label="More"
                 size="large"
                 imageMso="ApplicationOptionsDialog"
-                screentip="More experiment presets: BCA protein loading, LDH cytotoxicity, dual luciferase, migration / invasion / colony formation">
+                screentip="More experiment presets: BCA protein loading, LDH cytotoxicity, dual luciferase, migration / invasion / colony formation, survival">
             <button id="run_bca"
                     label="BCA Protein Loading"
                     imageMso="FunctionWizard"
@@ -67,6 +67,11 @@
                     label="Migration / Invasion / Colony"
                     imageMso="ShapesInsertGallery"
                     screentip="Transwell or colony counts, % of control, or wound closure %"
+                    onAction="RibbonCallbacks.SetFigure"/>
+            <button id="run_survival"
+                    label="Survival"
+                    imageMso="ChartTypeLineInsertGallery"
+                    screentip="Kaplan–Meier curves and log-rank test. Long Time/Event/Group tables and Prism survival tables. Multivariable Cox is not supported."
                     onAction="RibbonCallbacks.SetFigure"/>
           </menu>
         </group>

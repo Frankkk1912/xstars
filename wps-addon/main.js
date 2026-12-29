@@ -13,6 +13,7 @@
     xstarsLDH: "run_ldh",
     xstarsLuciferase: "run_luciferase",
     xstarsMigration: "run_migration",
+    xstarsSurvival: "run_survival",
     xstarsTransform: "run_transform_only",
     xstarsStandardCurve: "run_standard_curve",
     xstarsBCA: "run_bca",
@@ -46,11 +47,13 @@
     "run_ldh",
     "run_luciferase",
     "run_migration",
+    "run_survival",
     "run_transform_only",
     "run_data_check",
   ]);
   const DIALOG_COMMANDS = Object.freeze([
     "run", "run_wb", "run_qpcr", "run_cck8", "run_ldh", "run_luciferase", "run_migration",
+    "run_survival",
   ]);
   const PICTURE_ID = /^XSTARS_[0-9]{8}_[0-9a-z]{8,32}$/;
 

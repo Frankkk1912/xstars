@@ -474,9 +474,7 @@ class PrismConfig:
     preset_max_group: str = ""  # LDH: the maximum release column (1.8)
     preset_count_readout: CountReadout = CountReadout.COUNT  # migration (1.8)
 
-    # Survival analysis (Kaplan–Meier). Not an ExperimentPreset: the Excel /
-    # WPS ribbon and MCP list_presets stay for a follow-up. Defaults match
-    # the locked v1.9.0 survival design.
+    # Survival analysis (Kaplan–Meier). Defaults match the locked v1.9.0 design.
     survival_test: str = "logrank"  # or "gehan_breslow_wilcoxon" when chosen
     survival_event_code: int = 1
     survival_censor_code: int = 0

@@ -47,9 +47,9 @@ api.save_figure(result.figure, "viability.pdf")
   first column is the row factor, rows with the same label are replicates)
   and returns one analysis for the whole table, drawn as a grouped chart.
 - `preset`: `"none"`, `"wb"`, `"qpcr"`, `"cck8"`, `"elisa"` and, from 1.8,
-  `"ldh"`, `"luciferase"`, `"migration"`. `"survival"` is accepted by
-  `analyze` and is not added to `PRESETS` until the Excel / WPS / MCP
-  follow-up.
+  `"ldh"`, `"luciferase"`, `"migration"`, and `"survival"`.
+  `"survival"` reads a long Time / Event / Group table (the MCP format)
+  or a Prism survival wide table. Multivariable Cox is not supported.
 - `standards` (ELISA only): concentrations as the header row, OD rows below.
 - `plot=False`: no figures are drawn; every number is the same.
 - `settings` / `**options`: `PrismConfig` field names. Enum fields take the
