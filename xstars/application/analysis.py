@@ -716,7 +716,7 @@ def analyze_superplot(
             pd.DataFrame({group: [0.0] for group in table.groups}), config, preset
         )
     if config.paired:
-        table = keep_shared_bio(table)
+        table = keep_shared_bio(table, config)
     means, stats_result = analyze_superplot_table(table, config)
     means = attach_plot_data(means, table)
     config = replace(config, superplot_data=table)

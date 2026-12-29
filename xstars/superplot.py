@@ -28,6 +28,7 @@ from .config import (
     POSTHOC_LABELS,
     AnnotationFormat,
     ComparisonMode,
+    ExperimentPreset,
     PostHoc,
     PrismConfig,
     StatsMethod,
@@ -66,6 +67,21 @@ NESTED_HINT = (
     "The current test still averages technical replicates first."
 )
 UNEQUAL_RATIO = 2.0
+
+
+def _sample_units(config: PrismConfig | None) -> bool:
+    """Migration sample averaging reuses this table; the IDs are samples."""
+    return (
+        config is not None
+        and config.experiment_preset is ExperimentPreset.MIGRATION
+        and config.preset_aggregate_by_sample
+    )
+
+
+def _unit_words(config: PrismConfig | None) -> tuple[str, str]:
+    if _sample_units(config):
+        return "sample", "samples"
+    return "biological replicate", "biological replicates"
 
 
 def _blank(value: Any) -> bool:
@@ -243,7 +259,7 @@ def parse_table(
     ))
     if explicit or looks_like_long_superplot(padded, config):
         return _parse_long(padded, config)
-    return _parse_wide(padded)
+    return _parse_wide(padded, config)
 
 
 def _parse_long(rows: list[list[Any]], config: PrismConfig) -> SuperplotTable:
@@ -311,11 +327,11 @@ def _parse_long(rows: list[list[Any]], config: PrismConfig) -> SuperplotTable:
         value_column=headers[value_i],
         missing=missing,
     )
-    _validate(table)
+    _validate(table, config)
     return table
 
 
-def _parse_wide(rows: list[list[Any]]) -> SuperplotTable:
+def _parse_wide(rows: list[list[Any]], config: PrismConfig | None = None) -> SuperplotTable:
     if len(rows) < 3:
         raise ValueError(
             "A SuperPlot wide table needs a group row, a biological replicate "
@@ -390,11 +406,11 @@ def _parse_wide(rows: list[list[Any]]) -> SuperplotTable:
         value_column="Value",
         missing=missing,
     )
-    _validate(table)
+    _validate(table, config)
     return table
 
 
-def _validate(table: SuperplotTable) -> None:
+def _validate(table: SuperplotTable, config: PrismConfig | None = None) -> None:
     if len(table.groups) < 2:
         raise ValueError("Need at least 2 groups for comparison.")
     empty = [
@@ -411,20 +427,25 @@ def _validate(table: SuperplotTable) -> None:
             ]
     small = [group for group in table.groups if len(table.replicates[group]) < 3]
     if small:
+        _, plural = _unit_words(config)
         raise ValueError(
-            "Each group needs at least 3 biological replicates: "
+            f"Each group needs at least 3 {plural}: "
             + ", ".join(small) + "."
         )
 
 
-def keep_shared_bio(table: SuperplotTable) -> SuperplotTable:
+def keep_shared_bio(
+    table: SuperplotTable, config: PrismConfig | None = None
+) -> SuperplotTable:
     """Drop biological replicates that are missing from any group (paired)."""
     shared = set(table.bio_ids(table.groups[0]))
     for group in table.groups[1:]:
         shared &= set(table.bio_ids(group))
     if len(shared) < 3:
+        singular, _ = _unit_words(config)
+        label = "Paired sample averaging" if _sample_units(config) else "Paired SuperPlot"
         raise ValueError(
-            "Paired SuperPlot needs at least 3 biological replicate IDs "
+            f"{label} needs at least 3 {singular} IDs "
             "present in every group."
         )
     replicates = {
@@ -484,7 +505,11 @@ def table_from_dict(value: Any) -> SuperplotTable | None:
 
 
 def aggregate_means(
-    table: SuperplotTable, how: TechAggregate = TechAggregate.MEAN, *, paired: bool = False
+    table: SuperplotTable,
+    how: TechAggregate = TechAggregate.MEAN,
+    *,
+    paired: bool = False,
+    config: PrismConfig | None = None,
 ) -> pd.DataFrame:
     """Biological-replicate means as a wide table (columns = groups).
 
@@ -497,8 +522,10 @@ def aggregate_means(
         for group in table.groups[1:]:
             shared &= set(table.bio_ids(group))
         if len(shared) < 3:
+            singular, _ = _unit_words(config)
+            label = "Paired sample averaging" if _sample_units(config) else "Paired SuperPlot"
             raise ValueError(
-                "Paired SuperPlot needs at least 3 biological replicate IDs "
+                f"{label} needs at least 3 {singular} IDs "
                 "present in every group."
             )
         order = [bio for bio in table.bio_ids(table.groups[0]) if bio in shared]
@@ -546,14 +573,16 @@ def analyze_table(
     """Aggregate, then run the chosen test. Nested never turns itself on."""
     how = config.preset_tech_aggregate
     if config.paired:
-        table = keep_shared_bio(table)
-    means = aggregate_means(table, how, paired=config.paired)
+        table = keep_shared_bio(table, config)
+    means = aggregate_means(table, how, paired=config.paired, config=config)
     if config.preset_superplot_test is SuperplotTest.NESTED:
         if config.paired:
+            _, plural = _unit_words(config)
+            measurement = "fields" if _sample_units(config) else "technical replicates"
             raise ValueError(
-                "The nested model is for independent biological replicates. "
-                "For a paired design, keep the default test: average technical "
-                "replicates, then the paired tests."
+                f"The nested model is for independent {plural}. "
+                f"For a paired design, keep the default test: average {measurement}, "
+                "then the paired tests."
             )
         result = nested_stats(table, config)
     else:
@@ -562,10 +591,12 @@ def analyze_table(
     if caution and caution not in result.cautions:
         result.cautions.append(caution)
         result.summary.append(["Note", caution])
+    _, plural = _unit_words(config)
+    averaged = "fields" if _sample_units(config) else "technical measurements"
     n_note = (
-        "n is the number of biological replicates"
+        f"n is the number of {plural}"
         + (
-            f" (technical measurements averaged by {how.value})"
+            f" ({averaged} averaged by {how.value})"
             if config.preset_superplot_test is SuperplotTest.MEANS
             else " (nested model)"
         )
@@ -619,11 +650,13 @@ def nested_stats(table: SuperplotTable, config: PrismConfig) -> StatsResult:
             ss_bio += n * (mean - gmean) ** 2
     df_bio = sum(n_bio) - k
     if df_bio < 1 or df_group < 1:
-        raise ValueError("A nested model needs at least 3 biological replicates in each group.")
+        _, plural = _unit_words(config)
+        raise ValueError(f"A nested model needs at least 3 {plural} in each group.")
     ms_group = ss_group / df_group
     ms_bio = ss_bio / df_bio if df_bio else float("nan")
     if not np.isfinite(ms_bio) or ms_bio <= 0:
-        raise ValueError("The nested model needs variation among biological replicates.")
+        _, plural = _unit_words(config)
+        raise ValueError(f"The nested model needs variation among {plural}.")
     f_stat = ms_group / ms_bio
     p_omni = float(stats.f.sf(f_stat, df_group, df_bio))
 

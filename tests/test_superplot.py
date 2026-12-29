@@ -380,6 +380,39 @@ def test_empty_trailing_wide_row_does_not_suggest_nested():
     assert all(item.n_blank == 0 for group in parsed.groups for item in parsed.replicates[group])
 
 
+def test_migration_sample_averaging_names_samples_and_keeps_the_minimum():
+    two_samples = [
+        ["Control", "Control", "siRNA", "siRNA"],
+        ["S1", "S2", "T1", "T2"],
+        [180, 200, 90, 100],
+        [190, 210, 95, 105],
+    ]
+    with pytest.raises(ValueError, match="at least 3 samples"):
+        api.analyze(
+            two_samples, "migration", plot=False, preset_aggregate_by_sample=True,
+        )
+    with pytest.raises(ValueError, match="minimum 3"):
+        api.analyze(
+            [["Control", "siRNA"], [180, 90], [200, 100]],
+            "migration",
+            plot=False,
+        )
+    result = api.analyze(
+        [
+            ["Control", "Control", "Control", "siRNA", "siRNA", "siRNA"],
+            ["S1", "S2", "S3", "T1", "T2", "T3"],
+            [180, 200, 220, 90, 100, 110],
+            [190, 210, 230, 95, 105, 115],
+        ],
+        "migration",
+        plot=False,
+        preset_aggregate_by_sample=True,
+    )
+    notes = [cell for row in result.analyses[0].summary for cell in row]
+    assert any("n is the number of samples" in str(cell) for cell in notes)
+    assert not any("biological replicate" in str(cell) for cell in notes)
+
+
 def test_two_biological_replicates_are_refused():
     table = [
         ["Control", "Control", "Drug", "Drug"],
