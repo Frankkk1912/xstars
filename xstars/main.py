@@ -723,11 +723,10 @@ def _run_survival_impl(book: Any) -> None:
         )
     if sel is None:
         return
-    raw = raw_frames.pop(id(sel), None)
-    if raw is not None:
-        rows = [list(raw.columns)] + raw.astype(object).where(raw.notna(), None).values.tolist()
-    else:
-        rows = _range_rows(sel)
+    # The macOS prompt also returns a pandas frame. Survival must keep the
+    # sheet headers and cell values, including blank or duplicate Prism names.
+    raw_frames.pop(id(sel), None)
+    rows = _range_rows(sel)
     config = PrismConfig.load()
     dialog = SurvivalDialog(
         rows, base_config=config,

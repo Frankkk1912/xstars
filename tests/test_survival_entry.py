@@ -14,8 +14,9 @@ from xstars.application.contracts import (
     Command,
     SelectionPayload,
 )
+from xstars.artifacts import ArtifactIdentity, RendererKind, build_payload, rebuild_figure
 from xstars.config import ANALYSIS_VERSION, PrismConfig
-from xstars.survival import COX_UNSUPPORTED
+from xstars.survival import COX_UNSUPPORTED, rebuild_survival_figure, run_survival
 from xstars.survival_dialog import describe_survival_table
 
 TWO_GROUP = [
@@ -137,6 +138,112 @@ def test_mcp_analyze_long_and_prism_tables_match():
     assert left["p_value"] == pytest.approx(
         analyze_survival(TWO_GROUP, plot=False).stats.p_value
     )
+
+
+def _coded_table(event_code: int, censor_code: int) -> list[list]:
+    return [TWO_GROUP[0]] + [
+        [row[0], event_code if row[1] == 1 else censor_code, row[2]]
+        for row in TWO_GROUP[1:]
+    ]
+
+
+@pytest.mark.parametrize(
+    ("event_code", "censor_code"),
+    [(2, 1), (0, 1), (2, 0)],
+)
+def test_export_rebuild_uses_stored_recoded_events(event_code, censor_code):
+    rows = _coded_table(event_code, censor_code)
+    config = PrismConfig(survival_event_code=event_code, survival_censor_code=censor_code)
+    parsed, original, _figure, config = run_survival(rows, config, plot=False)
+    stored = [list(parsed.frame().columns)] + parsed.frame().values.tolist()
+    rebuilt = rebuild_survival_figure(stored, config)
+    try:
+        _parsed, again, _fig, _cfg = run_survival(
+            stored, PrismConfig(survival_event_code=1, survival_censor_code=0), plot=False,
+        )
+        assert [curve.events for curve in again.curves] == [curve.events for curve in original.curves]
+        assert again.p_value == pytest.approx(original.p_value)
+        from xstars.provenance import provenance_of
+
+        info = provenance_of(rebuilt)
+        assert info is not None
+        assert info["censor_code"] == f"{event_code}=event,{censor_code}=censored"
+    finally:
+        import matplotlib.pyplot as plt
+
+        plt.close(rebuilt)
+
+    identity = ArtifactIdentity(workbook="path:/tmp/surv.xlsx", sheet="Sheet1", picture="XSTARS_Plot_1")
+    payload = build_payload(
+        identity, parsed.frame(), config, renderer_kind=RendererKind.SURVIVAL,
+    )
+    figure = rebuild_figure(payload)
+    try:
+        assert figure.axes
+    finally:
+        import matplotlib.pyplot as plt
+
+        plt.close(figure)
+
+
+def test_prompted_survival_rows_keep_sheet_headers_and_values():
+    pytest.importorskip("xlwings")
+    from types import SimpleNamespace
+    from unittest.mock import MagicMock, patch
+
+    import pandas as pd
+
+    from xstars import main
+
+    sheet_rows = [
+        ["Time", "Drug", None],
+        [6, 1, None],
+        [4, None, 1],
+        [5, None, 0],
+        [7, 0, None],
+        [9, 1, None],
+        [12, None, 1],
+    ]
+    rewritten = pd.DataFrame(
+        [row[1:] for row in sheet_rows[1:]],
+        columns=["Drug", "Unnamed: 2"],
+    )
+    selection = MagicMock()
+    selection.value = sheet_rows
+    selection.rows.count = len(sheet_rows)
+    selection.columns.count = 3
+    selection.sheet.name = "Sheet1"
+    selection.address = "$A$1:$C$7"
+    selection.row = 1
+    selection.column = 1
+
+    book = SimpleNamespace(sheets=SimpleNamespace(active=MagicMock()), app=MagicMock())
+    seen: dict[str, list] = {}
+
+    class Dialog:
+        def __init__(self, rows, **_kwargs):
+            seen["rows"] = rows
+
+        def show(self):
+            return None
+
+    with (
+        patch.object(main, "_read_valid_selection", return_value=None),
+        patch.object(main, "_prompt_data_range", return_value=selection) as prompt,
+        patch.object(main, "SurvivalDialog", Dialog, create=True),
+        patch("xstars.survival_dialog.SurvivalDialog", Dialog),
+    ):
+        def capture_prompt(*_args, raw_frames=None, **_kwargs):
+            if raw_frames is not None:
+                raw_frames[id(selection)] = rewritten
+            return selection
+
+        prompt.side_effect = capture_prompt
+        main._run_survival_impl(book)
+
+    assert seen["rows"][0] == ["Time", "Drug", None]
+    assert seen["rows"][1] == [6, 1, None]
+    assert main._range_rows(selection) == sheet_rows
 
 
 def test_mcp_cox_request_is_refused():

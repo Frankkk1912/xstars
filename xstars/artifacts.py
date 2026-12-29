@@ -304,13 +304,12 @@ def rebuild_figure(payload: ArtifactPayload):
             params["concentrations"], params["od"], params["fit"], payload.config
         )
     if payload.renderer_kind == RendererKind.SURVIVAL:
-        from .survival import run_survival
+        from .survival import rebuild_survival_figure
 
         rows = [list(payload.dataframe.columns)] + payload.dataframe.astype(object).where(
             payload.dataframe.notna(), None
         ).values.tolist()
-        _table, _stats, figure, _config = run_survival(rows, payload.config, plot=True)
-        return figure
+        return rebuild_survival_figure(rows, payload.config)
     raise UnsupportedRendererError(
         f"Unsupported artifact renderer: {payload.renderer_kind}"
     )

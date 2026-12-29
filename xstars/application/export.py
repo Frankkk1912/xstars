@@ -287,10 +287,10 @@ def render_payload_export(
         frame = pd.DataFrame(data["rows"], columns=data["columns"])
         config = _config_from_snapshot(payload["config"])
         if payload["renderer"] == "survival":
-            from ..survival import run_survival
+            from ..survival import rebuild_survival_figure
 
             rows = [list(data["columns"])] + [list(row) for row in data["rows"]]
-            _table, _stats, figure, _config = run_survival(rows, config, plot=True)
+            figure = rebuild_survival_figure(rows, config)
         else:
             for column in frame.columns:
                 frame[column] = pd.to_numeric(frame[column], errors="coerce")

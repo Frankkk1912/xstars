@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from itertools import combinations
 from typing import Any
 
@@ -1053,6 +1053,28 @@ def survival_provenance(config: Any, result: SurvivalResult) -> dict[str, Any]:
     info.pop("paired", None)
     info.pop("comparisons", None)
     return info
+
+
+def rebuild_survival_figure(table: Any, config: PrismConfig | None = None) -> Figure:
+    """Redraw from the stored subject table, whose Event column is already 1/0.
+
+    Export keeps the original event and censor codes on the settings, but the
+    stored table has already been recoded. Reading it again with those original
+    codes would refuse the table or swap events and censoring.
+    """
+    config = config or PrismConfig()
+    parsed, result, figure, _config = run_survival(
+        table,
+        replace(config, survival_event_code=1, survival_censor_code=0),
+        plot=True,
+    )
+    parsed.event_code = int(getattr(config, "survival_event_code", 1))
+    parsed.censor_code = int(getattr(config, "survival_censor_code", 0))
+    result.table = parsed
+    if figure is not None:
+        attach(figure, survival_provenance(config, result))
+        return figure
+    raise ValueError("Survival rebuild did not draw a figure.")
 
 
 def run_survival(
