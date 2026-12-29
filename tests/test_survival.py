@@ -149,6 +149,16 @@ def test_zero_event_group_leaves_hazard_ratio_undefined():
     assert not math.isfinite(hr["mantel_haenszel_hr"])
     assert any("0 events" in note and "undefined" in note.lower() for note in result.notes)
     assert math.isfinite(result.p_value)
+    # Same table with the zero-event group listed first.
+    swapped = [
+        ["Time", "Event", "Group"],
+        [10, 0, "B"], [11, 0, "B"], [12, 0, "B"],
+        [4, 1, "A"], [5, 1, "A"], [6, 1, "A"],
+    ]
+    first = analyze_table(read_survival_table(swapped)).hazard_ratios
+    assert first is not None
+    assert not math.isfinite(first["logrank_hr"])
+    assert not math.isfinite(first["mantel_haenszel_hr"])
 
 
 def test_two_groups_report_both_hazard_ratios_and_limits():
@@ -245,10 +255,15 @@ def test_ci_band_stops_where_survival_reaches_zero():
     assert not math.isfinite(float(curve_a.lower[-1]))
     bands = result.figure.axes[0].collections
     assert bands
+    extents = []
     for band in bands:
-        ys = band.get_paths()[0].vertices[:, 1]
+        verts = band.get_paths()[0].vertices
+        ys = verts[:, 1]
         # An invented band at S = 0 would run from 0% to 100%.
         assert not (ys.min() <= 0.0 + 1e-9 and ys.max() >= 100.0 - 1e-9)
+        extents.append(float(verts[:, 0].max()))
+    # The last defined interval of A runs up to the drop at day 6.
+    assert any(abs(extent - 6.0) < 1e-9 for extent in extents)
 
 
 def test_provenance_keys_and_single_figure_verify(tmp_path: Path):

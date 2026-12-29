@@ -621,8 +621,14 @@ def _hazard_ratios(table: SurvivalTable, group_a: str, group_b: str) -> dict[str
         denom += d2 * n1 / n
         if n > 1:
             var_num += n1 * n2 * d * (n - d) / (n * n * (n - 1.0))
-    mh_hr = numer / denom if denom > 0 else float("nan")
-    mh_se = math.sqrt(var_num / (numer * denom)) if numer > 0 and denom > 0 else float("nan")
+    # A zero observed count in either group leaves the Mantel–Haenszel
+    # ratio undefined, whichever group is listed first.
+    if numer <= 0 or denom <= 0 or o_a <= 0 or o_b <= 0:
+        mh_hr = float("nan")
+        mh_se = float("nan")
+    else:
+        mh_hr = numer / denom
+        mh_se = math.sqrt(var_num / (numer * denom))
 
     def _ci(hr: float, se: float) -> tuple[float, float]:
         if not math.isfinite(hr) or hr <= 0 or not math.isfinite(se):
@@ -975,6 +981,12 @@ def plot_survival(
                 high = [100.0]
                 for t, lo, hi in zip(curve.times, curve.lower, curve.upper):
                     if not math.isfinite(lo) or not math.isfinite(hi):
+                        # Keep the last defined interval through the drop.
+                        # step="post" holds each value only until the next x.
+                        if band_x[-1] < float(t):
+                            band_x.append(float(t))
+                            low.append(low[-1])
+                            high.append(high[-1])
                         break
                     band_x.append(float(t))
                     low.append(100.0 * float(lo))
