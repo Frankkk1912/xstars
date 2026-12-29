@@ -881,6 +881,31 @@ def looks_like_superplot_selection(
     return looks_like_long_superplot(rows, config) or looks_like_wide_superplot(rows)
 
 
+def dialog_preview(
+    rows: Sequence[Sequence[Any]], config: PrismConfig | None = None
+) -> tuple[list[str], dict[str, int], bool, str, bool]:
+    """Groups, sizes, Nested hint, layout, and whether parse succeeded.
+
+    A SuperPlot dialog still opens when the headers are not recognised, so
+    the user can map Group, Bio, Tech and Value. Provisional groups are the
+    header names until that mapping succeeds.
+    """
+    names = [_text(cell) for cell in (rows[0] if rows else [])]
+    try:
+        table = parse_table(rows, config)
+    except ValueError:
+        groups = [name for name in names if name] or ["Group"]
+        layout = "long" if len(groups) >= 3 else "wide"
+        return groups, {group: 0 for group in groups}, False, layout, False
+    return (
+        list(table.groups),
+        table.n_bio(),
+        table.nested_suggested(),
+        table.layout,
+        True,
+    )
+
+
 def convert_long_table(
     rows: Sequence[Sequence[Any]], config: PrismConfig | None = None
 ) -> list[list[Any]]:

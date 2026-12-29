@@ -121,6 +121,11 @@ def test_superplot_dialog_defaults_mean_bars_on_and_nested_off(dialog):
     assert result.preset_superplot_bars is True
     assert result.preset_superplot_test is SuperplotTest.MEANS
     assert dialog.convert_long_table is False
+    assert result.preset_group_column == ""
+    assert result.preset_bio_column == ""
+    assert result.preset_value_column == ""
+    parsed = parse_table(WIDE, result)
+    assert parsed.layout == "wide"
 
 
 def test_bar_switch_median_and_nested_are_collected(dialog):
@@ -258,6 +263,89 @@ def test_wps_worker_writes_the_wide_table_only_when_convert_is_confirmed(tmp_pat
     assert "Wide Data" not in kept_values
     original = LONG
     assert original[0] == ["Group", "Bio", "Tech", "Value"]
+
+
+UNMAPPED_LONG = [
+    ["Treatment", "Animal", "FOV", "Intensity"],
+    ["Control", "C1", "F1", 12.1],
+    ["Control", "C1", "F2", 11.8],
+    ["Control", "C2", "F1", 13.0],
+    ["Control", "C2", "F2", 12.7],
+    ["Control", "C3", "F1", 11.4],
+    ["Control", "C3", "F2", 11.6],
+    ["Drug", "D1", "F1", 8.4],
+    ["Drug", "D1", "F2", 8.1],
+    ["Drug", "D2", "F1", 8.8],
+    ["Drug", "D2", "F2", 8.5],
+    ["Drug", "D3", "F1", 7.9],
+    ["Drug", "D3", "F2", 8.2],
+]
+
+
+def test_unmapped_long_headers_still_open_the_dialog():
+    from xstars.superplot import dialog_preview
+
+    groups, _sizes, _nested, layout, parsed = dialog_preview(
+        UNMAPPED_LONG, PrismConfig(experiment_preset=ExperimentPreset.SUPERPLOT)
+    )
+    assert parsed is False
+    assert layout == "long"
+    assert groups == ["Treatment", "Animal", "FOV", "Intensity"]
+
+    root = _root()
+    window = SettingsDialog(
+        groups, dict.fromkeys(groups, 0),
+        base_config=PrismConfig(experiment_preset=ExperimentPreset.SUPERPLOT),
+        raw_rows=UNMAPPED_LONG, column_names=UNMAPPED_LONG[0], table_layout="long",
+    )
+    window._root = root
+    try:
+        window._build_ui()
+        assert window._superplot_columns.winfo_manager()
+        window._superplot_column_vars["group"].set("Treatment")
+        window._superplot_column_vars["bio"].set("Animal")
+        window._superplot_column_vars["tech"].set("FOV")
+        window._superplot_column_vars["value"].set("Intensity")
+        window._refresh_superplot_from_raw()
+        assert window.group_names == ["Control", "Drug"]
+        result = submit(window, convert=False)
+        assert result.preset_group_column == "Treatment"
+        assert result.preset_bio_column == "Animal"
+        assert result.preset_value_column == "Intensity"
+        parsed_table = parse_table(UNMAPPED_LONG, result)
+        assert parsed_table.n_bio() == {"Control": 3, "Drug": 3}
+    finally:
+        with suppress(tk.TclError):
+            root.destroy()
+        gc.collect()
+
+
+def test_switching_away_from_superplot_reads_the_real_measurements():
+    pytest.importorskip("xlwings")
+    from xstars.data_handler import DataHandler
+    from xstars.main import _standard_from_rows
+
+    rows = [
+        ["Control", "Drug"],
+        [1.0, 2.0],
+        [1.1, 2.1],
+        [0.9, 1.9],
+    ]
+    handler = DataHandler()
+    labels, frame = _standard_from_rows(handler, rows, sel=None)
+    assert labels is None
+    assert list(frame.columns) == ["Control", "Drug"]
+    assert list(frame["Control"]) == [1.0, 1.1, 0.9]
+    assert list(frame["Drug"]) == [2.0, 2.1, 1.9]
+    dummy = [0.0]
+    assert list(frame["Control"]) != dummy
+
+
+def test_stub_dialog_without_convert_flag_defaults_to_no_rewrite():
+    class Dialog:
+        pass
+
+    assert bool(getattr(Dialog(), "convert_long_table", False)) is False
 
 
 def test_selection_summary_carries_superplot_rows():

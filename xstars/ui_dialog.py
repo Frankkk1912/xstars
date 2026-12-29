@@ -1011,11 +1011,11 @@ class SettingsDialog:
         layout_row.pack(fill="x", padx=8, pady=2)
         ttk.Radiobutton(
             layout_row, text="Wide table", variable=self._superplot_layout_var,
-            value="wide", command=self._sync_superplot_layout,
+            value="wide", command=self._on_superplot_layout,
         ).pack(side="left")
         ttk.Radiobutton(
             layout_row, text="Long table", variable=self._superplot_layout_var,
-            value="long", command=self._sync_superplot_layout,
+            value="long", command=self._on_superplot_layout,
         ).pack(side="left", padx=(12, 0))
         self._superplot_columns = ttk.Frame(self._superplot_frame)
         self._superplot_column_vars: dict[str, tk.StringVar] = {}
@@ -1039,12 +1039,13 @@ class SettingsDialog:
             initial = defaults[role] if defaults[role] in names else guessed.get(role, "")
             if optional and not initial:
                 initial = none
-            var = tk.StringVar(value=initial or (names[0] if names and not optional else none))
+            var = tk.StringVar(value=initial or none)
             box = ttk.Combobox(
                 self._superplot_columns, textvariable=var, state="readonly", width=24,
                 values=([none] if optional else []) + names,
             )
             box.pack(fill="x", padx=8, pady=2)
+            box.bind("<<ComboboxSelected>>", lambda _event: self._refresh_superplot_from_raw())
             self._superplot_column_vars[role] = var
             self._superplot_column_combos[role] = box
         ttk.Label(self._superplot_frame, text="Technical values:").pack(anchor="w", padx=8, pady=(6, 0))
@@ -1749,6 +1750,10 @@ class SettingsDialog:
         config = PrismConfig()
         if not hasattr(self, "_superplot_column_vars"):
             return config
+        if getattr(self, "_superplot_layout_var", None) is not None and (
+            self._superplot_layout_var.get() != "long"
+        ):
+            return config
         none = "(none)"
         mapping = {
             "group": "preset_group_column",
@@ -1760,6 +1765,10 @@ class SettingsDialog:
             value = self._superplot_column_vars[role].get()
             setattr(config, field_name, "" if value in ("", none) else value)
         return config
+
+    def _on_superplot_layout(self) -> None:
+        self._sync_superplot_layout()
+        self._refresh_superplot_from_raw()
 
     def _sync_superplot_layout(self) -> None:
         if not hasattr(self, "_superplot_columns"):
@@ -1786,7 +1795,7 @@ class SettingsDialog:
             if current not in names and current != none:
                 fallback = guessed.get(role, "")
                 self._superplot_column_vars[role].set(
-                    fallback or (none if optional else (names[0] if names else ""))
+                    fallback or (none if optional else "")
                 )
 
     def _refresh_superplot_from_raw(self) -> None:
@@ -2207,14 +2216,10 @@ class SettingsDialog:
                 if exp_preset is ExperimentPreset.SUPERPLOT
                 else True
             ),
-            preset_group_column=self._superplot_column_value("group")
-            if exp_preset is ExperimentPreset.SUPERPLOT else "",
-            preset_bio_column=self._superplot_column_value("bio")
-            if exp_preset is ExperimentPreset.SUPERPLOT else "",
-            preset_tech_column=self._superplot_column_value("tech")
-            if exp_preset is ExperimentPreset.SUPERPLOT else "",
-            preset_value_column=self._superplot_column_value("value")
-            if exp_preset is ExperimentPreset.SUPERPLOT else "",
+            preset_group_column=self._superplot_long_column("group", exp_preset),
+            preset_bio_column=self._superplot_long_column("bio", exp_preset),
+            preset_tech_column=self._superplot_long_column("tech", exp_preset),
+            preset_value_column=self._superplot_long_column("value", exp_preset),
             check_updates=self._update_var.get(),
         )
         self.convert_long_table = False
@@ -2236,6 +2241,13 @@ class SettingsDialog:
     def _superplot_column_value(self, role: str) -> str:
         value = self._superplot_column_vars[role].get()
         return "" if value in ("", "(none)") else value
+
+    def _superplot_long_column(self, role: str, preset: ExperimentPreset) -> str:
+        if preset is not ExperimentPreset.SUPERPLOT:
+            return ""
+        if self._superplot_layout_var.get() != "long":
+            return ""
+        return self._superplot_column_value(role)
 
     def _on_cancel(self) -> None:
         self._closed = True

@@ -924,25 +924,47 @@ def _looks_like_superplot_rows(rows: list[list[Any]], config: PrismConfig) -> bo
 
 def _superplot_summary(handler: DataHandler, sel, raw: pd.DataFrame,
                        rows: list[list[Any]], config: PrismConfig) -> SelectionSummary:
-    from .superplot import parse_table
+    from .superplot import dialog_preview
 
     handler.data_sha256 = _frame_fingerprint(raw)
     handler._selection_ref = sel
-    table = parse_table(rows, config)
-    frame = pd.DataFrame({group: [0.0] for group in table.groups})
+    handler.used_superplot_summary = True
+    groups, sizes, nested, layout, _parsed = dialog_preview(rows, config)
+    # Keep a placeholder only for the settings payload shape. After OK, a
+    # non-SuperPlot preset rebuilds the real selection from raw_rows.
+    frame = pd.DataFrame({group: [0.0] for group in groups})
     payload = (None, frame, sel.sheet, sel, handler.data_sha256)
     names = [str(cell).strip() if cell is not None else "" for cell in rows[0]]
     return SelectionSummary(
-        list(table.groups),
-        table.n_bio(),
+        groups,
+        sizes,
         f"{sel.sheet.name}!{sel.address}",
         False,
         payload,
         raw_rows=rows,
-        nested_suggested=table.nested_suggested(),
+        nested_suggested=nested,
         column_names=names,
-        table_layout=table.layout,
+        table_layout=layout,
     )
+
+
+def _standard_from_rows(handler: DataHandler, rows: list[list[Any]], sel):
+    """Read *rows* as the ordinary wide or labeled table."""
+    header = ["" if cell is None else cell for cell in rows[0]]
+    raw = pd.DataFrame([list(row) for row in rows[1:]], columns=header)
+    if sel is None:
+        handler.data_sha256 = _frame_fingerprint(raw)
+        raw.columns = [str(c).strip() for c in raw.columns]
+        if _has_label_column(raw):
+            label_col = raw.columns[0]
+            labels = raw[label_col].astype(str).str.strip()
+            values = raw.drop(columns=[label_col])
+            for col in values.columns:
+                values[col] = pd.to_numeric(values[col], errors="coerce")
+            valid = ~values.isna().all(axis=1)
+            return labels.loc[valid].reset_index(drop=True), values.loc[valid].reset_index(drop=True)
+        return None, handler.clean(raw)
+    return _read_selection_auto(handler, None, selection=sel, raw=raw)
 
 
 def _run_superplot_analysis(
@@ -1132,6 +1154,7 @@ def _analysis_settings(book: Any, preset_type: ExperimentPreset | None = None):
             raw = cast(pd.DataFrame, sel.options(pd.DataFrame, header=1, index=False).value)
         rows = _table_cells(raw)
         handler.raw_rows = rows
+        handler.used_superplot_summary = False
         use_superplot = (
             preset_type is ExperimentPreset.SUPERPLOT
             or _looks_like_superplot_rows(rows, base_config)
@@ -1210,8 +1233,15 @@ def _analysis_settings(book: Any, preset_type: ExperimentPreset | None = None):
         return None
     labels, frame, sheet, sel, data_sha256 = dialog.selected_payload
     handler._selection_ref = sel
-    handler.raw_rows = dialog.raw_rows
-    handler.convert_long_table = bool(dialog.convert_long_table)
+    handler.raw_rows = getattr(dialog, "raw_rows", None) or getattr(handler, "raw_rows", None)
+    handler.convert_long_table = bool(getattr(dialog, "convert_long_table", False))
+    if (
+        config.experiment_preset is not ExperimentPreset.SUPERPLOT
+        and getattr(handler, "used_superplot_summary", False)
+        and handler.raw_rows
+    ):
+        labels, frame = _standard_from_rows(handler, handler.raw_rows, sel)
+        handler.validate(frame)
     config.data_sha256 = data_sha256
     _set_source(config, sel)
     return config, handler, labels, frame, sheet, sel

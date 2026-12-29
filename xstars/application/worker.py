@@ -271,7 +271,7 @@ def _dialog_config(
     from ..ui_dialog import SelectionSummary, SettingsDialog  # GUI stays worker-only.
 
     def summary(payload):
-        from ..superplot import looks_like_superplot_selection, parse_table
+        from ..superplot import dialog_preview, looks_like_superplot_selection
 
         rows = [list(row) for row in payload.values]
         names = [str(cell).strip() if cell is not None else "" for cell in rows[0]]
@@ -280,13 +280,13 @@ def _dialog_config(
             or looks_like_superplot_selection(rows, base_config)
         )
         if use_superplot:
-            table = parse_table(rows, base_config)
+            groups, sizes, nested, layout, _parsed = dialog_preview(rows, base_config)
             return SelectionSummary(
-                list(table.groups), table.n_bio(),
+                groups, sizes,
                 f"{payload.sheet}!{payload.address}",
                 False, payload,
-                raw_rows=rows, nested_suggested=table.nested_suggested(),
-                column_names=names, table_layout=table.layout,
+                raw_rows=rows, nested_suggested=nested,
+                column_names=names, table_layout=layout,
             )
         labels, frame = split_selection_labels(payload)
         DataHandler().validate(frame)
