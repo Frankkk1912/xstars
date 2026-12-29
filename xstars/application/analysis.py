@@ -349,22 +349,32 @@ def validate_dialog_frame(df: pd.DataFrame) -> None:
     n_groups = len(df.columns)
     if n_groups < 2:
         raise ValueError(f"Need at least 2 groups, got {n_groups}.")
+    empty: list[tuple[str, int]] = []
     sparse: list[tuple[str, int]] = []
     for col in df.columns:
         n = int(df[col].dropna().shape[0])
         if n < 1:
-            DataHandler.validate(df)  # raises: even a Blank needs one value
-        if n < 3:
+            empty.append((str(col), n))
+        elif n < 3:
             sparse.append((str(col), n))
-    if len(sparse) > 1:
-        col, n = sparse[0]
+    next_steps = (
+        "Optional next steps: add independent replicates; if these "
+        "rows are technical repeats, average them by biological "
+        "replicate first; if this is a Blank or background column, "
+        "check that the CCK-8 or LDH preset recognised it. "
+        "XSTARS does not rewrite the table."
+    )
+    if empty:
+        col, n = empty[0]
         raise ValueError(
-            f"Group '{col}' has only {n} valid values (minimum 3). "
-            "Optional next steps: add independent replicates; if these "
-            "rows are technical repeats, average them by biological "
-            "replicate first; if this is a Blank or background column, "
-            "check that the CCK-8 or LDH preset recognised it. "
-            "XSTARS does not rewrite the table."
+            f"Group '{col}' has only {n} valid values (minimum 1). {next_steps}"
+        )
+    if len(sparse) > 1:
+        named = ", ".join(f"'{col}'" for col, _ in sparse)
+        raise ValueError(
+            f"Groups {named} have fewer than 3 valid values. "
+            "Only one Blank or background column may have fewer than 3; "
+            f"every other group needs at least 3. {next_steps}"
         )
 
 

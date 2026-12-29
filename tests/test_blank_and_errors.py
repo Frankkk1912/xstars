@@ -155,8 +155,26 @@ def test_dialog_still_requires_three_values_in_compared_groups():
         [None, 1.42, 1.08],
     ]
     _, frame = split_labels(two_sparse)
-    with pytest.raises(ValueError, match="minimum 3"):
+    with pytest.raises(ValueError, match="Groups 'Medium', '1 uM'") as caught:
         validate_dialog_frame(frame)
+    text = str(caught.value)
+    assert "minimum 3" not in text.split("every other group")[0]
+    assert "possible Blank" not in text
+    assert "Group 'Medium' has only 1 valid values (minimum 3)" not in text
+
+    hidden_empty = [
+        ["Blank", "Control", "Drug"],
+        [0.08, 1.45, None],
+        [None, 1.50, None],
+        [None, 1.42, None],
+    ]
+    _, frame = split_labels(hidden_empty)
+    with pytest.raises(ValueError, match="Group 'Drug'") as caught:
+        validate_dialog_frame(frame)
+    empty_text = str(caught.value)
+    assert "only 0 valid values" in empty_text
+    assert "minimum 1" in empty_text
+    assert "Group 'Blank'" not in empty_text
 
     treatment_two = [
         ["Control", "Drug"],
