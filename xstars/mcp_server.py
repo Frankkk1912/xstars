@@ -720,12 +720,15 @@ _PRESETS = {
         "table": "Wide (official): row 1 group names, row 2 biological replicate IDs, "
                  "later rows technical measurements. Long: Group, Bio, optional Tech, Value "
                  "(or 组, 生物学重复, 技术重复, 数值). Technical measurements are averaged "
-                 "per biological replicate; n is biological replicates. Long tables are read "
+                 "per biological replicate; n is biological replicates. Each group needs at "
+                 "least 3 biological replicates. Long tables are read "
                  "as they are and are not rewritten. preset_superplot_test 'means' (default) "
                  "or 'nested'. Missing or very unequal technical n adds a warning to choose "
                  "Nested; the test is not switched automatically.",
-        "example": [["Control", "Control", "Drug"], ["C1", "C2", "D1"],
-                    [12.1, 13.0, 8.4], [11.8, 12.7, 8.1]],
+        "example": [["Control", "Control", "Control", "Drug", "Drug", "Drug"],
+                    ["C1", "C2", "C3", "D1", "D2", "D3"],
+                    [12.1, 13.0, 11.4, 8.4, 8.8, 7.9],
+                    [11.8, 12.7, 11.6, 8.1, 8.5, 8.2]],
     },
     "elisa": {
         "name": "ELISA (standard curve)",
@@ -770,7 +773,7 @@ _OPTION_HELP: dict[str, Any] = {
     "preset_aggregate_by_sample": "migration: true averages fields that share a sample ID, then tests; default false keeps one n per row",
     "preset_tech_aggregate": ["mean", "median"],
     "preset_superplot_test": ["means", "nested"],
-    "preset_superplot_bars": "true: draw group mean bars behind the SuperPlot points",
+    "preset_superplot_bars": "true (default): draw group mean bars behind the SuperPlot points; false: points and error bars only",
     "preset_group_column": "SuperPlot long table: group column name; empty uses Group / 组",
     "preset_bio_column": "SuperPlot long table: biological replicate column; empty uses Bio / 生物学重复",
     "preset_tech_column": "SuperPlot long table: optional technical replicate column",

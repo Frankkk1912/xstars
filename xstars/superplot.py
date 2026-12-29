@@ -409,10 +409,10 @@ def _validate(table: SuperplotTable) -> None:
             table.replicates[group] = [
                 item for item in table.replicates[group] if item.values
             ]
-    small = [group for group in table.groups if len(table.replicates[group]) < 2]
+    small = [group for group in table.groups if len(table.replicates[group]) < 3]
     if small:
         raise ValueError(
-            "Each group needs at least 2 biological replicates: "
+            "Each group needs at least 3 biological replicates: "
             + ", ".join(small) + "."
         )
 
@@ -422,9 +422,9 @@ def keep_shared_bio(table: SuperplotTable) -> SuperplotTable:
     shared = set(table.bio_ids(table.groups[0]))
     for group in table.groups[1:]:
         shared &= set(table.bio_ids(group))
-    if len(shared) < 2:
+    if len(shared) < 3:
         raise ValueError(
-            "Paired SuperPlot needs at least 2 biological replicate IDs "
+            "Paired SuperPlot needs at least 3 biological replicate IDs "
             "present in every group."
         )
     replicates = {
@@ -496,9 +496,9 @@ def aggregate_means(
         shared = set(table.bio_ids(table.groups[0]))
         for group in table.groups[1:]:
             shared &= set(table.bio_ids(group))
-        if len(shared) < 2:
+        if len(shared) < 3:
             raise ValueError(
-                "Paired SuperPlot needs at least 2 biological replicate IDs "
+                "Paired SuperPlot needs at least 3 biological replicate IDs "
                 "present in every group."
             )
         order = [bio for bio in table.bio_ids(table.groups[0]) if bio in shared]
@@ -619,7 +619,7 @@ def nested_stats(table: SuperplotTable, config: PrismConfig) -> StatsResult:
             ss_bio += n * (mean - gmean) ** 2
     df_bio = sum(n_bio) - k
     if df_bio < 1 or df_group < 1:
-        raise ValueError("A nested model needs at least 2 biological replicates in each group.")
+        raise ValueError("A nested model needs at least 3 biological replicates in each group.")
     ms_group = ss_group / df_group
     ms_bio = ss_bio / df_bio if df_bio else float("nan")
     if not np.isfinite(ms_bio) or ms_bio <= 0:

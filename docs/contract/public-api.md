@@ -50,7 +50,8 @@ api.save_figure(result.figure, "viability.pdf")
   IF/IHC table (wide: group row, biological-replicate row, technical
   measurements; or long Group / Bio / Value). Technical measurements are
   averaged per biological replicate unless `preset_superplot_test="nested"`.
-  The user's table is not rewritten.
+  Each group needs at least 3 biological replicates. The user's table is
+  not rewritten.
 - `standards` (ELISA only): concentrations as the header row, OD rows below.
 - `plot=False`: no figures are drawn; every number is the same.
 - `settings` / `**options`: `PrismConfig` field names. Enum fields take the
@@ -73,7 +74,7 @@ Option names promised in 1.x:
   experiment, tested on the log of the ratios) with `preset_wb_normalize`
   (`"each_row"`, `"control_mean"`); SuperPlot
   `preset_tech_aggregate` (`"mean"`, `"median"`), `preset_superplot_test`
-  (`"means"`, `"nested"`), `preset_superplot_bars`, and optional long-table
+  (`"means"`, `"nested"`), `preset_superplot_bars` (default true), and optional long-table
   column names `preset_group_column`, `preset_bio_column`,
   `preset_tech_column`, `preset_value_column`; migration
   `preset_aggregate_by_sample` (default false: one n per row)

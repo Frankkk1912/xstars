@@ -9,7 +9,7 @@ XSTARS SuperPlot tests biological replicates. Technical measurements
 
 1. Wide table (group row, biological-replicate row, technical rows), including unequal technical *n*.
 2. Long table read without rewriting the input rows.
-3. Default path: mean of technical measurements per biological replicate, then the existing t / ANOVA / paired tests. *n* is biological replicates.
+3. Default path: mean of technical measurements per biological replicate, then the existing t / ANOVA / paired tests. *n* is biological replicates. Each group needs at least 3 biological replicates.
 4. Nested model only when chosen. Missing values or very unequal technical *n* add a warning; the test is not switched automatically.
 5. P values of the default path match analysing the biological-replicate means with `preset="none"`.
 6. Treating technical rows as *n* (`preset="none"` on the averaged-looking columns) gives a different P value.
@@ -32,6 +32,6 @@ R: `dplyr` group means, then `t.test`, `aov` + `TukeyHSD`, `pairwise.t.test(pair
 
 Prism 11.2: Nested t-test “average sub-replicates first”, or paste the mean table into a Column table and run the same test as XSTARS. Nested t-test that uses every sub-replicate is a different model; compare it only with `preset_superplot_test="nested"`.
 
-Figure checks: small-point count = technical measurements; large-point count = biological replicates; error bars = SEM of biological-replicate means. Pixel screenshots are not the statistical acceptance.
+Figure checks: group-mean bars are on by default and can be turned off; small-point count = technical measurements; large-point count = biological replicates; error bars = SEM of biological-replicate means. Pixel screenshots are not the statistical acceptance.
 
 Prism and R reference files will be added in the validation follow-up; this stub records the plan.

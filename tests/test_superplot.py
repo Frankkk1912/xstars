@@ -33,18 +33,18 @@ LONG = [
     ["Drug", "D3", "F2", 8.2],
 ]
 PAIRED = [
-    ["Before", "Before", "After", "After"],
-    ["M1", "M2", "M1", "M2"],
-    [10.0, 11.0, 7.0, 8.0],
-    [10.4, 11.2, 7.2, 7.8],
+    ["Before", "Before", "Before", "After", "After", "After"],
+    ["M1", "M2", "M3", "M1", "M2", "M3"],
+    [10.0, 11.0, 12.0, 7.0, 8.0, 9.0],
+    [10.4, 11.2, 12.2, 7.2, 7.8, 8.8],
 ]
 UNEQUAL = [
-    ["Control", "Control", "Drug", "Drug"],
-    ["C1", "C2", "D1", "D2"],
-    [10.0, 12.0, 6.0, 7.0],
-    [10.2, 12.1, 6.1, None],
-    [10.1, None, 6.2, None],
-    [9.9, None, None, None],
+    ["Control", "Control", "Control", "Drug", "Drug", "Drug"],
+    ["C1", "C2", "C3", "D1", "D2", "D3"],
+    [10.0, 12.0, 11.0, 6.0, 7.0, 6.5],
+    [10.2, 12.1, 11.1, 6.1, None, 6.6],
+    [10.1, None, 11.2, 6.2, None, None],
+    [9.9, None, None, None, None, None],
 ]
 
 
@@ -139,7 +139,7 @@ def test_equal_technical_n_nested_matches_means_path():
 def test_paired_uses_biological_replicate_ids():
     result = api.analyze(PAIRED, "superplot", plot=False, paired=True)
     assert "Paired" in result.stats.method or "paired" in result.stats.method.lower()
-    assert result.stats.paired_rows == 2
+    assert result.stats.paired_rows == 3
 
 
 def test_three_groups_anova_on_biological_means():
@@ -193,15 +193,15 @@ def test_migration_default_unchanged_and_sample_option():
     again = api.analyze(counts, "migration", plot=False, preset_aggregate_by_sample=False)
     assert default.stats.pairs[0].p_value == again.stats.pairs[0].p_value
     nested = [
-        ["Control", "Control", "siRNA", "siRNA"],
-        ["S1", "S2", "T1", "T2"],
-        [180, 200, 90, 100],
-        [190, 210, 95, 105],
+        ["Control", "Control", "Control", "siRNA", "siRNA", "siRNA"],
+        ["S1", "S2", "S3", "T1", "T2", "T3"],
+        [180, 200, 220, 90, 100, 110],
+        [190, 210, 230, 95, 105, 115],
     ]
     by_sample = api.analyze(
         nested, "migration", plot=False, preset_aggregate_by_sample=True,
     )
-    assert by_sample.data["Control"].notna().sum() == 2
+    assert by_sample.data["Control"].notna().sum() == 3
     assert by_sample.settings.experiment_preset is ExperimentPreset.MIGRATION
 
 
@@ -246,10 +246,10 @@ def test_migration_sample_averaging_methods_text():
     from xstars.methods_text import methods_paragraph
 
     nested = [
-        ["Control", "Control", "siRNA", "siRNA"],
-        ["S1", "S2", "T1", "T2"],
-        [180, 200, 90, 100],
-        [190, 210, 95, 105],
+        ["Control", "Control", "Control", "siRNA", "siRNA", "siRNA"],
+        ["S1", "S2", "S3", "T1", "T2", "T3"],
+        [180, 200, 220, 90, 100, 110],
+        [190, 210, 230, 95, 105, 115],
     ]
     result = api.analyze(
         nested, "migration", plot=False, preset_aggregate_by_sample=True,
@@ -274,35 +274,35 @@ def test_missing_named_column_is_not_treated_as_wide():
 
 def test_paired_figure_omits_unmatched_biological_replicates():
     table = [
-        ["Before", "Before", "Before", "After", "After"],
-        ["M1", "M2", "M3", "M1", "M2"],
-        [10.0, 11.0, 12.0, 7.0, 8.0],
-        [10.4, 11.2, 12.2, 7.2, 7.8],
+        ["Before", "Before", "Before", "Before", "After", "After", "After"],
+        ["M1", "M2", "M3", "M4", "M1", "M2", "M3"],
+        [10.0, 11.0, 12.0, 13.0, 7.0, 8.0, 9.0],
+        [10.4, 11.2, 12.2, 13.2, 7.2, 7.8, 8.8],
     ]
     result = api.analyze(table, "superplot", plot=True, paired=True)
-    assert result.stats.paired_rows == 2
+    assert result.stats.paired_rows == 3
     n_points = sum(
         len(col.get_offsets())
         for col in result.figure.axes[0].collections
         if hasattr(col, "get_sizes")
     )
-    # M3 is excluded: 8 technical points + 4 biological means
-    assert n_points == 12
+    # M4 is excluded: 12 technical points + 6 biological means
+    assert n_points == 18
 
 
 def test_paired_missing_warning_ignores_excluded_replicates():
     from xstars.superplot import NESTED_HINT
 
     table = [
-        ["Before", "Before", "Before", "After", "After"],
-        ["M1", "M2", "M3", "M1", "M2"],
-        [10.0, 11.0, 12.0, 7.0, 8.0],
-        [10.4, 11.2, None, 7.2, 7.8],
+        ["Before", "Before", "Before", "Before", "After", "After", "After"],
+        ["M1", "M2", "M3", "M4", "M1", "M2", "M3"],
+        [10.0, 11.0, 12.0, 13.0, 7.0, 8.0, 9.0],
+        [10.4, 11.2, 12.2, None, 7.2, 7.8, 8.8],
     ]
     result = api.analyze(table, "superplot", plot=False, paired=True)
     notes = [cell for row in result.analyses[0].summary for cell in row]
     assert NESTED_HINT not in notes
-    assert result.stats.paired_rows == 2
+    assert result.stats.paired_rows == 3
 
 
 def test_paired_missing_uses_blanks_on_kept_replicates_only():
@@ -311,11 +311,11 @@ def test_paired_missing_uses_blanks_on_kept_replicates_only():
     # Equal filled counts hide a blank on each kept ID if missing is inferred
     # from counts. The Nested hint must still appear.
     equal_with_blanks = [
-        ["Before", "Before", "After", "After"],
-        ["M1", "M2", "M1", "M2"],
-        [10.0, 11.0, 7.0, 8.0],
-        [None, None, 7.2, 8.2],
-        [10.4, 11.2, None, None],
+        ["Before", "Before", "Before", "After", "After", "After"],
+        ["M1", "M2", "M3", "M1", "M2", "M3"],
+        [10.0, 11.0, 12.0, 7.0, 8.0, 9.0],
+        [None, None, None, 7.2, 8.2, 9.2],
+        [10.4, 11.2, 12.2, None, None, None],
     ]
     warned = api.analyze(equal_with_blanks, "superplot", plot=False, paired=True)
     notes = [cell for row in warned.analyses[0].summary for cell in row]
@@ -327,9 +327,11 @@ def test_paired_missing_uses_blanks_on_kept_replicates_only():
         ["Group", "Bio", "Value"],
         ["Before", "M1", 10.0], ["Before", "M1", 10.4], ["Before", "M1", 10.2],
         ["Before", "M2", 11.0], ["Before", "M2", 11.2],
-        ["Before", "M3", 12.0], ["Before", "M3", None],
+        ["Before", "M3", 12.0], ["Before", "M3", 12.2], ["Before", "M3", 12.1],
+        ["Before", "M4", 13.0], ["Before", "M4", None],
         ["After", "M1", 7.0], ["After", "M1", 7.2], ["After", "M1", 7.1],
         ["After", "M2", 8.0], ["After", "M2", 8.2],
+        ["After", "M3", 9.0], ["After", "M3", 9.2], ["After", "M3", 9.1],
     ]
     quiet = api.analyze(unequal_kept, "superplot", plot=False, paired=True)
     quiet_notes = [cell for row in quiet.analyses[0].summary for cell in row]
@@ -344,27 +346,31 @@ def test_blank_long_rows_do_not_register_groups_or_replicates():
         ["Control", "C1", 11.8],
         ["Control", "C2", 13.0],
         ["Control", "C2", 12.7],
+        ["Control", "C3", 11.4],
+        ["Control", "C3", 11.6],
         ["Drug", "D1", 8.4],
         ["Drug", "D1", 8.1],
         ["Drug", "D2", 8.8],
         ["Drug", "D2", 8.5],
+        ["Drug", "D3", 7.9],
+        ["Drug", "D3", 8.2],
         ["BlankOnly", "Z1", None],
     ]
     parsed = parse_table(leading)
     assert parsed.groups == ["Control", "Drug"]
-    assert parsed.bio_ids("Drug") == ["D1", "D2"]
+    assert parsed.bio_ids("Drug") == ["D1", "D2", "D3"]
     result = api.analyze(leading, "superplot", plot=False)
     assert list(result.data.columns) == ["Control", "Drug"]
-    assert result.data["Drug"].notna().sum() == 2
+    assert result.data["Drug"].notna().sum() == 3
 
 
 def test_empty_trailing_wide_row_does_not_suggest_nested():
     table = [
-        ["Before", "Before", "After", "After"],
-        ["M1", "M2", "M1", "M2"],
-        [10.0, 11.0, 7.0, 8.0],
-        [10.4, 11.2, 7.2, 7.8],
-        [None, None, None, None],
+        ["Before", "Before", "Before", "After", "After", "After"],
+        ["M1", "M2", "M3", "M1", "M2", "M3"],
+        [10.0, 11.0, 12.0, 7.0, 8.0, 9.0],
+        [10.4, 11.2, 12.2, 7.2, 7.8, 8.8],
+        [None, None, None, None, None, None],
     ]
     result = api.analyze(table, "superplot", plot=False, paired=True)
     notes = [cell for row in result.analyses[0].summary for cell in row]
@@ -372,6 +378,39 @@ def test_empty_trailing_wide_row_does_not_suggest_nested():
     parsed = parse_table(table)
     assert parsed.missing is False
     assert all(item.n_blank == 0 for group in parsed.groups for item in parsed.replicates[group])
+
+
+def test_two_biological_replicates_are_refused():
+    table = [
+        ["Control", "Control", "Drug", "Drug"],
+        ["C1", "C2", "D1", "D2"],
+        [12.1, 13.0, 8.4, 8.8],
+        [11.8, 12.7, 8.1, 8.5],
+    ]
+    with pytest.raises(ValueError, match="at least 3 biological replicates"):
+        api.analyze(table, "superplot", plot=False)
+
+
+def test_group_mean_bars_are_on_by_default_and_can_be_turned_off():
+    assert api.make_settings().preset_superplot_bars is True
+    default = api.analyze(LONG, "superplot", plot=True)
+    assert default.settings.preset_superplot_bars is True
+    assert len(default.figure.axes[0].patches) == 2
+    n_points = sum(
+        len(col.get_offsets())
+        for col in default.figure.axes[0].collections
+        if hasattr(col, "get_sizes")
+    )
+    assert n_points == 18
+    plain = api.analyze(LONG, "superplot", plot=True, preset_superplot_bars=False)
+    assert plain.settings.preset_superplot_bars is False
+    assert len(plain.figure.axes[0].patches) == 0
+    n_plain = sum(
+        len(col.get_offsets())
+        for col in plain.figure.axes[0].collections
+        if hasattr(col, "get_sizes")
+    )
+    assert n_plain == 18
 
 
 def test_saved_superplot_figure_rebuilds(tmp_path):
