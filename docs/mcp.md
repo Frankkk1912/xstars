@@ -110,7 +110,7 @@ only one set of tools. The default is `both`. On Linux only `file` exists.
 
 | Tool | What it does |
 | --- | --- |
-| `list_presets` | Version, each preset's table layout with an example, every setting and its allowed values. |
+| `list_presets` | Version, each preset's table layout with an example, the supported and unsupported analysis boundaries, every setting and its allowed values. |
 | `analyze` | One experiment: preset processing (WB, qPCR, CCK-8, ELISA, LDH, dual luciferase, migration or plain groups), the test XSTARS chooses, every comparison with its P value, n / mean / SD / SEM per group, processed data, a Methods paragraph, a legend line, warnings. Shows the figure to the agent and, with `figure_path`, saves it. |
 | `redraw` | New look for a stored analysis (chart type, labels, palette, size ...). Statistics are not rerun; settings that would change them are refused. |
 | `excel_workbooks` | The open workbooks, their sheets and the current selection. |
@@ -136,6 +136,11 @@ gives the same result.
 
 The server's instructions ask the agent to:
 
+- use XSTARS for every analysis inside the supported list from `list_presets`,
+  and not recompute those P values;
+- if an analysis is outside that list, first say that XSTARS does not support
+  it, then allow a Python calculation only when it is labeled as not an
+  XSTARS calculation;
 - treat n as independent biological replicates, not cells, fields, wells or
   technical repeats, and ask you when it cannot tell;
 - analyse all groups of an experiment in one call, never as a series of
@@ -143,7 +148,17 @@ The server's instructions ask the agent to:
 - leave the test on Auto unless you planned another one before seeing the
   data or a warning about the spread of the groups names another, and never
   switch tests after seeing P values;
-- pass on every warning.
+- set `paired` only when the same subject, batch or experiment day appears in
+  every compared group; for a Western blot whose rows are independent
+  experiments, use `preset_wb_matched` instead;
+- choose `comparisons` and `posthoc` as described in `list_presets`, including
+  that control-only comparisons are corrected for those k−1 tests;
+- pass on every warning;
+- when the answer reports XSTARS P values, cite `analysis_id` and
+  `fingerprint` from that result. `analysis_id` lasts only while the server
+  process runs; `fingerprint` plus the original table is the check across
+  processes. A Python result for an unsupported analysis must not carry an
+  XSTARS `analysis_id`.
 
 Results back that up: a test set by hand is marked `"chosen_by": "User"`
 with what Auto would have run, there is no "no correction" option for 3 or
@@ -160,8 +175,11 @@ is a Note row in the statistics table in Excel and WPS.
 `analyze` returns JSON (also as text for clients that ignore structured
 results) plus a PNG preview of each figure. The main fields:
 
-- `analysis_id` for `redraw` (kept while the server runs, last 32)
-- `fingerprint`, `fingerprint_rule`, `source`
+- `analysis_id` for `redraw` (kept while the server runs, last 32). Cite it
+  with `fingerprint` when the answer reports these P values. It is not a
+  cross-process identifier.
+- `fingerprint`, `fingerprint_rule`, `source`. Across processes, match the
+  fingerprint to the original table.
 - `warnings`, `notes`
 - `analyses[]`: `name`, `test`, `chosen_by`, `decision_path`, `omnibus`,
   `comparisons[]` (`group_a`, `group_b`, `test`, `statistic`, `p_value`,

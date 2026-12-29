@@ -97,6 +97,8 @@ def test_mode_chooses_the_tools():
         assert ("`excel_analyze`" in text) is (mode != "file")
         assert ("`analyze`" in text) is (mode != "excel")
         assert "independent biological replicates" in text
+        assert "within the supported scope listed by list_presets" in text
+        assert "copy analysis_id and fingerprint from that XSTARS result" in text
     writer = names()["excel_analyze"].annotations
     assert writer.read_only_hint is False and writer.destructive_hint is False
 
