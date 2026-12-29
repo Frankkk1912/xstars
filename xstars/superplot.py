@@ -865,3 +865,43 @@ def attach_plot_data(frame: pd.DataFrame, table: SuperplotTable) -> pd.DataFrame
     frame = frame.copy()
     frame.attrs["superplot"] = table
     return frame
+
+
+LONG_CONVERT_PROMPT = (
+    "This selection looks like a long table. Convert it to a SuperPlot "
+    "wide table with Transform Data? The original table stays unchanged "
+    "unless you confirm."
+)
+
+
+def looks_like_superplot_selection(
+    rows: Sequence[Sequence[Any]], config: PrismConfig | None = None
+) -> bool:
+    """Whether a selection is a SuperPlot long table or a wide table with IDs."""
+    return looks_like_long_superplot(rows, config) or looks_like_wide_superplot(rows)
+
+
+def convert_long_table(
+    rows: Sequence[Sequence[Any]], config: PrismConfig | None = None
+) -> list[list[Any]]:
+    """Long SuperPlot table → wide group / bio / technical rows. Does not write."""
+    from .tools.reshape import LongLayout, guess_long_layout, long_to_wide
+
+    config = config or PrismConfig()
+    if not rows or not rows[0]:
+        raise ValueError("The table needs a header row and data rows.")
+    headers = [_text(cell) for cell in rows[0]]
+    group = _match_header(headers, GROUP_HEADERS, config.preset_group_column)
+    bio = _match_header(headers, BIO_HEADERS, config.preset_bio_column)
+    value = _match_header(headers, VALUE_HEADERS, config.preset_value_column)
+    tech = _match_header(headers, TECH_HEADERS, config.preset_tech_column)
+    if group is None or bio is None or value is None:
+        layout = guess_long_layout(rows)
+        if layout.bio is None:
+            raise ValueError(
+                "A SuperPlot long table needs Group, Bio and Value columns "
+                "(or 组, 生物学重复, 数值)."
+            )
+    else:
+        layout = LongLayout(groups=group, values=value, bio=bio, tech=tech)
+    return long_to_wide(rows, layout)

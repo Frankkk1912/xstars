@@ -54,6 +54,7 @@ from .config import (
     PostHoc,
     PrismConfig,
     SuperplotTest,
+    TechAggregate,
     QPCRErrorSpace,
     WBNormalize,
     StatsMethod,
@@ -284,6 +285,11 @@ class SelectionSummary:
     # The same selection with its first column of numbers (days, doses) read
     # as cluster names, which a grouped chart does; None when it cannot be.
     numeric_clusters: SelectionSummary | None = None
+    # SuperPlot: original selection, layout, and whether Nested is suggested.
+    raw_rows: list[list[Any]] | None = None
+    nested_suggested: bool = False
+    column_names: list[str] = field(default_factory=list)
+    table_layout: str = ""
 
 
 def selection_banner(groups: list[str], sizes: dict[str, int], label: str | None) -> str:
@@ -416,12 +422,20 @@ class SettingsDialog:
         row_labels: list[str] | None = None,
         looks_ordinal: bool = False,
         numeric_clusters: SelectionSummary | None = None,
+        raw_rows: list[list[Any]] | None = None,
+        nested_suggested: bool = False,
+        column_names: list[str] | None = None,
+        table_layout: str = "",
     ) -> None:
         self.group_names = group_names
         self.group_sizes = group_sizes
         self.looks_ordinal = looks_ordinal
-        self.nested_suggested = False
+        self.nested_suggested = nested_suggested
         self._nested_chosen = False
+        self.raw_rows = [list(row) for row in raw_rows] if raw_rows else None
+        self.column_names = list(column_names or [])
+        self.table_layout = table_layout
+        self.convert_long_table = False
         self.row_labels = list(dict.fromkeys(row_labels or []))
         # How the selection reads as a grouped chart when its first column
         # holds numbers, and what is shown again when the chart is unticked.
@@ -694,10 +708,12 @@ class SettingsDialog:
             value=self.config.preset_superplot_test.value == "nested"
         )
         self._nested_chosen = bool(self._nested_var.get())
-        ttk.Checkbutton(
+        self._nested_check = ttk.Checkbutton(
             stats_grid, text="Nested model", variable=self._nested_var,
             command=self._on_nested_toggle,
-        ).grid(row=7, column=0, columnspan=2, sticky="w", pady=2)
+        )
+        self._nested_check.grid(row=7, column=0, columnspan=2, sticky="w", pady=2)
+        self._nested_check.grid_remove()
         if len(self.group_names) < 2:
             self._paired_check.grid_remove()
         # Follows the preset's or a recognised control until the user picks.
@@ -984,6 +1000,74 @@ class SettingsDialog:
         for combo in self._simple.control_combos():
             combo.bind("<<ComboboxSelected>>", lambda _: self._sync_comparison(), add="+")
 
+        # -- IF / IHC SuperPlot --
+        self._superplot_frame = ttk.Frame(exp_frame)
+        ttk.Label(self._superplot_frame, text="Table:").pack(anchor="w", padx=8)
+        layout = self.table_layout or (
+            "long" if self._raw_looks_long() else "wide"
+        )
+        self._superplot_layout_var = tk.StringVar(value=layout)
+        layout_row = ttk.Frame(self._superplot_frame)
+        layout_row.pack(fill="x", padx=8, pady=2)
+        ttk.Radiobutton(
+            layout_row, text="Wide table", variable=self._superplot_layout_var,
+            value="wide", command=self._sync_superplot_layout,
+        ).pack(side="left")
+        ttk.Radiobutton(
+            layout_row, text="Long table", variable=self._superplot_layout_var,
+            value="long", command=self._sync_superplot_layout,
+        ).pack(side="left", padx=(12, 0))
+        self._superplot_columns = ttk.Frame(self._superplot_frame)
+        self._superplot_column_vars: dict[str, tk.StringVar] = {}
+        self._superplot_column_combos: dict[str, Any] = {}
+        none = "(none)"
+        names = self.column_names
+        defaults = {
+            "group": self.config.preset_group_column,
+            "bio": self.config.preset_bio_column,
+            "tech": self.config.preset_tech_column,
+            "value": self.config.preset_value_column,
+        }
+        guessed = self._guess_superplot_columns()
+        for role, label, optional in (
+            ("group", "Group:", False),
+            ("bio", "Bio:", False),
+            ("tech", "Tech:", True),
+            ("value", "Value:", False),
+        ):
+            ttk.Label(self._superplot_columns, text=label).pack(anchor="w", padx=8)
+            initial = defaults[role] if defaults[role] in names else guessed.get(role, "")
+            if optional and not initial:
+                initial = none
+            var = tk.StringVar(value=initial or (names[0] if names and not optional else none))
+            box = ttk.Combobox(
+                self._superplot_columns, textvariable=var, state="readonly", width=24,
+                values=([none] if optional else []) + names,
+            )
+            box.pack(fill="x", padx=8, pady=2)
+            self._superplot_column_vars[role] = var
+            self._superplot_column_combos[role] = box
+        ttk.Label(self._superplot_frame, text="Technical values:").pack(anchor="w", padx=8, pady=(6, 0))
+        self._superplot_agg_var = tk.StringVar(
+            value=self.config.preset_tech_aggregate.value
+        )
+        agg_row = ttk.Frame(self._superplot_frame)
+        agg_row.pack(fill="x", padx=8, pady=2)
+        ttk.Radiobutton(
+            agg_row, text="Mean", variable=self._superplot_agg_var,
+            value=TechAggregate.MEAN.value,
+        ).pack(side="left")
+        ttk.Radiobutton(
+            agg_row, text="Median", variable=self._superplot_agg_var,
+            value=TechAggregate.MEDIAN.value,
+        ).pack(side="left", padx=(12, 0))
+        self._superplot_bars_var = tk.BooleanVar(value=self.config.preset_superplot_bars)
+        ttk.Checkbutton(
+            self._superplot_frame, text="Group-mean bars",
+            variable=self._superplot_bars_var,
+        ).pack(anchor="w", padx=8, pady=2)
+        self._sync_superplot_layout()
+
         # Wire up preset switching
         self._exp_var.trace_add("write", lambda *_: self._on_preset_change())
         self._on_preset_change()
@@ -1255,6 +1339,13 @@ class SettingsDialog:
         self.selected_payload = summary.payload
         self._numeric_clusters = summary.numeric_clusters
         self._plain_groups = None
+        if summary.raw_rows is not None:
+            self.raw_rows = [list(row) for row in summary.raw_rows]
+        if summary.column_names:
+            self.column_names = list(summary.column_names)
+        if summary.table_layout:
+            self.table_layout = summary.table_layout
+        self.nested_suggested = bool(summary.nested_suggested)
         self._show_groups(summary)
         if not had_data and summary.has_label_column:
             self._wb_ref_var.set(True)
@@ -1410,7 +1501,7 @@ class SettingsDialog:
         val = self._exp_value_map.get(label, "none")
         simple = self._simple.frames()
         for frame in (self._wb_frame, self._qpcr_frame, self._cck8_frame, self._elisa_frame,
-                      *simple.values()):
+                      self._superplot_frame, *simple.values()):
             frame.pack_forget()
         if val == "wb":
             self._wb_frame.pack(fill="x", pady=4)
@@ -1420,8 +1511,12 @@ class SettingsDialog:
             self._cck8_frame.pack(fill="x", pady=4)
         elif val == "elisa":
             self._elisa_frame.pack(fill="x", pady=4)
+        elif val == "superplot":
+            self._superplot_frame.pack(fill="x", pady=4)
+            self._refresh_superplot_from_raw()
         elif val in simple:
             simple[val].pack(fill="x", pady=4)
+        self._sync_nested_controls(val == "superplot")
         self._sync_wb_matched()
         self._sync_test_choices()
         self._sync_error_space(val)
@@ -1603,11 +1698,131 @@ class SettingsDialog:
 
     def nested_hint(self) -> str:
         """Why Nested is offered; empty unless the table is unbalanced and Nested is off."""
+        exp_var = getattr(self, "_exp_var", None)
+        value_map = getattr(self, "_exp_value_map", None)
+        if exp_var is None or value_map is None:
+            return ""
+        if value_map.get(exp_var.get(), "none") != "superplot":
+            return ""
         from .superplot import nested_hint as nested_hint_text
         return nested_hint_text(
             suggested=self.nested_suggested,
             nested_chosen=self._nested_chosen,
         )
+
+    def _sync_nested_controls(self, superplot: bool) -> None:
+        if not hasattr(self, "_nested_check"):
+            return
+        if superplot:
+            self._nested_check.grid()
+        else:
+            self._nested_var.set(False)
+            self._nested_chosen = False
+            self._nested_check.grid_remove()
+        self._sync_nested_hint()
+
+    def _raw_looks_long(self) -> bool:
+        if not self.raw_rows:
+            return False
+        from .superplot import looks_like_long_superplot
+        return looks_like_long_superplot(self.raw_rows, self._superplot_column_config())
+
+    def _guess_superplot_columns(self) -> dict[str, str]:
+        names = self.column_names
+        if not names and self.raw_rows:
+            names = [str(cell).strip() if cell is not None else "" for cell in self.raw_rows[0]]
+        lowered = {name.lower(): name for name in names if name}
+        def pick(*keys: str) -> str:
+            for key in keys:
+                if key in lowered:
+                    return lowered[key]
+            return ""
+        return {
+            "group": pick("group", "groups", "组", "treatment", "处理"),
+            "bio": pick("bio", "biological replicate", "biological replicates", "生物学重复"),
+            "tech": pick("tech", "technical replicate", "technical replicates",
+                         "技术重复", "field", "fov", "视野"),
+            "value": pick("value", "values", "数值", "measurement", "measurements"),
+        }
+
+    def _superplot_column_config(self) -> PrismConfig:
+        config = PrismConfig()
+        if not hasattr(self, "_superplot_column_vars"):
+            return config
+        none = "(none)"
+        mapping = {
+            "group": "preset_group_column",
+            "bio": "preset_bio_column",
+            "tech": "preset_tech_column",
+            "value": "preset_value_column",
+        }
+        for role, field_name in mapping.items():
+            value = self._superplot_column_vars[role].get()
+            setattr(config, field_name, "" if value in ("", none) else value)
+        return config
+
+    def _sync_superplot_layout(self) -> None:
+        if not hasattr(self, "_superplot_columns"):
+            return
+        if self._superplot_layout_var.get() == "long":
+            self._superplot_columns.pack(fill="x")
+        else:
+            self._superplot_columns.pack_forget()
+
+    def _refresh_superplot_columns(self) -> None:
+        if not hasattr(self, "_superplot_column_combos"):
+            return
+        names = self.column_names
+        if not names and self.raw_rows:
+            names = [str(cell).strip() if cell is not None else f"Column {i + 1}"
+                     for i, cell in enumerate(self.raw_rows[0])]
+            self.column_names = names
+        guessed = self._guess_superplot_columns()
+        none = "(none)"
+        for role, box in self._superplot_column_combos.items():
+            optional = role == "tech"
+            box.configure(values=([none] if optional else []) + names)
+            current = self._superplot_column_vars[role].get()
+            if current not in names and current != none:
+                fallback = guessed.get(role, "")
+                self._superplot_column_vars[role].set(
+                    fallback or (none if optional else (names[0] if names else ""))
+                )
+
+    def _refresh_superplot_from_raw(self) -> None:
+        if not self.raw_rows:
+            return
+        from .superplot import parse_table
+        config = self._superplot_column_config()
+        try:
+            table = parse_table(self.raw_rows, config)
+        except ValueError:
+            return
+        self.group_names = list(table.groups)
+        self.group_sizes = table.n_bio()
+        self.nested_suggested = table.nested_suggested()
+        self.table_layout = table.layout
+        if hasattr(self, "_superplot_layout_var"):
+            self._superplot_layout_var.set(table.layout)
+            self._sync_superplot_layout()
+        self._refresh_superplot_columns()
+        if hasattr(self, "_summary_label"):
+            self._summary_label.configure(text=selection_banner(
+                self.group_names, self.group_sizes, self.selection_label
+            ))
+        if hasattr(self, "_control_combo"):
+            comparison_choices = ["All pairwise"] + self.group_names
+            current = self._control_combo.get()
+            self._control_combo.configure(values=comparison_choices)
+            if current not in comparison_choices:
+                self._comparison_auto = True
+            self._sync_comparison()
+        if hasattr(self, "_paired_check"):
+            self._sync_paired_check()
+
+    def ask_convert_long_table(self) -> bool:
+        from .superplot import LONG_CONVERT_PROMPT
+        return bool(messagebox.askyesno("XSTARS SuperPlot", LONG_CONVERT_PROMPT, parent=self._root))
 
     def _sync_nested_hint(self) -> None:
         if not hasattr(self, "_nested_hint"):
@@ -1977,16 +2192,50 @@ class SettingsDialog:
             preset_dose_axis_scale=preset_dose_axis_scale,
             preset_fit_method=preset_fit_method,
             **simple,
-            preset_superplot_test=(
-                SuperplotTest.NESTED if self._nested_var.get() else SuperplotTest.MEANS
+            preset_tech_aggregate=(
+                TechAggregate(self._superplot_agg_var.get())
+                if exp_preset is ExperimentPreset.SUPERPLOT
+                else TechAggregate.MEAN
             ),
+            preset_superplot_test=(
+                SuperplotTest.NESTED
+                if exp_preset is ExperimentPreset.SUPERPLOT and self._nested_var.get()
+                else SuperplotTest.MEANS
+            ),
+            preset_superplot_bars=(
+                bool(self._superplot_bars_var.get())
+                if exp_preset is ExperimentPreset.SUPERPLOT
+                else True
+            ),
+            preset_group_column=self._superplot_column_value("group")
+            if exp_preset is ExperimentPreset.SUPERPLOT else "",
+            preset_bio_column=self._superplot_column_value("bio")
+            if exp_preset is ExperimentPreset.SUPERPLOT else "",
+            preset_tech_column=self._superplot_column_value("tech")
+            if exp_preset is ExperimentPreset.SUPERPLOT else "",
+            preset_value_column=self._superplot_column_value("value")
+            if exp_preset is ExperimentPreset.SUPERPLOT else "",
             check_updates=self._update_var.get(),
         )
+        self.convert_long_table = False
+        if (
+            exp_preset is ExperimentPreset.SUPERPLOT
+            and self.raw_rows
+            and (
+                self._superplot_layout_var.get() == "long"
+                or self._raw_looks_long()
+            )
+        ):
+            self.convert_long_table = self.ask_convert_long_table()
         # Persist settings for next session
         self.result.save()
         with suppress(OSError):
             save_last_run(self.result, self.group_names, bool(self.row_labels))
         self._root.destroy()
+
+    def _superplot_column_value(self, role: str) -> str:
+        value = self._superplot_column_vars[role].get()
+        return "" if value in ("", "(none)") else value
 
     def _on_cancel(self) -> None:
         self._closed = True
