@@ -413,6 +413,45 @@ def test_migration_sample_averaging_names_samples_and_keeps_the_minimum():
     assert not any("biological replicate" in str(cell) for cell in notes)
 
 
+def test_migration_sample_parse_errors_name_samples():
+    missing = [
+        ["Control", "Control", "Control", "siRNA", "siRNA", "siRNA"],
+        ["S1", "S2", "", "T1", "T2", "T3"],
+        [180, 200, 220, 90, 100, 110],
+    ]
+    duplicated = [
+        ["Control", "Control", "Control", "siRNA", "siRNA", "siRNA"],
+        ["S1", "S1", "S3", "T1", "T2", "T3"],
+        [180, 200, 220, 90, 100, 110],
+    ]
+    non_numeric = [
+        ["Control", "Control", "Control", "siRNA", "siRNA", "siRNA"],
+        ["S1", "S2", "S3", "T1", "T2", "T3"],
+        [180, "nope", 220, 90, 100, 110],
+    ]
+    for table, pattern in (
+        (missing, "no sample ID"),
+        (duplicated, "Sample 'S1' appears twice"),
+        (non_numeric, "sample S2"),
+    ):
+        with pytest.raises(ValueError, match=pattern) as caught:
+            api.analyze(
+                table, "migration", plot=False, preset_aggregate_by_sample=True,
+            )
+        assert "biological replicate" not in str(caught.value)
+
+    with pytest.raises(ValueError, match="Biological replicate 'C1' appears twice"):
+        api.analyze(
+            [
+                ["Control", "Control", "Control", "Drug", "Drug", "Drug"],
+                ["C1", "C1", "C3", "D1", "D2", "D3"],
+                [12.1, 13.0, 11.4, 8.4, 8.8, 7.9],
+            ],
+            "superplot",
+            plot=False,
+        )
+
+
 def test_two_biological_replicates_are_refused():
     table = [
         ["Control", "Control", "Drug", "Drug"],

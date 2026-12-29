@@ -84,6 +84,11 @@ def _unit_words(config: PrismConfig | None) -> tuple[str, str]:
     return "biological replicate", "biological replicates"
 
 
+def _id_label(config: PrismConfig | None) -> str:
+    singular, _ = _unit_words(config)
+    return f"{singular} ID"
+
+
 def _blank(value: Any) -> bool:
     if value is None:
         return True
@@ -297,7 +302,7 @@ def _parse_long(rows: list[list[Any]], config: PrismConfig) -> SuperplotTable:
         if not group or not bio:
             raise ValueError(
                 f"Row {number} has a value but no "
-                f"{'Group' if not group else 'biological replicate ID'}. "
+                f"{'Group' if not group else _id_label(config)}. "
                 "XSTARS does not guess which rows belong together."
             )
         if group not in replicates:
@@ -333,9 +338,12 @@ def _parse_long(rows: list[list[Any]], config: PrismConfig) -> SuperplotTable:
 
 def _parse_wide(rows: list[list[Any]], config: PrismConfig | None = None) -> SuperplotTable:
     if len(rows) < 3:
+        singular, _ = _unit_words(config)
+        kind = "sample" if _sample_units(config) else "SuperPlot wide"
+        measurement = "field counts" if _sample_units(config) else "technical measurements"
         raise ValueError(
-            "A SuperPlot wide table needs a group row, a biological replicate "
-            "row, and at least one row of technical measurements."
+            f"A {kind} table needs a group row, a {singular} "
+            f"row, and at least one row of {measurement}."
         )
     raw_groups = [_text(cell) for cell in rows[0]]
     groups_filled: list[str] = []
@@ -359,13 +367,15 @@ def _parse_wide(rows: list[list[Any]], config: PrismConfig | None = None) -> Sup
         if not group and not bio:
             continue
         if not group:
-            raise ValueError(f"Column {column + 1} has a biological replicate ID but no group.")
+            raise ValueError(
+                f"Column {column + 1} has a {_id_label(config)} but no group."
+            )
         if not bio:
             # Empty trailing columns are ignored; a named group needs an ID.
             if any(not _blank(row[column]) for row in rows[2:]):
                 raise ValueError(
                     f"Column {column + 1} ({group}) has measurements but no "
-                    "biological replicate ID. XSTARS does not guess which "
+                    f"{_id_label(config)}. XSTARS does not guess which "
                     "columns belong together."
                 )
             continue
@@ -373,8 +383,9 @@ def _parse_wide(rows: list[list[Any]], config: PrismConfig | None = None) -> Sup
             groups.append(group)
             replicates[group] = []
         if any(item.bio_id == bio for item in replicates[group]):
+            singular, _ = _unit_words(config)
             raise ValueError(
-                f"Biological replicate {bio!r} appears twice in group {group!r}."
+                f"{singular.capitalize()} {bio!r} appears twice in group {group!r}."
             )
         item = BioReplicate(bio)
         replicates[group].append(item)
@@ -387,9 +398,13 @@ def _parse_wide(rows: list[list[Any]], config: PrismConfig | None = None) -> Sup
                 continue
             value = _number(cell)
             if value is None:
+                singular, _ = _unit_words(config)
+                measurement = (
+                    "Field counts" if _sample_units(config) else "Technical measurements"
+                )
                 raise ValueError(
-                    f"Technical measurements must be numbers; got {cell!r} "
-                    f"in group {group}, biological replicate {bio}."
+                    f"{measurement} must be numbers; got {cell!r} "
+                    f"in group {group}, {singular} {bio}."
                 )
             item.values.append(value)
         # A blank counts only inside a replicate that otherwise has measurements.
