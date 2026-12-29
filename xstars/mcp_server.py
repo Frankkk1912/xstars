@@ -678,7 +678,10 @@ _PRESETS = {
         "name": "CCK-8 / MTT viability",
         "table": "OD values; columns are Blank (optional), Control and the doses or treatments. "
                  "Gives % viability (or inhibition) vs control; with numeric dose headers an IC50 "
-                 "curve can be drawn (preset_dose_figure, preset_fit_ic50).",
+                 "curve can be drawn (preset_dose_figure, preset_fit_ic50). "
+                 "Single-plate technical wells can fit an IC50 point estimate; Blank is subtracted "
+                 "automatically. Group significance tests require confirmed independent biological "
+                 "replicates.",
         "example": [["Blank", "Control", "1", "10", "100"], [0.081, 1.452, 1.301, 0.902, 0.411],
                     [0.079, 1.498, 1.276, 0.951, 0.388], [0.083, 1.42, 1.334, 0.877, 0.402]],
     },

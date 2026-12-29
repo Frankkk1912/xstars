@@ -302,6 +302,43 @@ def guess_blank(groups: list[str]) -> str:
     return ""
 
 
+def _blank_min_n_overrides(
+    df: pd.DataFrame,
+    config: PrismConfig | None,
+    *,
+    guess_when_unset: bool = False,
+) -> dict[str, int] | None:
+    """CCK-8 / LDH Blank columns may have one value; other columns still need 3."""
+    columns = [str(column) for column in df.columns]
+    blank = ""
+    preset = None if config is None else config.experiment_preset
+    if preset in (ExperimentPreset.CCK8, ExperimentPreset.LDH):
+        blank = (config.preset_blank_group if config is not None else "") or ""
+        if not blank and guess_when_unset:
+            blank = guess_blank(columns)
+    elif guess_when_unset and preset in (None, ExperimentPreset.NONE):
+        # Selection is read before the dialog chooses a preset.
+        blank = guess_blank(columns)
+    if blank and blank in columns:
+        return {blank: 1}
+    return None
+
+
+def validate_analysis_frame(
+    df: pd.DataFrame,
+    config: PrismConfig | None = None,
+    *,
+    guess_when_unset: bool = False,
+) -> None:
+    """Validate a wide table, allowing one value in a CCK-8 / LDH Blank column."""
+    DataHandler.validate(
+        df,
+        min_n_by_column=_blank_min_n_overrides(
+            df, config, guess_when_unset=guess_when_unset
+        ),
+    )
+
+
 def guess_max(groups: list[str]) -> str:
     """Pick the most likely LDH maximum release column, or an empty string."""
     return guess_max_group(groups)
@@ -571,7 +608,7 @@ def transform_dataframe(
     the preset's defaults filled in (see :func:`preset_config`).
     """
     cleaned = DataHandler.clean(df_wide.copy())
-    DataHandler.validate(cleaned)
+    validate_analysis_frame(cleaned, config)
     transformed, preset = apply_preset(cleaned, config)
     DataHandler.validate(transformed)
     return transformed, preset, preset_config(cleaned, config, preset)
@@ -986,11 +1023,36 @@ def split_selection_labels(
     """Split a mostly non-numeric first column from numeric selection data.
 
     This mirrors Excel's ``_read_selection_auto`` rule: the first data column
-    is a label column only when more than half of its values fail numeric
-    conversion. Rows whose numeric cells are all empty are removed from both
-    outputs so labels remain aligned with their measurements.
+    is a label column only when more than half of its non-empty values fail
+    numeric conversion. Rows whose numeric cells are all empty are removed from
+    both outputs so labels remain aligned with their measurements.
     """
     return split_labels(payload.values)
+
+
+def first_column_is_labels(column: pd.Series) -> bool:
+    """Whether a first column is names rather than measurements.
+
+    Empty cells are missing values, not labels, so a Blank column with one
+    reading is still data. A column is labels when more than half of its
+    non-empty cells fail numeric conversion.
+    """
+    nonempty: list[Any] = []
+    for value in column:
+        if value is None:
+            continue
+        try:
+            if pd.isna(value):
+                continue
+        except (TypeError, ValueError):
+            pass
+        if isinstance(value, str) and not value.strip():
+            continue
+        nonempty.append(value)
+    if not nonempty:
+        return False
+    failed = sum(pd.isna(pd.to_numeric(value, errors="coerce")) for value in nonempty)
+    return failed > len(nonempty) // 2
 
 
 def split_labels(
@@ -1005,9 +1067,7 @@ def split_labels(
         return None, DataHandler.clean(raw)
 
     first_column = pd.Series(raw.iloc[:, 0])
-    numeric_first = pd.Series(pd.to_numeric(first_column, errors="coerce"))
-    is_labeled = numeric_first.isna().sum() > len(first_column) // 2
-    if not is_labeled:
+    if not first_column_is_labels(first_column):
         return None, DataHandler.clean(raw)
 
     labels = first_column.astype(str).str.strip()
