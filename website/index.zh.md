@@ -12,6 +12,8 @@ hide: [navigation, toc]
 [安装指南](install.md){ .md-button }
 [观看演示 :material-youtube:](https://youtu.be/RYQnUziHH7Q){ .md-button }
 
+<p class="xs-sub">每个<a href="https://github.com/Frankkk1912/xstars/releases/latest">版本</a>都提供 Windows（Excel 或 WPS）和 macOS 安装包以及示例工作簿。Python：<code>pip install xstars</code></p>
+
 ![快速出图：一键生成统计图表](assets/quick_run.gif){ .xs-shot }
 
 <div class="grid cards" markdown>
