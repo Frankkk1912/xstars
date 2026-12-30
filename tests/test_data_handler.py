@@ -60,8 +60,10 @@ class TestValidation:
 
     def test_too_few_values(self):
         df = pd.DataFrame({"A": [1, 2, 3], "B": [4, np.nan, np.nan]})
-        with pytest.raises(ValueError, match="only 1 valid values"):
+        with pytest.raises(ValueError, match="only 1 valid values") as caught:
             DataHandler.validate(df)
+        assert "Group 'B'" in str(caught.value)
+        assert "Optional next steps" in str(caught.value)
 
     def test_valid_data_passes(self, two_group_normal):
         DataHandler.validate(two_group_normal)  # should not raise

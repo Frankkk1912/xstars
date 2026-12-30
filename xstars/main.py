@@ -1037,10 +1037,7 @@ def _table_cells(raw: pd.DataFrame) -> list[list[Any]]:
 
 def _has_label_column(df: pd.DataFrame) -> bool:
     """Check if the first column of a raw DataFrame contains non-numeric labels."""
-    first_col = pd.Series(df.iloc[:, 0])
-    numeric = pd.Series(pd.to_numeric(first_col, errors="coerce"))
-    # If more than half the values failed numeric conversion, it's a label column
-    return bool(numeric.isna().sum() > len(first_col) // 2)
+    return _application_analysis.first_column_is_labels(pd.Series(df.iloc[:, 0]))
 
 
 def _blank_cell(value: Any) -> bool:
@@ -1162,7 +1159,7 @@ def _analysis_settings(book: Any, preset_type: ExperimentPreset | None = None):
         if use_superplot:
             return _superplot_summary(handler, sel, raw, rows, base_config)
         labels, frame = _read_selection_auto(handler, book, selection=sel, raw=raw)
-        handler.validate(frame)
+        _application_analysis.validate_dialog_frame(frame)
         # What the run reads; a grouped chart takes its cluster names from a
         # first column of numbers itself (see ``_run_labeled``).
         payload = (labels, frame, sel.sheet, sel, handler.data_sha256)
@@ -1246,7 +1243,7 @@ def _analysis_settings(book: Any, preset_type: ExperimentPreset | None = None):
             )
         elif handler.raw_rows:
             labels, frame = _standard_from_rows(handler, handler.raw_rows, sel)
-        handler.validate(frame)
+        _application_analysis.validate_dialog_frame(frame)
     config.data_sha256 = data_sha256
     _set_source(config, sel)
     return config, handler, labels, frame, sheet, sel
@@ -1603,10 +1600,10 @@ def _run_quick_impl(book: Any) -> None:
     handler = DataHandler()
     labels, df_wide = _read_selection_auto(handler, book, selection=sel,
                                           raw=raw_frames.pop(id(sel), None))
-    handler.validate(df_wide)
     if labels is None and repeats_grouped_chart():
         labels, df_wide = _application_analysis.first_column_as_labels(df_wide)
     config, repeated = quick_run_config(handler.group_names(df_wide), labels)
+    _application_analysis.validate_analysis_frame(df_wide, config)
     config.data_sha256 = handler.data_sha256
     _set_source(config, sel)
     handler.config = config
@@ -2869,7 +2866,7 @@ def _run_transform_only_impl(book: Any) -> None:
         return
     if unreadable is not None:
         raise ValueError(f"The selection cannot be read as groups: {unreadable}")
-    handler.validate(df_wide)
+    _application_analysis.validate_analysis_frame(df_wide, config)
 
     preset_type = config.experiment_preset
 

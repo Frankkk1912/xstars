@@ -52,6 +52,7 @@ from .analysis import (
     split_selection_labels,
     standard_curve_selection,
     transform_selection,
+    validate_dialog_frame,
 )
 from .contracts import (
     SCHEMA_VERSION,
@@ -289,7 +290,7 @@ def _dialog_config(
                 column_names=names, table_layout=layout,
             )
         labels, frame = split_selection_labels(payload)
-        DataHandler().validate(frame)
+        validate_dialog_frame(frame)
 
         def view(names, values, has_label_column):
             return SelectionSummary(DataHandler.group_names(values),

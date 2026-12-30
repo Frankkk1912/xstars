@@ -160,14 +160,31 @@ class DataHandler:
         return {col: df[col].dropna().shape[0] for col in df.columns}
 
     @staticmethod
-    def validate(df: pd.DataFrame, min_groups: int = 2, min_n: int = 3) -> None:
-        """Raise ``ValueError`` if data does not meet minimum requirements."""
+    def validate(
+        df: pd.DataFrame,
+        min_groups: int = 2,
+        min_n: int = 3,
+        *,
+        min_n_by_column: dict[str, int] | None = None,
+    ) -> None:
+        """Raise ``ValueError`` if data does not meet minimum requirements.
+
+        *min_n_by_column* overrides *min_n* for named columns, used when a
+        CCK-8 or LDH Blank / background column may have a single value.
+        """
         n_groups = len(df.columns)
         if n_groups < min_groups:
             raise ValueError(f"Need at least {min_groups} groups, got {n_groups}.")
+        overrides = min_n_by_column or {}
         for col in df.columns:
             n = df[col].dropna().shape[0]
-            if n < min_n:
+            needed = overrides.get(str(col), min_n)
+            if n < needed:
                 raise ValueError(
-                    f"Group '{col}' has only {n} valid values (minimum {min_n})."
+                    f"Group '{col}' has only {n} valid values (minimum {needed}). "
+                    "Optional next steps: add independent replicates; if these "
+                    "rows are technical repeats, average them by biological "
+                    "replicate first; if this is a Blank or background column, "
+                    "check that the CCK-8 or LDH preset recognised it. "
+                    "XSTARS does not rewrite the table."
                 )

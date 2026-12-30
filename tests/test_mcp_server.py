@@ -268,7 +268,18 @@ def test_small_noisy_group_comes_back_as_a_warning():
 def test_too_few_values_is_a_clear_error():
     result = call("analyze", {"table": [["A", "B"], [1, 2], [1.2, 2.5]], "figure": False})
     assert result.is_error
-    assert "minimum 3" in result.content[0].text
+    text = result.content[0].text
+    assert "minimum 3" in text
+    assert "Group 'A'" in text or "Group 'B'" in text
+    assert "Optional next steps" in text
+    assert "does not rewrite the table" in text
+
+
+def test_cck8_preset_text_separates_ic50_from_group_tests():
+    table = ok("list_presets")["presets"]["cck8"]["table"]
+    assert "IC50 point estimate" in table
+    assert "Blank is subtracted automatically" in table
+    assert "independent biological replicates" in table
 
 
 def test_unknown_setting_is_a_clear_error():
