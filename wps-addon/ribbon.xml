@@ -16,8 +16,9 @@
                     <button id="xstarsQPCR" label="&#8203;&#160;&#160;&#160;&#160;qPCR&#160;&#160;&#160;&#160;&#8203;" screentip="Ct 值 → ΔΔCt 相对定量" onAction="OnAction" getImage="GetImage" size="large"/>
                     <button id="xstarsCCK8" label="&#8203;&#160;&#160;&#160;CCK-8&#160;&#160;&#160;&#8203;" screentip="OD → 存活率 % 与 IC50" onAction="OnAction" getImage="GetImage" size="large"/>
                     <button id="xstarsELISA" label="&#8203;&#160;&#160;&#160;&#160;ELISA&#160;&#160;&#160;&#160;&#8203;" screentip="标准曲线 → 样本浓度" onAction="OnAction" getImage="GetImage" size="large"/>
-                    <menu id="xstarsMorePresetsMenu" label="&#8203;&#160;&#160;&#160;&#160;&#160;&#160;More" screentip="更多实验预设：BCA 上样计算、LDH 细胞毒性、双荧光素酶、迁移/侵袭/克隆形成" getImage="GetImage" size="large">
+                    <menu id="xstarsMorePresetsMenu" label="&#8203;&#160;&#160;&#160;&#160;&#160;&#160;More" screentip="更多实验预设：BCA 上样计算、内参校正上样量、LDH 细胞毒性、双荧光素酶、迁移/侵袭/克隆形成" getImage="GetImage" size="large">
                         <button id="xstarsBCA" label="BCA Protein Loading" screentip="BCA 蛋白定量 → 样本浓度与上样表（每个样本取多少 µL）" onAction="OnAction"/>
+                        <button id="xstarsAdjustLoading" label="Loading Control Adjustment" screentip="第一张膜的内参灰度值 → 下一块胶每个样本上多少 µL" onAction="OnAction"/>
                         <button id="xstarsLDH" label="LDH Cytotoxicity" screentip="LDH 释放 → 细胞毒性 %（自发释放与最大释放之间）" onAction="OnAction"/>
                         <button id="xstarsLuciferase" label="Dual Luciferase" screentip="每孔萤火虫 ÷ 海肾 → 相对荧光素酶活性（对照 = 1）" onAction="OnAction"/>
                         <button id="xstarsMigration" label="Migration / Invasion / Colony" screentip="Transwell 或克隆计数、相对对照 %、划痕愈合率 %" onAction="OnAction"/>

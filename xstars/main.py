@@ -2175,6 +2175,9 @@ def run_figure_setting(command: str) -> None:
         # So do the BCA and Protocols buttons (1.8): no new VBA in the add-ins.
         run_bca()
         return
+    if command == "run_adjust_loading":
+        run_adjust_loading()
+        return
     if command == "run_protocols":
         run_protocols()
         return
@@ -2262,6 +2265,36 @@ def run_bca() -> None:
         _show_error(book, str(exc))
     except Exception:
         _show_error(book, traceback.format_exc(), is_unexpected=True)
+
+
+def run_adjust_loading() -> None:
+    """Loading Control Adjustment (1.9): first blot's signals -> next gel's volumes."""
+    book = xw.Book.caller()
+    try:
+        _run_adjust_loading_impl(book)
+    except _USER_ERRORS as exc:
+        _show_error(book, str(exc))
+    except Exception:
+        _show_error(book, traceback.format_exc(), is_unexpected=True)
+
+
+def _run_adjust_loading_impl(book: Any) -> None:
+    from .tools.loading_adjust import adjust_loading, read_signals
+    from .tools.loading_adjust_dialog import LoadingAdjustDialog
+
+    sel = _read_valid_selection(book)
+    if sel is None:
+        sel = _prompt_data_range(book, book.sheets.active, "XSTARS Loading Control",
+                                 "Select loading control signals, sample names first (A1:G2):")
+    if sel is None:
+        return
+    signals = read_signals(sel.options(ndim=2).value)
+    settings = LoadingAdjustDialog(signals).show()
+    if settings is None:
+        return
+    adjusted = adjust_loading(signals, settings)
+    sel.sheet.range((sel.row + sel.rows.count + 2, sel.column)).value = adjusted.block()
+    book.app.status_bar = "XSTARS: Loading adjusted for the next gel"
 
 
 def _run_standard_curve_impl(book: Any, *, bca: bool = False) -> None:
