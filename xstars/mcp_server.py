@@ -101,8 +101,7 @@ SOURCE_OPTIONS = ("source_workbook", "source_sheet", "source_range")
 _INTRO = """\
 XSTARS runs wet-lab statistics and draws publication figures (Western blot, qPCR, CCK-8, ELISA, \
 or any table of groups). The numbers are the ones the XSTARS Excel/WPS add-in gives for the same \
-table and settings. Let XSTARS do the statistics: do not compute P values yourself, and do not \
-re-run tests with other tools to check or replace them.
+table and settings.
 """
 
 _HOW_FILE = """\
@@ -140,21 +139,42 @@ without recomputing anything.{redraw_note}
 `find_source` trace a saved XSTARS figure back to the workbook its data is in.
 """
 
+# Frozen C-arm statistical rules for v1.9.0. Tool steps stay outside this block.
+# B-arm rules rewrite these sentences without tool names; they are not stored here.
 _RULES = """\
 Rules for reporting statistics correctly:
+- If the analysis is within the supported scope listed by list_presets, XSTARS must compute it. \
+Do not compute those P values yourself, and do not re-run those tests with other tools to check \
+or replace them.
+- If the analysis is outside that scope, first say that XSTARS does not support it. After that \
+statement, a Python calculation is allowed only when it is labeled as not an XSTARS calculation.
 - n is the number of independent biological replicates (animals, independent experiments, \
 separate cultures). Cells, fields, wells or technical repeats of one sample are not n: average them \
 first. If you cannot tell what the rows are, ask the user before analysing.
 - Analyse all groups of one experiment in one call. Never split them into several \
 two-group calls: that is repeated t-testing without correction.
-- Leave `stats_method` and `posthoc` on auto unless the user planned a different test before seeing \
-the data, or a warning about the spread of the groups names one. Never switch tests after seeing P values. A test you set is marked "User" in the result.
-- Paired data (same animal, same batch or same experiment day across groups) needs `paired: true`; \
-ask the user when the design is unclear. For a Western blot whose rows are \
-independent experiments set `preset_wb_matched: true` instead.
+- Leave stats_method and posthoc on auto unless the user planned a different test before seeing \
+the data, or a warning about the spread of the groups names one. Never switch tests after seeing \
+P values. A test you set is marked "User" in the result.
+- paired is true only when the same subject, batch or experiment day appears in every group being \
+compared (each row is one matched set). If the design is unclear, ask. For a Western blot whose \
+rows are independent experiments, set preset_wb_matched true instead of paired.
+- comparisons chooses which pairs are tested. auto compares every group with the control when a \
+control is recognised, otherwise every pair. vs_control compares each group with the control only. \
+all_pairs compares every pair. There is no uncorrected option for 3 or more groups.
+- posthoc is the correction used after an omnibus test with 3 or more groups. auto follows the \
+method and the comparison set: Dunnett or Dunnett T3 when only the control comparisons are made, \
+Tukey or Games-Howell for all pairs, Dunn after a rank test, and Holm after paired \
+repeated-measures tests. The correction family is the set of comparisons actually made. \
+Control-only comparisons are corrected for those k-1 comparisons, not for every pair.
 - Report what the result says: the test name, the exact P values, n per group and any warnings. \
 Pass on every warning to the user; do not hide them.
 - Use the Methods paragraph and legend line as given, or keep their facts if you reword them.
+- When the answer reports XSTARS P values, copy analysis_id and fingerprint from that XSTARS \
+result, and copy each P value from the same result. Do not replace them with a recalculation. \
+analysis_id is kept only while this server process runs; fingerprint plus the original table is \
+the check across processes. A Python result for an analysis XSTARS does not support must not \
+carry an XSTARS analysis_id.
 """
 
 # What the server offers: tables from files and pasted rows, the workbook open
@@ -171,8 +191,9 @@ def _instructions(mode: Mode) -> str:
         " It shows or saves the new figure; the picture in the workbook stays as it is.",
     )
     return (
-        f"{_INTRO}\nHow to work:\n1. `list_presets` shows the table layout each preset expects "
-        f"and every setting with its allowed values.\n{how}{rest}\n{_RULES}"
+        f"{_INTRO}\nHow to work:\n1. `list_presets` shows the table layout each preset expects, "
+        f"the supported and unsupported analysis boundaries, and every setting with its allowed "
+        f"values.\n{how}{rest}\n{_RULES}"
     )
 
 
@@ -745,17 +766,54 @@ _PRESETS = {
     },
 }
 
+# Boundaries for this branch. Survival stays unsupported until that code is present.
+# SuperPlot is not on this branch. Multivariable Cox stays unsupported.
+_SUPPORTED = [
+    "Wide-table group comparisons, paired or unpaired",
+    "Grouped charts and two-way ANOVA",
+    "Western blot fold change",
+    "qPCR (2^-ΔΔCt)",
+    "CCK-8 / MTT viability and IC50",
+    "ELISA standard curve",
+    "LDH cytotoxicity",
+    "Dual luciferase reporter",
+    "Migration, invasion and colony formation",
+]
+_UNSUPPORTED = [
+    "2×2 or larger contingency tables, including Fisher exact and chi-square tests",
+    "Survival analysis, including Kaplan–Meier and log-rank",
+    "Multivariable Cox regression",
+    "Correlation and regression",
+    "Three-factor designs",
+    "Repeated-measures two-way ANOVA",
+]
+
 
 def _choices(enum_type: type[Enum]) -> list[str]:
     return [item.value for item in enum_type]
 
 
 _OPTION_HELP: dict[str, Any] = {
-    "paired": "true when the same subject/batch/day appears in every group (row = matched set)",
+    "paired": "true only when the same subject, batch or experiment day appears in every group "
+              "being compared (each row is one matched set). If the design is unclear, ask. For a "
+              "Western blot whose rows are independent experiments, set preset_wb_matched true "
+              "instead of paired.",
     "stats_method": _choices(StatsMethod),
     "data_type": _choices(DataType),
-    "posthoc": _choices(PostHoc),
-    "comparisons": _choices(ComparisonMode),
+    "posthoc": "Correction used only after an omnibus test with 3 or more groups. Allowed values: "
+               + ", ".join(_choices(PostHoc)) + ". auto follows the method and the comparison set: "
+               "Dunnett when variances are treated as equal and only control comparisons are made; "
+               "Tukey when variances are treated as equal and every pair is compared; Dunnett T3 "
+               "when Welch is used and only control comparisons are made; Games-Howell when Welch "
+               "is used and every pair is compared; Dunn after a rank test; Holm after paired "
+               "repeated-measures tests (Bonferroni optional). The correction family is the set of "
+               "comparisons actually made. Control-only comparisons are corrected for those k-1 "
+               "comparisons, not for every pair.",
+    "comparisons": "Which pairs are tested. Allowed values: " + ", ".join(_choices(ComparisonMode))
+                   + ". auto compares every group with the control when a control is recognised, "
+                   "otherwise every pair. vs_control compares each group with the control only. "
+                   "all_pairs compares every pair. There is no uncorrected option for 3 or more "
+                   "groups.",
     "control_group": "group every other group is compared with (comparisons 'vs_control')",
     "alpha": "significance level, default 0.05",
     "grouped_chart": "true: a table with a label column is one grouped chart (a cluster per "
@@ -806,9 +864,11 @@ _OPTION_HELP: dict[str, Any] = {
 @server.tool(annotations=READ_ONLY)
 @_tool
 def list_presets() -> dict[str, Any]:
-    """Show the XSTARS version, each preset's table layout with an example, and every setting.
+    """Show the XSTARS version, each preset's table layout with an example, the supported and
+    unsupported analysis boundaries, and every setting.
 
-    Call this first. `settings` lists allowed values (a list) or what a value means (text).
+    Call this first. `supported` lists analyses XSTARS must compute. `unsupported` lists analyses
+    XSTARS does not support. `settings` lists allowed values (a list) or what a value means (text).
     Statistics settings change the numbers; look settings only change the figure and can be
     changed later with `redraw`.
     """
@@ -818,6 +878,8 @@ def list_presets() -> dict[str, Any]:
     return {
         "xstars_version": api.version(),
         "analysis_version": api.ANALYSIS_VERSION,
+        "supported": list(_SUPPORTED),
+        "unsupported": list(_UNSUPPORTED),
         "presets": _PRESETS,
         "settings": {
             "statistics": group(STATISTICS_OPTIONS),
@@ -926,8 +988,11 @@ def analyze(
     same file, `standards_range`. `settings` takes the names listed by `list_presets`.
 
     Returns the test and why it was chosen, every comparison with its P value, n/mean/SD/SEM per
-    group, the processed data, a Methods paragraph, a legend line, warnings and an `analysis_id`
-    for `redraw`. CCK-8 with an IC50 or a dose curve adds `dose_response` (IC50, 95 % CI, fit).
+    group, the processed data, a Methods paragraph, a legend line, warnings, `fingerprint` and an
+    `analysis_id` for `redraw`. When the answer reports these P values, cite that `analysis_id`
+    and `fingerprint`. `analysis_id` is kept only while this server process runs; `fingerprint`
+    plus the original table is the check across processes. CCK-8 with an IC50 or a dose curve
+    adds `dose_response` (IC50, 95 % CI, fit).
     With `figure` the figure is shown to you; with `figure_path` it is also saved (PNG, SVG, PDF,
     TIFF or JPEG) with the data fingerprint and source recorded in the file. A labeled table
     gives one analysis and one figure per target (file name gets _<target>).

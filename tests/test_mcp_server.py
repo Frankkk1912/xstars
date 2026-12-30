@@ -374,3 +374,121 @@ def test_ldh_preset_notes_the_guessed_release_columns():
     assert [group["name"] for group in analysis["groups"]] == ["Spontaneous", "Drug"]
     assert "maximum release" in analysis["methods_text"]
     assert any("Maximum release taken as 'Maximum'" in note for note in data["notes"])
+
+
+def test_list_presets_states_supported_and_unsupported_boundaries():
+    data = ok("list_presets")
+    supported = " ".join(data["supported"]).lower()
+    unsupported = " ".join(data["unsupported"]).lower()
+    assert "paired or unpaired" in supported
+    assert "two-way" in supported
+    assert "western blot" in supported
+    assert "qpcr" in supported
+    assert "ic50" in supported
+    assert "elisa" in supported
+    assert "ldh" in supported
+    assert "luciferase" in supported
+    assert "migration" in supported
+    assert "fisher" in unsupported or "contingency" in unsupported
+    assert "survival" in unsupported
+    assert "kaplan" in unsupported or "log-rank" in unsupported
+    assert "cox" in unsupported
+    assert "correlation" in unsupported
+    assert "three-factor" in unsupported
+    assert "repeated-measures" in unsupported
+    assert "superplot" not in supported
+    assert "survival" not in supported
+
+
+def test_instructions_state_the_two_step_scope_rule():
+    text = mcp_server._instructions("file")
+    assert "within the supported scope listed by list_presets, XSTARS must compute it" in text
+    assert "first say that XSTARS does not support it" in text
+    assert "labeled as not an XSTARS calculation" in text
+    assert "Do not compute those P values yourself" in text
+
+
+def test_option_help_covers_paired_comparisons_and_posthoc():
+    stats = ok("list_presets")["settings"]["statistics"]
+    paired = stats["paired"]
+    comparisons = stats["comparisons"]
+    posthoc = stats["posthoc"]
+    assert "same subject, batch or experiment day" in paired
+    assert "preset_wb_matched" in paired
+    assert "instead of paired" in paired
+    assert "auto" in comparisons and "vs_control" in comparisons and "all_pairs" in comparisons
+    assert "no uncorrected option" in comparisons
+    assert "omnibus test with 3 or more groups" in posthoc
+    assert "Dunnett" in posthoc and "Tukey" in posthoc
+    assert "Dunnett T3" in posthoc and "Games-Howell" in posthoc
+    assert "Dunn" in posthoc and "Holm" in posthoc
+    assert "k-1" in posthoc
+    assert "not for every pair" in posthoc
+
+
+def test_instructions_freeze_c_arm_statistical_rules():
+    text = mcp_server._instructions("both")
+    assert "Leave stats_method and posthoc on auto" in text
+    assert "paired is true only when the same subject, batch or experiment day" in text
+    assert "comparisons chooses which pairs are tested" in text
+    assert "posthoc is the correction used after an omnibus test" in text
+    assert "Control-only comparisons are corrected for those k-1 comparisons" in text
+    assert "copy analysis_id and fingerprint from that XSTARS result" in text
+    assert "must not carry an XSTARS analysis_id" in text
+    assert "fingerprint plus the original table is the check across processes" in text
+
+
+def _p_values_from_saved(analysis_id: str) -> list[float]:
+    """P values stored for *analysis_id* while this server process is running."""
+    record = mcp_server._recall(analysis_id)
+    values: list[float] = []
+    for analysis in record["result"].analyses:
+        stats = analysis.stats
+        if stats.omnibus_p is not None:
+            values.append(float(stats.omnibus_p))
+        values.extend(float(pair.p_value) for pair in stats.pairs if pair.p_value is not None)
+        grouped = getattr(stats, "grouped", None)
+        if grouped is None:
+            continue
+        for row in grouped.effects:
+            if row.p is not None:
+                values.append(float(row.p))
+        if grouped.residual is not None and grouped.residual.p is not None:
+            values.append(float(grouped.residual.p))
+        for item in grouped.within:
+            values.extend(float(pair.p_value) for pair in item.pairs if pair.p_value is not None)
+        values.extend(float(pair.p_value) for pair in grouped.between if pair.p_value is not None)
+    return values
+
+
+def _answer_p_values_match(answer_p_values: list[float], saved_p_values: list[float]) -> bool:
+    return all(
+        any(answer == pytest.approx(saved) for saved in saved_p_values)
+        for answer in answer_p_values
+    )
+
+
+def test_saved_result_p_values_can_be_matched_by_analysis_id():
+    case = CASES["generic_three_groups"]
+    data = ok("analyze", {"table": case["table"], "figure": False})
+    assert data["analysis_id"]
+    assert data["fingerprint"] == case["fingerprint"]
+    assert data["fingerprint"] == api.fingerprint(case["table"])
+
+    saved = _p_values_from_saved(data["analysis_id"])
+    reported = [pair["p_value"] for pair in data["analyses"][0]["comparisons"]]
+    if data["analyses"][0]["omnibus"] is not None:
+        reported.append(data["analyses"][0]["omnibus"]["p_value"])
+    assert reported
+    assert _answer_p_values_match(reported, saved)
+    assert not _answer_p_values_match([0.123456789], saved)
+
+    grouped = CASES["grouped_two_way"]
+    grouped_data = ok("analyze", {"table": grouped["table"], "settings": grouped["options"],
+                                  "figure": False})
+    grouped_saved = _p_values_from_saved(grouped_data["analysis_id"])
+    grouped_reported = [row["p_value"] for row in grouped_data["analyses"][0]["grouped"]["anova"]
+                        if row["p_value"] is not None]
+    assert grouped_reported
+    assert _answer_p_values_match(grouped_reported, grouped_saved)
+    assert grouped_data["fingerprint"] == api.fingerprint(grouped["table"])
