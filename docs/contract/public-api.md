@@ -63,6 +63,11 @@ api.save_figure(result.figure, "viability.pdf")
   the first group) and a CCK-8 blank from Blank-like names. For LDH the
   spontaneous release (Spontaneous, Low, 自发…), the maximum release (Max,
   Lysis, 最大…) and the blank are guessed the same way.
+- CCK-8 and LDH: a Blank or background column needs at least 1 valid value.
+  Compared treatment groups, controls, and LDH spontaneous and maximum
+  release columns still need at least 3. Other presets still need at least
+  3 values in every column. Tables that already succeeded keep the same
+  numbers.
 
 Option names promised in 1.x:
 

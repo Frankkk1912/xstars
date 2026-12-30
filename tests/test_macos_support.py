@@ -967,6 +967,7 @@ def test_darwin_labeled_invalidation_failure_uses_fresh_identity(tmp_path):
         patch("xstars.main.StatsEngine", return_value=analyzer),
         patch("xstars.main.PlotEngine", return_value=plotter),
         patch("xstars.main.DataHandler.validate"),
+        patch("xstars.application.analysis.validate_dialog_frame"),
     ):
         main._run_wb_labeled(
             book,
@@ -1027,6 +1028,7 @@ def test_windows_labeled_generation_keeps_fixed_name_and_update(
         patch("xstars.main.StatsEngine", return_value=analyzer),
         patch("xstars.main.PlotEngine", return_value=plotter),
         patch("xstars.main.DataHandler.validate"),
+        patch("xstars.application.analysis.validate_dialog_frame"),
         patch("xstars.main._register_artifact_best_effort"),
     ):
         runner(
@@ -1121,6 +1123,8 @@ def _exercise_generation_entry(tmp_path, entry, *, fail_artifact_writes=False):
         stack.enter_context(patch("xstars.main.StatsEngine", return_value=analyzer))
         stack.enter_context(patch("xstars.main.PlotEngine", return_value=plotter))
         stack.enter_context(patch("xstars.main.DataHandler.validate"))
+        stack.enter_context(patch("xstars.application.analysis.validate_dialog_frame"))
+        stack.enter_context(patch("xstars.application.analysis.validate_analysis_frame"))
         write_data = stack.enter_context(
             patch(
                 "xstars.main._write_transformed_data",
@@ -1333,6 +1337,8 @@ def test_full_preset_registration_failure_preserves_outputs_picture_and_status(
             side_effect=lambda _df, cfg: (frame, None, cfg),
         ),
         patch("xstars.main.DataHandler.validate"),
+        patch("xstars.application.analysis.validate_dialog_frame"),
+        patch("xstars.application.analysis.validate_analysis_frame"),
         patch("xstars.application.analysis.StatsEngine", return_value=analyzer),
         patch("xstars.main.PlotEngine", return_value=plotter),
         patch("xstars.artifacts._atomic_write_json", side_effect=fail_payload_write),
