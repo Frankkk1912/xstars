@@ -35,7 +35,13 @@ XLUMEN 0.5 already does.
 | --- | --- |
 | `generator`, `xstars_version` | `"XSTARS 1.7.0"`, `"1.7.0"` |
 | `analysis_version` | the analysis rules the numbers follow |
-| `preset` | `none`, `wb`, `qpcr`, `cck8`, `elisa`; from 1.8 `ldh`, `luciferase`, `migration` |
+| `preset` | `none`, `wb`, `qpcr`, `cck8`, `elisa`; from 1.8 `ldh`, `luciferase`, `migration`; `superplot` |
+| `n_unit` | SuperPlot: `biological` |
+| `tech_aggregate` | SuperPlot: `mean` or `median` |
+| `superplot_test` | SuperPlot: `means` (average then the existing tests) or `nested` |
+| `table_layout` | SuperPlot: `wide` or `long` |
+| `group_column`, `bio_column`, `tech_column`, `value_column` | SuperPlot column names when known |
+| `paired_by` | SuperPlot paired analyses: `bio` |
 | `data_sha256`, `fingerprint_rule` | the fingerprint and `xstars-fp-1` (when known) |
 | `source_workbook`, `source_sheet`, `source_range` | where the table was selected: workbook file name, sheet, A1 range (each only when known) |
 | `test` | what ran, e.g. `One-way ANOVA + Dunnett` |

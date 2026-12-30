@@ -64,7 +64,7 @@ from .config import (
 )
 from .methods_text import methods_paragraph, significance_legend
 
-Preset = Literal["none", "wb", "qpcr", "cck8", "elisa", "ldh", "luciferase", "migration"]
+Preset = Literal["none", "wb", "qpcr", "cck8", "elisa", "ldh", "luciferase", "migration", "superplot"]
 Cell = str | float | int | bool | None
 Table = list[list[Cell]] | str
 
@@ -91,6 +91,9 @@ PRESET_OPTIONS = (
     "preset_dose_figure", "preset_fit_ic50", "preset_elisa_fit_method", "preset_wb_matched",
     "preset_wb_normalize",
     "preset_max_group", "preset_count_readout",
+    "preset_aggregate_by_sample",
+    "preset_tech_aggregate", "preset_superplot_test", "preset_superplot_bars",
+    "preset_group_column", "preset_bio_column", "preset_tech_column", "preset_value_column",
 )
 # Recorded by the server from the file it reads; an agent does not set them.
 SOURCE_OPTIONS = ("source_workbook", "source_sheet", "source_range")
@@ -715,6 +718,21 @@ _PRESETS = {
         "example": [["Control", "siRNA-1", "siRNA-2"], [182, 96, 104], [175, 88, 115],
                     [193, 101, 98]],
     },
+    "superplot": {
+        "name": "IF / IHC SuperPlot",
+        "table": "Wide (official): row 1 group names, row 2 biological replicate IDs, "
+                 "later rows technical measurements. Long: Group, Bio, optional Tech, Value "
+                 "(or 组, 生物学重复, 技术重复, 数值). Technical measurements are averaged "
+                 "per biological replicate; n is biological replicates. Each group needs at "
+                 "least 3 biological replicates. Long tables are read "
+                 "as they are and are not rewritten. preset_superplot_test 'means' (default) "
+                 "or 'nested'. Missing or very unequal technical n adds a warning to choose "
+                 "Nested; the test is not switched automatically.",
+        "example": [["Control", "Control", "Control", "Drug", "Drug", "Drug"],
+                    ["C1", "C2", "C3", "D1", "D2", "D3"],
+                    [12.1, 13.0, 11.4, 8.4, 8.8, 7.9],
+                    [11.8, 12.7, 11.6, 8.1, 8.5, 8.2]],
+    },
     "elisa": {
         "name": "ELISA (standard curve)",
         "table": "Sample OD values per group, plus `standards`: concentrations as the header row "
@@ -755,6 +773,14 @@ _OPTION_HELP: dict[str, Any] = {
     "preset_blank_group": "CCK-8 and LDH: blank column; guessed from Blank-like names when empty",
     "preset_max_group": "LDH: maximum release column; guessed from Max/Lysis-like names when empty",
     "preset_count_readout": _choices(CountReadout),
+    "preset_aggregate_by_sample": "migration: true averages fields that share a sample ID, then tests; default false keeps one n per row",
+    "preset_tech_aggregate": ["mean", "median"],
+    "preset_superplot_test": ["means", "nested"],
+    "preset_superplot_bars": "true (default): draw group mean bars behind the SuperPlot points; false: points and error bars only",
+    "preset_group_column": "SuperPlot long table: group column name; empty uses Group / 组",
+    "preset_bio_column": "SuperPlot long table: biological replicate column; empty uses Bio / 生物学重复",
+    "preset_tech_column": "SuperPlot long table: optional technical replicate column",
+    "preset_value_column": "SuperPlot long table: value column; empty uses Value / 数值",
     "preset_readout": _choices(ViabilityReadout),
     "preset_dose_figure": _choices(DoseFigure),
     "preset_fit_ic50": "CCK-8: report IC50 (in `dose_response`; needs doses as column headers)",

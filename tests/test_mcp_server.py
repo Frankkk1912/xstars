@@ -90,7 +90,7 @@ def test_analyze_matches_the_contract_cases(name):
             assert pair["p_value"] == pytest.approx(want["p"], rel=tolerance)
             assert pair["significance"] == want["stars"]
         assert got["methods_text"].startswith(("Data are", "Band", "p-AKT", "IL6", "Absorbance",
-                                               "Concentrations"))
+                                               "Concentrations", "Technical", "Counts"))
         if "letters" in expected:
             assert got["letters"] == expected["letters"]
         if "grouped" in expected:

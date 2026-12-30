@@ -369,6 +369,9 @@ class PlotEngine:
             return self._dose_response_figure(df_wide)
         if cfg.grouped_chart:
             return self._grouped_figure(df_wide, stats_result)
+        table = getattr(cfg, "superplot_data", None) or df_wide.attrs.get("superplot")
+        if table is not None:
+            return self._superplot_figure(df_wide, stats_result, table)
         if self.look.sized_plot:
             return self._sized_figure(df_wide, stats_result)
 
@@ -504,6 +507,117 @@ class PlotEngine:
 
         if cfg.show_points:
             self._strip_points(ax, long_df, groups)
+
+    def _superplot_figure(
+        self,
+        df_wide: pd.DataFrame,
+        stats_result: StatsResult | None,
+        table: Any,
+    ) -> Figure:
+        """SuperPlot: small technical points, large biological-replicate means."""
+        cfg = self.config
+        with style_for(cfg):
+            fig, ax = new_figure(self._resolve_figsize())
+            self._superplot(ax, df_wide, table)
+            ax.set_xlabel(cfg.x_label)
+            ax.set_ylabel(cfg.y_label)
+            if cfg.title:
+                ax.set_title(cfg.title)
+            ax.yaxis.set_major_locator(MaxNLocator(nbins=5, integer=False))
+            long_df = self._superplot_long(table)
+            self._layout_with_brackets(fig, ax, long_df, stats_result)
+        return fig
+
+    def _superplot_long(self, table: Any) -> pd.DataFrame:
+        rows = []
+        for group in table.groups:
+            for item in table.replicates[group]:
+                for value in item.values:
+                    rows.append({"Group": group, "Value": value})
+                rows.append({"Group": group, "Value": item.aggregate(
+                    self.config.preset_tech_aggregate
+                )})
+        return pd.DataFrame(rows)
+
+    def _superplot(self, ax: Axes, df_wide: pd.DataFrame, table: Any) -> None:
+        cfg, look = self.config, self.look
+        groups = list(table.groups)
+        rng = np.random.default_rng(42)
+        markers = ("o", "s", "^", "D", "v", "P", "X", "*")
+        bio_palette = list(cfg.palette) or ["#3A6FB0"]
+        # Same biological replicate ID keeps colour and shape across groups.
+        bio_ids: list[str] = []
+        for group in groups:
+            for item in table.replicates[group]:
+                if item.bio_id not in bio_ids:
+                    bio_ids.append(item.bio_id)
+        style = {
+            bio: (bio_palette[i % len(bio_palette)], markers[i % len(markers)])
+            for i, bio in enumerate(bio_ids)
+        }
+        x_positions = np.arange(len(groups), dtype=float)
+        means = [float(df_wide[g].mean()) for g in groups]
+        errors = [self._error_value(cast(pd.Series, df_wide[g]).dropna()) for g in groups]
+        if cfg.preset_superplot_bars:
+            ax.bar(
+                x_positions,
+                means,
+                color=cfg.palette[: len(groups)],
+                edgecolor=look.edge_color,
+                linewidth=look.edge_width,
+                alpha=look.fill_alpha,
+                zorder=1,
+            )
+        ax.errorbar(
+            x_positions,
+            means,
+            yerr=errors,
+            fmt="none",
+            ecolor=look.bar_error_color if cfg.preset_superplot_bars else look.error_color,
+            elinewidth=look.error_width,
+            capsize=look.cap_size,
+            capthick=look.error_width,
+            zorder=4,
+        )
+        small = max(cfg.point_size * 0.55, 2.0)
+        large = cfg.point_size * 1.7
+        for gi, group in enumerate(groups):
+            items = table.replicates[group]
+            n_bio = len(items)
+            span = 0.28 if n_bio > 1 else 0.0
+            offsets = (
+                np.linspace(-span, span, n_bio) if n_bio > 1 else np.array([0.0])
+            )
+            for item, offset in zip(items, offsets):
+                color, marker = style[item.bio_id]
+                x0 = gi + float(offset)
+                values = np.asarray(item.values, dtype=float)
+                jitter = rng.uniform(-0.04, 0.04, size=len(values))
+                if cfg.show_points:
+                    ax.scatter(
+                        np.full(len(values), x0) + jitter,
+                        values,
+                        s=small ** 2,
+                        c=color,
+                        marker=marker,
+                        alpha=cfg.point_alpha,
+                        linewidths=0.4,
+                        edgecolors=color,
+                        zorder=5,
+                    )
+                    ax.scatter(
+                        [x0],
+                        [item.aggregate(cfg.preset_tech_aggregate)],
+                        s=large ** 2,
+                        c=color,
+                        marker=marker,
+                        alpha=0.95,
+                        linewidths=0.8,
+                        edgecolors=look.edge_color,
+                        zorder=6,
+                    )
+        ax.set_xticks(x_positions)
+        ax.set_xticklabels(groups)
 
     def _strip_points(self, ax: Axes, long_df: pd.DataFrame, groups: list[str]) -> None:
         cfg = self.config

@@ -60,6 +60,7 @@ def test_the_dropdown_lists_the_new_presets_after_elisa():
     labels = list(PRESET_LABELS.values())
     assert labels[labels.index("ELISA") + 1:] == [
         "LDH Cytotoxicity", "Dual Luciferase", "Migration / Invasion / Colony",
+        "IF / IHC SuperPlot",
     ]
     assert set(PRESET_LABELS) == set(ExperimentPreset)
 
