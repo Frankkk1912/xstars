@@ -6,7 +6,7 @@ from dataclasses import replace
 from importlib import import_module
 from typing import Any
 
-from .config import PrismConfig
+from .config import ExperimentPreset, PrismConfig
 from .survival import COX_UNSUPPORTED, read_survival_table
 
 ttkb: Any
@@ -189,6 +189,7 @@ class SurvivalDialog:
         pairwise = _PAIRWISE_LABELS.get(self.pairwise_var.get(), "holm")
         return replace(
             self.config,
+            experiment_preset=ExperimentPreset.NONE,
             survival_test=test,
             survival_event_code=event_code,
             survival_censor_code=censor_code,

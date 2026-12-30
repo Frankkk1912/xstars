@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -15,7 +16,7 @@ from xstars.application.contracts import (
     SelectionPayload,
 )
 from xstars.artifacts import ArtifactIdentity, RendererKind, build_payload, rebuild_figure
-from xstars.config import ANALYSIS_VERSION, PrismConfig
+from xstars.config import ANALYSIS_VERSION, ExperimentPreset, PrismConfig, ViabilityReadout
 from xstars.survival import COX_UNSUPPORTED, rebuild_survival_figure, run_survival
 from xstars.survival_dialog import describe_survival_table
 
@@ -58,6 +59,41 @@ def test_writeback_plan_from_a_survival_selection():
     assert result.writeback_plan.images
     titles = [table.values[0][0] for table in result.writeback_plan.tables if table.values]
     assert "Survival subjects" in titles
+    assert result.stats_result.p_value == pytest.approx(
+        analyze_survival(TWO_GROUP, plot=False).stats.p_value
+    )
+
+
+def _writeback_titles_and_stats_header(result):
+    titles = [table.values[0][0] for table in result.writeback_plan.tables if table.values]
+    stats_header = next(
+        table.values[0]
+        for table in result.writeback_plan.tables
+        if table.values and table.values[0] and "p-value" in str(table.values[0]).lower()
+    )
+    return titles, stats_header
+
+
+@pytest.mark.parametrize(
+    "preset",
+    [ExperimentPreset.QPCR, ExperimentPreset.CCK8, ExperimentPreset.SUPERPLOT],
+)
+def test_survival_writeback_does_not_inherit_the_previous_preset(preset):
+    config = replace(
+        PrismConfig(),
+        experiment_preset=preset,
+        preset_control_group="Control",
+        preset_blank_group="Blank",
+        preset_readout=ViabilityReadout.VIABILITY,
+    )
+    result = analyze_survival_rows(TWO_GROUP, config, output_start_cell="A16")
+    titles, stats_header = _writeback_titles_and_stats_header(result)
+    assert result.render_config.experiment_preset is ExperimentPreset.NONE
+    assert "Survival subjects" in titles
+    assert all("2^-ΔΔCt" not in str(title) for title in titles)
+    assert all("Viability" not in str(title) for title in titles)
+    assert "p-value" in stats_header
+    assert "p-value(−ΔΔCt)" not in stats_header
     assert result.stats_result.p_value == pytest.approx(
         analyze_survival(TWO_GROUP, plot=False).stats.p_value
     )

@@ -1348,6 +1348,9 @@ def analyze_survival_rows(
     """Kaplan–Meier of a long or Prism survival table, with a writeback plan."""
     from ..survival import run_survival
 
+    # Survival is not an ExperimentPreset. A saved preset from the previous
+    # analysis must not rename the subject table or the statistics columns.
+    config = replace(config, experiment_preset=ExperimentPreset.NONE)
     config = with_fingerprint(config, rows)
     parsed, stats_result, figure, config = run_survival(rows, config, plot=plot)
     result = AnalysisResult(
