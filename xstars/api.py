@@ -46,6 +46,7 @@ __all__ = [
     "VerifyError",
     "VerifyResult",
     "analyze",
+    "analyze_survival",
     "find_source",
     "fingerprint",
     "loading_table",
@@ -272,6 +273,37 @@ def _resolve_settings(
     return config, labels, frame
 
 
+def analyze_survival(
+    table: Any,
+    *,
+    settings: PrismConfig | Mapping[str, Any] | None = None,
+    plot: bool = True,
+    **options: Any,
+) -> Result:
+    """Kaplan–Meier survival analysis of a long table or a Prism survival table.
+
+    *table* is a long table with Time, Event and Group columns (the MCP
+    format), or a Prism survival wide table (elapsed time in the first
+    column, one group column per treatment). Default coding is 1 = event,
+    0 = censored. The default comparison is the log-rank test.
+
+    Multivariable Cox regression is not supported. Excel / WPS ribbon entry
+    and MCP ``list_presets`` are a follow-up; this function is the core.
+    """
+    from .survival import run_survival
+
+    rows = table_rows(table)
+    config = make_settings(settings, **options)
+    data_sha256 = _table_fingerprint(rows)
+    if data_sha256 and not config.data_sha256:
+        config = replace(config, data_sha256=data_sha256)
+    parsed, stats_result, figure, config = run_survival(rows, config, plot=plot)
+    result = Result(preset="survival", fingerprint=data_sha256, analyses=[
+        Analysis("", parsed.frame(), stats_result, config, figure),
+    ])
+    return result
+
+
 def analyze(
     table: Any,
     preset: str | ExperimentPreset = "none",
@@ -291,6 +323,7 @@ def analyze(
     *preset* is ``"none"``, ``"wb"``, ``"qpcr"``, ``"cck8"``, ``"elisa"``,
     ``"ldh"``, ``"luciferase"`` or ``"migration"`` (the last three from 1.8),
     or ``"superplot"`` (nested IF/IHC tables: n is biological replicates).
+    ``"survival"`` runs Kaplan–Meier analysis; see ``analyze_survival``.
     ELISA also needs *standards*: the standard table, concentrations as the
     header row and OD values below.
 
@@ -303,6 +336,8 @@ def analyze(
     """
     from .application import analysis as engine
 
+    if str(preset or "").strip().lower().replace("-", "").replace("_", "") == "survival":
+        return analyze_survival(table, settings=settings, plot=plot, **options)
     rows = table_rows(table)
     kind = _preset(preset)
     config = make_settings(settings, **options)

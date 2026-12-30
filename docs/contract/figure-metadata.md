@@ -52,6 +52,7 @@ XLUMEN 0.5 already does.
 | `wb_matched` | `true` when each row was tested as one experiment, on the log of the ratios (from 1.8); absent otherwise |
 | `layout`, `grouped_stats`, `cluster_factor` | grouped charts only (from 1.8): `grouped`; `two_way` (two-way ANOVA) or `per_cluster` (each cluster on its own); the name of the label column |
 | `figure`, `fit` | standard-curve figures only: `standard_curve` and the fit model |
+| `survival_test`, `censor_code`, `time_unit` | survival figures: `logrank` or `gehan_breslow_wilcoxon`; event/censor coding; time unit when given |
 
 Fields may be added in 1.x; none is removed or renamed.
 
