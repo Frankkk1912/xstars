@@ -246,6 +246,7 @@ def test_figure_settings_round_trip_with_the_new_fields():
     ("run_ldh", ExperimentPreset.LDH),
     ("run_luciferase", ExperimentPreset.LUCIFERASE),
     ("run_migration", ExperimentPreset.MIGRATION),
+    ("run_superplot", ExperimentPreset.SUPERPLOT),
 ])
 def test_wps_worker_preselects_the_preset(command, preset):
     from xstars.application.contracts import Command, SelectionPayload

@@ -135,6 +135,10 @@ def analysis_provenance(config: Any, stats_result: Any = None) -> dict[str, Any]
             unit = str(getattr(config, "survival_time_unit", "") or "")
             if unit:
                 info["time_unit"] = unit
+    table = getattr(config, "superplot_data", None)
+    if table is not None:
+        from .superplot import provenance_fields
+        info.update(provenance_fields(table, config))
     return info
 
 

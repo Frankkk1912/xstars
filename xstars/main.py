@@ -679,6 +679,17 @@ def run_migration() -> None:
         _show_error(book, traceback.format_exc(), is_unexpected=True)
 
 
+def run_superplot() -> None:
+    """IF / IHC SuperPlot: n is biological replicates."""
+    book = xw.Book.caller()
+    try:
+        _run_preset_impl(book, ExperimentPreset.SUPERPLOT)
+    except _USER_ERRORS as exc:
+        _show_error(book, str(exc))
+    except Exception:
+        _show_error(book, traceback.format_exc(), is_unexpected=True)
+
+
 def run_elisa() -> None:
     """ELISA preset: standard curve → back-calculate → stats → plot."""
     book = xw.Book.caller()
@@ -902,6 +913,115 @@ def _frame_fingerprint(raw: pd.DataFrame) -> str:
         return ""
 
 
+def _looks_like_superplot_rows(rows: list[list[Any]], config: PrismConfig) -> bool:
+    from .superplot import looks_like_superplot_selection
+
+    try:
+        return looks_like_superplot_selection(rows, config)
+    except ValueError:
+        return False
+
+
+def _superplot_summary(handler: DataHandler, sel, raw: pd.DataFrame,
+                       rows: list[list[Any]], config: PrismConfig) -> SelectionSummary:
+    from .superplot import dialog_preview
+
+    handler.data_sha256 = _frame_fingerprint(raw)
+    handler._selection_ref = sel
+    handler.used_superplot_summary = True
+    groups, sizes, nested, layout, _parsed = dialog_preview(rows, config)
+    # Keep a placeholder only for the settings payload shape. After OK, a
+    # non-SuperPlot preset rebuilds the real selection from raw_rows.
+    frame = pd.DataFrame({group: [0.0] for group in groups})
+    payload = (None, frame, sel.sheet, sel, handler.data_sha256)
+    names = [str(cell).strip() if cell is not None else "" for cell in rows[0]]
+    return SelectionSummary(
+        groups,
+        sizes,
+        f"{sel.sheet.name}!{sel.address}",
+        False,
+        payload,
+        raw_rows=rows,
+        nested_suggested=nested,
+        column_names=names,
+        table_layout=layout,
+    )
+
+
+def _standard_from_rows(handler: DataHandler, rows: list[list[Any]], sel):
+    """Read *rows* as the ordinary wide or labeled table."""
+    raw = pd.DataFrame([list(row) for row in rows[1:]], columns=list(rows[0]))
+    if sel is None:
+        handler.data_sha256 = _frame_fingerprint(raw)
+        raw.columns = [str(c).strip() for c in raw.columns]
+        if _has_label_column(raw):
+            label_col = raw.columns[0]
+            labels = raw[label_col].astype(str).str.strip()
+            values = raw.drop(columns=[label_col])
+            for col in values.columns:
+                values[col] = pd.to_numeric(values[col], errors="coerce")
+            valid = ~values.isna().all(axis=1)
+            return labels.loc[valid].reset_index(drop=True), values.loc[valid].reset_index(drop=True)
+        return None, handler.clean(raw)
+    return _read_selection_auto(handler, None, selection=sel, raw=raw)
+
+
+def _run_superplot_analysis(
+    book: Any, sheet, handler: DataHandler, sel, config: PrismConfig, *,
+    include_processed_data: bool,
+) -> None:
+    from .superplot import convert_long_table, looks_like_long_superplot
+
+    rows = getattr(handler, "raw_rows", None)
+    if not rows:
+        raise ValueError("Select the SuperPlot table with its header row.")
+    start_row = _selection_output_row(sel, len(rows) - 1)
+    if getattr(handler, "convert_long_table", False) and looks_like_long_superplot(rows, config):
+        wide = convert_long_table(rows, config)
+        sheet.range((start_row, sel.column)).value = [["Wide Data"]]
+        sheet.range((start_row + 1, sel.column)).value = wide
+        start_row = start_row + 1 + len(wide) + 1
+    result = _application_analysis.analyze_superplot(rows, config)
+    config = result.render_config
+    _application_analysis.build_analysis_writeback_plan(
+        result,
+        start_row=start_row,
+        start_column=sel.column,
+        image_name=_next_plot_name(sheet, book=book),
+        include_processed_data=include_processed_data,
+    )
+    inserted_pictures = _execute_analysis_writeback(book, sheet, result)
+    _register_writeback_artifacts(book, sheet, result, inserted_pictures, config)
+
+
+def _run_quick_superplot(book: Any, sheet, sel, raw_frames: dict[int, pd.DataFrame]) -> None:
+    from .superplot import parse_table
+
+    handler = DataHandler()
+    raw = raw_frames.pop(id(sel), None)
+    if raw is None:
+        raw = cast(pd.DataFrame, sel.options(pd.DataFrame, header=1, index=False).value)
+    rows = _table_cells(raw)
+    handler.raw_rows = rows
+    handler.convert_long_table = False  # Quick Run never rewrites the sheet
+    handler.data_sha256 = _frame_fingerprint(raw)
+    handler._selection_ref = sel
+    from .last_run import load_last_run
+
+    last = load_last_run()
+    table = parse_table(rows, last.config if last is not None else PrismConfig())
+    config, repeated = quick_run_config(table.groups, None)
+    config.data_sha256 = handler.data_sha256
+    _set_source(config, sel)
+    handler.config = config
+    _run_superplot_analysis(
+        book, sheet, handler, sel, config, include_processed_data=True,
+    )
+    book.app.status_bar = quick_status(
+        f"XSTARS: SuperPlot — {len(table.groups)} group(s)", repeated
+    )
+
+
 def _table_cells(raw: pd.DataFrame) -> list[list[Any]]:
     """A selection read with its header row as rows of cells (blanks → None)."""
     from .tools.reshape import is_blank
@@ -1028,8 +1148,20 @@ def _analysis_settings(book: Any, preset_type: ExperimentPreset | None = None):
     raw_frames: dict[int, pd.DataFrame] = {}
 
     def read_summary(sel):
-        labels, frame = _read_selection_auto(handler, book, selection=sel,
-                                             raw=raw_frames.pop(id(sel), None))
+        raw = raw_frames.pop(id(sel), None)
+        if raw is None:
+            raw = cast(pd.DataFrame, sel.options(pd.DataFrame, header=1, index=False).value)
+        rows = _table_cells(raw)
+        handler.raw_rows = rows
+        handler.raw_frame = raw
+        handler.used_superplot_summary = False
+        use_superplot = (
+            preset_type is ExperimentPreset.SUPERPLOT
+            or _looks_like_superplot_rows(rows, base_config)
+        )
+        if use_superplot:
+            return _superplot_summary(handler, sel, raw, rows, base_config)
+        labels, frame = _read_selection_auto(handler, book, selection=sel, raw=raw)
         handler.validate(frame)
         # What the run reads; a grouped chart takes its cluster names from a
         # first column of numbers itself (see ``_run_labeled``).
@@ -1041,7 +1173,10 @@ def _analysis_settings(book: Any, preset_type: ExperimentPreset | None = None):
                                     f"{sel.sheet.name}!{sel.address}",
                                     has_label_column, payload,
                                     row_labels=[] if names is None else list(names),
-                                    looks_ordinal=frame_looks_ordinal(values))
+                                    looks_ordinal=frame_looks_ordinal(values),
+                                    raw_rows=rows,
+                                    column_names=[str(cell).strip() if cell is not None else ""
+                                                  for cell in rows[0]])
 
         shown = view(labels, frame, labels is not None)
         if labels is None:
@@ -1059,7 +1194,7 @@ def _analysis_settings(book: Any, preset_type: ExperimentPreset | None = None):
         if not base_config.preset_control_group and groups:
             base_config.preset_control_group = _application_analysis.guess_preset_control(
                 base_config.experiment_preset, groups)
-        if initial.has_label_column:
+        if initial.has_label_column and preset_type is not ExperimentPreset.SUPERPLOT:
             if preset_type is None:
                 base_config.experiment_preset = ExperimentPreset.WB
             if base_config.experiment_preset in (ExperimentPreset.WB, ExperimentPreset.QPCR):
@@ -1085,13 +1220,33 @@ def _analysis_settings(book: Any, preset_type: ExperimentPreset | None = None):
         request_selection=provider, row_labels=initial.row_labels if initial else None,
         looks_ordinal=initial.looks_ordinal if initial else False,
         numeric_clusters=initial.numeric_clusters if initial else None,
+        raw_rows=initial.raw_rows if initial else None,
+        nested_suggested=initial.nested_suggested if initial else False,
+        column_names=initial.column_names if initial else None,
+        table_layout=initial.table_layout if initial else "",
     )
     dialog.selected_payload = initial.payload if initial else None
+    if initial is not None and initial.raw_rows is not None:
+        dialog.raw_rows = [list(row) for row in initial.raw_rows]
     config = dialog.show()
     if config is None or dialog.selected_payload is None:
         return None
     labels, frame, sheet, sel, data_sha256 = dialog.selected_payload
     handler._selection_ref = sel
+    handler.raw_rows = getattr(dialog, "raw_rows", None) or getattr(handler, "raw_rows", None)
+    handler.convert_long_table = bool(getattr(dialog, "convert_long_table", False))
+    if (
+        config.experiment_preset is not ExperimentPreset.SUPERPLOT
+        and getattr(handler, "used_superplot_summary", False)
+    ):
+        raw_frame = getattr(handler, "raw_frame", None)
+        if raw_frame is not None:
+            labels, frame = _read_selection_auto(
+                handler, None, selection=sel, raw=raw_frame.copy()
+            )
+        elif handler.raw_rows:
+            labels, frame = _standard_from_rows(handler, handler.raw_rows, sel)
+        handler.validate(frame)
     config.data_sha256 = data_sha256
     _set_source(config, sel)
     return config, handler, labels, frame, sheet, sel
@@ -1103,6 +1258,10 @@ def _run_preset_impl(book: Any, preset_type: ExperimentPreset) -> None:
     if chosen is None:
         return
     config, handler, wb_labels, df_wide, sheet, sel = chosen
+
+    if config.experiment_preset is ExperimentPreset.SUPERPLOT:
+        _run_superplot_analysis(book, sheet, handler, sel, config, include_processed_data=True)
+        return
 
     if _run_labeled(book, sheet, handler, wb_labels, df_wide, config):
         return
@@ -1403,6 +1562,10 @@ def _run_impl(book: Any) -> None:
         return
     config, handler, wb_labels, df_wide, sheet, sel = chosen
 
+    if config.experiment_preset is ExperimentPreset.SUPERPLOT:
+        _run_superplot_analysis(book, sheet, handler, sel, config, include_processed_data=False)
+        return
+
     if _run_labeled(book, sheet, handler, wb_labels, df_wide, config):
         return
 
@@ -1429,6 +1592,13 @@ def _run_quick_impl(book: Any) -> None:
     if sel is None:
         return
     sheet = sel.sheet
+
+    from .last_run import load_last_run
+
+    last = load_last_run()
+    if last is not None and last.config.experiment_preset is ExperimentPreset.SUPERPLOT:
+        _run_quick_superplot(book, sheet, sel, raw_frames)
+        return
 
     handler = DataHandler()
     labels, df_wide = _read_selection_auto(handler, book, selection=sel,
@@ -2180,7 +2350,7 @@ def run_figure_setting(command: str) -> None:
         return
     # The More presets menu (1.8) runs through the same callback.
     presets = {"run_ldh": run_ldh, "run_luciferase": run_luciferase,
-               "run_migration": run_migration}
+               "run_migration": run_migration, "run_superplot": run_superplot}
     if command in presets:
         presets[command]()
         return

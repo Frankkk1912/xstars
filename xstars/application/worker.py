@@ -62,6 +62,7 @@ from .contracts import (
     ErrorCode,
     SelectionPayload,
     StandardCurveOptions,
+    TableWriteback,
     TransformOptions,
     WritebackPlan,
     cell_to_a1,
@@ -270,6 +271,23 @@ def _dialog_config(
     from ..ui_dialog import SelectionSummary, SettingsDialog  # GUI stays worker-only.
 
     def summary(payload):
+        from ..superplot import dialog_preview, looks_like_superplot_selection
+
+        rows = [list(row) for row in payload.values]
+        names = [str(cell).strip() if cell is not None else "" for cell in rows[0]]
+        use_superplot = (
+            base_config.experiment_preset is ExperimentPreset.SUPERPLOT
+            or looks_like_superplot_selection(rows, base_config)
+        )
+        if use_superplot:
+            groups, sizes, nested, layout, _parsed = dialog_preview(rows, base_config)
+            return SelectionSummary(
+                groups, sizes,
+                f"{payload.sheet}!{payload.address}",
+                False, payload,
+                raw_rows=rows, nested_suggested=nested,
+                column_names=names, table_layout=layout,
+            )
         labels, frame = split_selection_labels(payload)
         DataHandler().validate(frame)
 
@@ -279,7 +297,8 @@ def _dialog_config(
                                     f"{payload.sheet}!{payload.address}",
                                     has_label_column, payload,
                                     row_labels=[] if names is None else list(names),
-                                    looks_ordinal=frame_looks_ordinal(values))
+                                    looks_ordinal=frame_looks_ordinal(values),
+                                    raw_rows=rows, column_names=names)
 
         shown = view(labels, frame, labels is not None)
         if labels is None:
@@ -310,12 +329,19 @@ def _dialog_config(
         row_labels=initial.row_labels if initial else None,
         looks_ordinal=initial.looks_ordinal if initial else False,
         numeric_clusters=initial.numeric_clusters if initial else None,
+        raw_rows=initial.raw_rows if initial else (
+            [list(row) for row in selection.values] if selection is not None else None
+        ),
+        nested_suggested=initial.nested_suggested if initial else False,
+        column_names=initial.column_names if initial else None,
+        table_layout=initial.table_layout if initial else "",
     )
     dialog.selected_payload = selection
     chosen = dialog.show()
     if chosen is None or dialog.selected_payload is None:
         raise WorkerCancelled("settings dialog cancelled")
     chosen.export_path = ""
+    chosen._convert_long_table = bool(getattr(dialog, "convert_long_table", False))
     return (chosen, dialog.selected_payload) if job_directory is not None else chosen
 
 
@@ -493,6 +519,7 @@ _SELECTION_COMMANDS = {
     Command.LDH,
     Command.LUCIFERASE,
     Command.MIGRATION,
+    Command.SUPERPLOT,
     Command.TRANSFORM_ONLY,
     Command.STANDARD_CURVE,
     Command.BCA,
@@ -507,6 +534,7 @@ _DIALOG_COMMANDS = {
     Command.LDH,
     Command.LUCIFERASE,
     Command.MIGRATION,
+    Command.SUPERPLOT,
 }
 _PRESET_COMMANDS = {
     Command.WB: ExperimentPreset.WB,
@@ -515,6 +543,7 @@ _PRESET_COMMANDS = {
     Command.LDH: ExperimentPreset.LDH,
     Command.LUCIFERASE: ExperimentPreset.LUCIFERASE,
     Command.MIGRATION: ExperimentPreset.MIGRATION,
+    Command.SUPERPLOT: ExperimentPreset.SUPERPLOT,
 }
 _SETTING_VALUES: dict[Command, tuple[str, Enum]] = {
     Command.BASE_THEME_CLASSIC: ("base_theme", BaseTheme.CLASSIC),
@@ -596,6 +625,8 @@ def _configure_preset(
     if preset is None:
         return
     config.experiment_preset = preset
+    if preset is ExperimentPreset.SUPERPLOT:
+        return
     labels, frame = split_selection_labels(selection)
     groups = DataHandler.group_names(frame)
     fill_preset_groups(config, groups)
@@ -849,10 +880,18 @@ def execute_request(
         selection = SelectionPayload.from_dict(selection_data)
         _configure_preset(command, selection, config)
         if command is Command.QUICK:
-            labels, frame = split_selection_labels(selection)
-            if labels is None and repeats_grouped_chart():
-                labels, frame = first_column_as_labels(frame)
-            config, quick_summary = quick_run_config(DataHandler.group_names(frame), labels)
+            from ..last_run import load_last_run
+            from ..superplot import parse_table
+
+            last = load_last_run()
+            if last is not None and last.config.experiment_preset is ExperimentPreset.SUPERPLOT:
+                table = parse_table(selection.values, last.config)
+                config, quick_summary = quick_run_config(table.groups, None)
+            else:
+                labels, frame = split_selection_labels(selection)
+                if labels is None and repeats_grouped_chart():
+                    labels, frame = first_column_as_labels(frame)
+                config, quick_summary = quick_run_config(DataHandler.group_names(frame), labels)
             config = _apply_config_overrides(config, request.get("config"))
     transform_options = TransformOptions()
     selected_fit = None
@@ -933,6 +972,22 @@ def execute_request(
         config.export_path = str(artifact_path)
         config.export_format = "png"
     output_start = _output_start_cell(selection)
+    convert_tables: list[TableWriteback] = []
+    if (
+        config.experiment_preset is ExperimentPreset.SUPERPLOT
+        and getattr(config, "_convert_long_table", False)
+        and command is not Command.QUICK
+    ):
+        from ..superplot import convert_long_table, looks_like_long_superplot
+
+        if looks_like_long_superplot(selection.values, config):
+            wide = convert_long_table(selection.values, config)
+            row, column = parse_cell(output_start)
+            convert_tables = [
+                TableWriteback(start_cell=output_start, values=[["Wide Data"]]),
+                TableWriteback(start_cell=cell_to_a1(row + 1, column), values=wide),
+            ]
+            output_start = cell_to_a1(row + 1 + len(wide) + 1, column)
     if command is Command.TRANSFORM_ONLY and transform_options.reshape is not None:
         reshaped = reshape_selection(
             selection, transform_options.reshape, output_start_cell=output_start
@@ -1001,6 +1056,8 @@ def execute_request(
             output_start_cell=output_start,
             include_processed_data=command in _PRESET_COMMANDS,
         )
+        if convert_tables:
+            result.writeback_plan.tables = convert_tables + list(result.writeback_plan.tables)
         if command is Command.QUICK:
             result.writeback_plan.status_message = quick_status(
                 result.writeback_plan.status_message, quick_summary

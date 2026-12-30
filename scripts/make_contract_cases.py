@@ -232,6 +232,18 @@ ANALYSIS_TABLES: list[tuple[str, str, list, dict, list | None]] = [
         {"grouped_chart": True, "annotation_format": "letters", "cluster_letters": True},
         None,
     ),
+    (
+        "superplot_two_groups",
+        "superplot",
+        [
+            ["Control", "Control", "Control", "Drug", "Drug", "Drug"],
+            ["C1", "C2", "C3", "D1", "D2", "D3"],
+            [12.1, 13.0, 11.4, 8.4, 8.8, 7.9],
+            [11.8, 12.7, 11.6, 8.1, 8.5, 8.2],
+        ],
+        {},
+        None,
+    ),
 ]
 
 

@@ -492,7 +492,7 @@ def test_box_plot_is_collected_only_with_the_curve(selection_dialog, curve):
 
 
 @pytest.mark.parametrize("preset", ["none", "wb", "qpcr", "cck8", "elisa",
-                                    "ldh", "luciferase", "migration"])
+                                    "ldh", "luciferase", "migration", "superplot"])
 def test_settings_window_has_no_explanatory_text(selection_dialog, preset):
     """Explanations belong in the release notes and README, not in the window."""
     dialog = selection_dialog
