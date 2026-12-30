@@ -341,6 +341,7 @@ def test_window_opens_on_long_to_wide_for_a_long_table(window_for):
     assert window._summary_var.get() == "12 rows × 3 columns"
     assert {role: var.get() for role, var in window._long_vars.items()} == {
         "groups": "Genotype", "values": "Value", "rows": "Day", "pair_by": "(none)",
+        "bio": "(none)", "tech": "(none)",
     }
     result = _ok(window)
     assert result._reshape == ReshapeChoice(LONG_TO_WIDE, layout=LongLayout(1, 2, rows=0))
@@ -450,6 +451,21 @@ def test_excel_opens_the_window_for_a_table_only_a_reshape_reads():
         pytest.raises(ValueError, match="cannot be read as groups"),
     ):
         main._run_transform_only_impl(book)
+
+
+def test_biological_replicate_column_makes_a_superplot_wide_table():
+    table = [
+        ["Group", "Bio", "Value"],
+        ["Ctrl", "C1", 1.0], ["Ctrl", "C1", 1.2],
+        ["Ctrl", "C2", 2.0], ["Drug", "D1", 3.0], ["Drug", "D1", 3.2],
+        ["Drug", "D2", 4.0],
+    ]
+    layout = guess_long_layout(table)
+    assert layout.bio == 1 and layout.groups == 0
+    wide = long_to_wide(table, layout)
+    assert wide[0] == ["Ctrl", "Ctrl", "Drug", "Drug"]
+    assert wide[1] == ["C1", "C2", "D1", "D2"]
+    assert wide[2] == [1.0, 2.0, 3.0, 4.0]
 
 
 def test_sample_ids_are_neither_groups_nor_pairs():

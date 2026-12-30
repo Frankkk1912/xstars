@@ -117,6 +117,10 @@ def analysis_provenance(config: Any, stats_result: Any = None) -> dict[str, Any]
             info["layout"] = "grouped"
             info["grouped_stats"] = str(grouped.mode)
             info["cluster_factor"] = str(grouped.cluster_factor)
+    table = getattr(config, "superplot_data", None)
+    if table is not None:
+        from .superplot import provenance_fields
+        info.update(provenance_fields(table, config))
     return info
 
 

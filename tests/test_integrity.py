@@ -66,6 +66,13 @@ def test_report_lists_findings_and_says_nothing_changed():
         "Compare these with your records. Nothing was changed."]
 
 
+def test_header_only_duplicate_headers_return_no_findings():
+    from xstars import api
+
+    assert api.data_check([["Control", "Control"]]) == []
+    assert api.data_check([["Control", "Drug"]]) == []
+
+
 def test_api_data_check_skips_the_label_column():
     from xstars import api
     from xstars.contract import load_cases

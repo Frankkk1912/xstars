@@ -51,6 +51,8 @@ from .config import (
     PostHoc,
     PrismConfig,
     QPCRErrorSpace,
+    SuperplotTest,
+    TechAggregate,
     WBNormalize,
     StatsMethod,
     ViabilityReadout,
@@ -595,6 +597,10 @@ def _config_from_dict(snapshot: Any) -> PrismConfig:
         "check_updates",
         "grouped_chart", "grouped_stats", "swap_factors", "cluster_letters",
         "preset_max_group", "preset_count_readout",
+        "preset_aggregate_by_sample",
+        "preset_tech_aggregate", "preset_superplot_test", "preset_superplot_bars",
+        "preset_group_column", "preset_bio_column", "preset_tech_column",
+        "preset_value_column", "superplot_data",
     })
     missing = sorted(expected_fields - snapshot.keys() - optional_fields)
     if missing:
@@ -621,6 +627,8 @@ def _config_from_dict(snapshot: Any) -> PrismConfig:
         "preset_qpcr_error_space": QPCRErrorSpace,
         "preset_wb_normalize": WBNormalize,
         "preset_count_readout": CountReadout,
+        "preset_tech_aggregate": TechAggregate,
+        "preset_superplot_test": SuperplotTest,
         "stats_method": StatsMethod,
         "data_type": DataType,
         "posthoc": PostHoc,
@@ -646,6 +654,14 @@ def _config_from_dict(snapshot: Any) -> PrismConfig:
             except ValueError as exc:
                 raise CorruptArtifactError(
                     f"The artifact plot configuration has invalid {name}."
+                ) from exc
+        elif name == "superplot_data" and value is not None:
+            from .superplot import table_from_dict
+            try:
+                value = table_from_dict(value)
+            except (KeyError, TypeError, ValueError) as exc:
+                raise CorruptArtifactError(
+                    "The artifact SuperPlot table is invalid."
                 ) from exc
         elif name == "ic50_fit_info" and value is not None:
             if not isinstance(value, dict):

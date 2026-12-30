@@ -53,6 +53,7 @@ from .config import (
     PalettePreset,
     PostHoc,
     PrismConfig,
+    SuperplotTest,
     QPCRErrorSpace,
     WBNormalize,
     StatsMethod,
@@ -119,6 +120,7 @@ PRESET_LABELS = {
     ExperimentPreset.LDH: "LDH Cytotoxicity",
     ExperimentPreset.LUCIFERASE: "Dual Luciferase",
     ExperimentPreset.MIGRATION: "Migration / Invasion / Colony",
+    ExperimentPreset.SUPERPLOT: "IF / IHC SuperPlot",
 }
 
 COUNT_READOUT_LABELS = {
@@ -198,6 +200,12 @@ class SimplePresetControls:
             _count_readout_label(config.preset_count_readout),
             list(COUNT_READOUT_LABELS),
         )
+        self.migration_sample_var = tk.BooleanVar(value=config.preset_aggregate_by_sample)
+        ttk.Checkbutton(
+            self.migration_frame,
+            text="Average fields that share a sample ID (SuperPlot)",
+            variable=self.migration_sample_var,
+        ).pack(anchor="w", padx=8, pady=2)
 
     def frames(self) -> dict[str, Any]:
         return {
@@ -255,6 +263,7 @@ class SimplePresetControls:
             return {
                 "preset_control_group": self.migration_control_var.get(),
                 "preset_count_readout": self.readout(),
+                "preset_aggregate_by_sample": bool(self.migration_sample_var.get()),
             }
         return {}
 
@@ -411,6 +420,8 @@ class SettingsDialog:
         self.group_names = group_names
         self.group_sizes = group_sizes
         self.looks_ordinal = looks_ordinal
+        self.nested_suggested = False
+        self._nested_chosen = False
         self.row_labels = list(dict.fromkeys(row_labels or []))
         # How the selection reads as a grouped chart when its first column
         # holds numbers, and what is shown again when the chart is unticked.
@@ -675,6 +686,18 @@ class SettingsDialog:
         self._ordinal_hint = ttk.Label(stats_grid, text="", foreground="gray", wraplength=360)
         self._ordinal_hint.grid(row=5, column=0, columnspan=2, sticky="w", pady=(2, 0))
         self._ordinal_hint.grid_remove()
+        # Same pattern as the ordinal hint: suggest Nested, never switch the test.
+        self._nested_hint = ttk.Label(stats_grid, text="", foreground="gray", wraplength=360)
+        self._nested_hint.grid(row=6, column=0, columnspan=2, sticky="w", pady=(2, 0))
+        self._nested_hint.grid_remove()
+        self._nested_var = tk.BooleanVar(
+            value=self.config.preset_superplot_test.value == "nested"
+        )
+        self._nested_chosen = bool(self._nested_var.get())
+        ttk.Checkbutton(
+            stats_grid, text="Nested model", variable=self._nested_var,
+            command=self._on_nested_toggle,
+        ).grid(row=7, column=0, columnspan=2, sticky="w", pady=2)
         if len(self.group_names) < 2:
             self._paired_check.grid_remove()
         # Follows the preset's or a recognised control until the user picks.
@@ -1574,6 +1597,28 @@ class SettingsDialog:
             ordinal=self._auto_ordinal(),
         )
 
+    def _on_nested_toggle(self) -> None:
+        self._nested_chosen = bool(self._nested_var.get())
+        self._sync_nested_hint()
+
+    def nested_hint(self) -> str:
+        """Why Nested is offered; empty unless the table is unbalanced and Nested is off."""
+        from .superplot import nested_hint as nested_hint_text
+        return nested_hint_text(
+            suggested=self.nested_suggested,
+            nested_chosen=self._nested_chosen,
+        )
+
+    def _sync_nested_hint(self) -> None:
+        if not hasattr(self, "_nested_hint"):
+            return
+        text = self.nested_hint()
+        self._nested_hint.configure(text=text)
+        if text:
+            self._nested_hint.grid()
+        else:
+            self._nested_hint.grid_remove()
+
     def ordinal_hint(self) -> str:
         """Why Auto runs the rank tests, while it does so on detected scores."""
         if not (
@@ -1605,6 +1650,7 @@ class SettingsDialog:
 
     def _sync_posthoc(self) -> None:
         self._sync_ordinal_hint()
+        self._sync_nested_hint()
         if not hasattr(self, "_posthoc_combo"):
             return  # widgets not built yet
         options = [POSTHOC_LABELS[p] for p in self._posthoc_options()]
@@ -1931,6 +1977,9 @@ class SettingsDialog:
             preset_dose_axis_scale=preset_dose_axis_scale,
             preset_fit_method=preset_fit_method,
             **simple,
+            preset_superplot_test=(
+                SuperplotTest.NESTED if self._nested_var.get() else SuperplotTest.MEANS
+            ),
             check_updates=self._update_var.get(),
         )
         # Persist settings for next session
@@ -2223,6 +2272,8 @@ class TransformOnlyDialog:
             ("values", "Values:", False),
             ("rows", "Row names:", True),
             ("pair_by", "Pair rows by:", True),
+            ("bio", "Biological replicate:", True),
+            ("tech", "Technical replicate:", True),
         ]
         for row, (role, text, optional) in enumerate(roles):
             column = getattr(layout, role) if layout is not None else None
@@ -2247,6 +2298,12 @@ class TransformOnlyDialog:
         self._replicate_var = tk.BooleanVar(value=False)
         ttk.Checkbutton(
             self._wide_part, text="Add replicate number", variable=self._replicate_var,
+        ).pack(anchor="w", padx=8)
+        self._superplot_var = tk.BooleanVar(value=False)
+        ttk.Checkbutton(
+            self._wide_part,
+            text="Second row is the biological replicate ID",
+            variable=self._superplot_var,
         ).pack(anchor="w", padx=8)
         self._pad = pad
 
@@ -2280,6 +2337,7 @@ class TransformOnlyDialog:
             return reshape.ReshapeChoice(
                 mode, first_column_names=self._names_var.get(),
                 replicate=self._replicate_var.get(),
+                superplot=self._superplot_var.get(),
             )
         index = {name: i for i, name in enumerate(self._column_names)}
         picked = {role: index.get(var.get()) for role, var in self._long_vars.items()}
@@ -2288,6 +2346,7 @@ class TransformOnlyDialog:
         layout = reshape.LongLayout(
             groups=picked["groups"], values=picked["values"],
             rows=picked["rows"], pair_by=picked["pair_by"],
+            bio=picked.get("bio"), tech=picked.get("tech"),
         )
         used = layout.columns()
         if len(set(used)) != len(used):
