@@ -47,9 +47,14 @@ api.save_figure(result.figure, "viability.pdf")
   first column is the row factor, rows with the same label are replicates)
   and returns one analysis for the whole table, drawn as a grouped chart.
 - `preset`: `"none"`, `"wb"`, `"qpcr"`, `"cck8"`, `"elisa"` and, from 1.8,
-  `"ldh"`, `"luciferase"`, `"migration"`, and `"survival"`.
-  `"survival"` reads a long Time / Event / Group table (the MCP format)
-  or a Prism survival wide table. Multivariable Cox is not supported.
+  `"ldh"`, `"luciferase"`, `"migration"`. `"superplot"` reads a nested
+  IF/IHC table (wide: group row, biological-replicate row, technical
+  measurements; or long Group / Bio / Value). Technical measurements are
+  averaged per biological replicate unless `preset_superplot_test="nested"`.
+  Each group needs at least 3 biological replicates. The user's table is
+  not rewritten. `"survival"` reads a long Time / Event / Group table (the
+  MCP format) or a Prism survival wide table. Multivariable Cox is not
+  supported.
 - `standards` (ELISA only): concentrations as the header row, OD rows below.
 - `plot=False`: no figures are drawn; every number is the same.
 - `settings` / `**options`: `PrismConfig` field names. Enum fields take the
@@ -70,7 +75,12 @@ Option names promised in 1.x:
   (LDH maximum release column) and `preset_count_readout` (`"count"`,
   `"relative"`, `"closure"`), and for WB `preset_wb_matched` (each row is one
   experiment, tested on the log of the ratios) with `preset_wb_normalize`
-  (`"each_row"`, `"control_mean"`)
+  (`"each_row"`, `"control_mean"`); SuperPlot
+  `preset_tech_aggregate` (`"mean"`, `"median"`), `preset_superplot_test`
+  (`"means"`, `"nested"`), `preset_superplot_bars` (default true), and optional long-table
+  column names `preset_group_column`, `preset_bio_column`,
+  `preset_tech_column`, `preset_value_column`; migration
+  `preset_aggregate_by_sample` (default false: one n per row)
 - Figure: `chart_type`, `error_bar`, `title`, `x_label`, `y_label`,
   `figure_style`, `figure_size`, `frame`, `journal_palette`, `show_ns`,
   `bracket_feet`, `annotation_format`, `hidden_comparisons`

@@ -149,11 +149,41 @@ def _processing(settings: PrismConfig, *, target: str, reference: str,
     if preset is ExperimentPreset.MIGRATION:
         readout = settings.preset_count_readout
         if readout is CountReadout.RELATIVE:
-            return f"Counts were expressed as a percentage of the mean of {control}."
-        if readout is CountReadout.CLOSURE:
-            return ("Wound closure (%) was calculated as (area at 0 h - area at the later "
+            text = f"Counts were expressed as a percentage of the mean of {control}."
+        elif readout is CountReadout.CLOSURE:
+            text = ("Wound closure (%) was calculated as (area at 0 h - area at the later "
                     "time point) / area at 0 h × 100 for each wound.")
-        return ""
+        else:
+            text = ""
+        if settings.preset_aggregate_by_sample:
+            if settings.preset_superplot_test.value == "nested":
+                extra = (
+                    "Fields that share a sample ID were kept in a nested model "
+                    "with samples nested in groups; n is the number of samples."
+                )
+            else:
+                how = (
+                    "median" if settings.preset_tech_aggregate.value == "median" else "mean"
+                )
+                extra = (
+                    f"Fields that share a sample ID were reduced to the {how} of that "
+                    "sample before testing; n is the number of samples."
+                )
+            return f"{text} {extra}".strip()
+        return text
+    if preset is ExperimentPreset.SUPERPLOT:
+        how = (
+            "median" if settings.preset_tech_aggregate.value == "median" else "mean"
+        )
+        if settings.preset_superplot_test.value == "nested":
+            return (
+                "Technical measurements were kept in a nested model with biological "
+                "replicates nested in groups; n is the number of biological replicates."
+            )
+        return (
+            f"Technical measurements were reduced to the {how} of each biological "
+            "replicate before testing; n is the number of biological replicates."
+        )
     if preset is ExperimentPreset.ELISA:
         method = getattr(standard_curve, "method", "")
         fit = _ELISA_FITS.get(method, "")

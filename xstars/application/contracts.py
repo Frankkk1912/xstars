@@ -38,6 +38,7 @@ class Command(str, Enum):
     LDH = "run_ldh"  # from 1.8: the More presets menu
     LUCIFERASE = "run_luciferase"
     MIGRATION = "run_migration"
+    SUPERPLOT = "run_superplot"
     SURVIVAL = "run_survival"
     ELISA = "run_elisa"
     TRANSFORM_ONLY = "run_transform_only"
@@ -382,6 +383,12 @@ class TransformOptions:
                     "rows": choice.layout.rows,
                     "pairBy": choice.layout.pair_by,
                 }
+                if choice.layout.bio is not None:
+                    data["reshape"]["layout"]["bio"] = choice.layout.bio
+                if choice.layout.tech is not None:
+                    data["reshape"]["layout"]["tech"] = choice.layout.tech
+            if choice.superplot:
+                data["reshape"]["superplot"] = True
         return data
 
     @classmethod
@@ -404,26 +411,37 @@ def _column_index(value: Any, *, optional: bool = False) -> int | None:
 
 
 def _reshape_choice(raw: Any) -> ReshapeChoice:
-    if not isinstance(raw, Mapping) or set(raw) - {"mode", "layout", "firstColumnNames", "replicate"}:
+    if not isinstance(raw, Mapping) or set(raw) - {
+        "mode", "layout", "firstColumnNames", "replicate", "superplot",
+    }:
         raise ContractError(ErrorCode.INVALID_REQUEST, "reshape is invalid")
-    flags = (raw.get("firstColumnNames", False), raw.get("replicate", False))
+    flags = (
+        raw.get("firstColumnNames", False),
+        raw.get("replicate", False),
+        raw.get("superplot", False),
+    )
     if not all(isinstance(flag, bool) for flag in flags):
         raise ContractError(ErrorCode.INVALID_REQUEST, "reshape is invalid")
     layout = None
     if raw.get("layout") is not None:
         cells = raw["layout"]
-        if not isinstance(cells, Mapping) or set(cells) - {"groups", "values", "rows", "pairBy"}:
+        if not isinstance(cells, Mapping) or set(cells) - {
+            "groups", "values", "rows", "pairBy", "bio", "tech",
+        }:
             raise ContractError(ErrorCode.INVALID_REQUEST, "reshape layout is invalid")
         layout = LongLayout(
             groups=cast(int, _column_index(cells.get("groups"))),
             values=cast(int, _column_index(cells.get("values"))),
             rows=_column_index(cells.get("rows"), optional=True),
             pair_by=_column_index(cells.get("pairBy"), optional=True),
+            bio=_column_index(cells.get("bio"), optional=True),
+            tech=_column_index(cells.get("tech"), optional=True),
         )
     try:
         return ReshapeChoice(
             mode=raw.get("mode"), layout=layout,
             first_column_names=flags[0], replicate=flags[1],
+            superplot=flags[2],
         )
     except ValueError as exc:
         raise ContractError(ErrorCode.INVALID_REQUEST, str(exc)) from exc

@@ -106,9 +106,14 @@ def check_frame(frame: Any) -> list[Finding]:
     """Findings for a wide table (columns = groups, rows = replicates)."""
     import pandas as pd
 
-    return check_groups({
-        str(c): pd.to_numeric(frame[c], errors="coerce").to_numpy(dtype=float)
-        for c in frame.columns})
+    groups = {}
+    seen: dict[str, int] = {}
+    for index in range(frame.shape[1]):
+        name = str(frame.columns[index])
+        seen[name] = seen.get(name, 0) + 1
+        label = name if seen[name] == 1 and list(frame.columns).count(name) == 1 else f"{name} ({seen[name]})"
+        groups[label] = pd.to_numeric(frame.iloc[:, index], errors="coerce").to_numpy(dtype=float)
+    return check_groups(groups)
 
 
 def counts(findings: Sequence[Finding]) -> tuple[int, int]:

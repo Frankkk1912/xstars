@@ -38,6 +38,7 @@ _PRESET_NAMES = {
     ExperimentPreset.LDH: "LDH cytotoxicity",
     ExperimentPreset.LUCIFERASE: "Dual luciferase",
     ExperimentPreset.MIGRATION: "Migration / invasion / colony",
+    ExperimentPreset.SUPERPLOT: "IF / IHC SuperPlot",
 }
 # Presets that divide by a control column
 _CONTROL_PRESETS = (

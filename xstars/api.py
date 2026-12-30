@@ -163,6 +163,20 @@ def data_check(table: Any) -> list[Any]:
     rows = table_rows(table)
     if not rows or not rows[0]:
         raise ValueError("The table needs a header row and data rows.")
+    headers = [str(value).strip() for value in rows[0]]
+    if len(headers) != len(set(headers)):
+        # SuperPlot wide tables repeat the group name. Read each column by
+        # position so a duplicate header is not treated as one Series.
+        width = len(headers)
+        body = [list(row) + [None] * (width - len(row)) for row in rows[1:]]
+        if not body:
+            return []
+        frame = pd.DataFrame(body)
+        for index in range(width):
+            frame.isetitem(index, pd.to_numeric(frame.iloc[:, index], errors="coerce"))
+        frame.columns = headers
+        frame = frame.dropna(how="all").reset_index(drop=True)
+        return check_frame(frame)
     _labels, frame = engine.split_labels(rows)
     return check_frame(frame)
 
@@ -306,7 +320,8 @@ def analyze(
     is analyzed against the reference, as in Excel.
 
     *preset* is ``"none"``, ``"wb"``, ``"qpcr"``, ``"cck8"``, ``"elisa"``,
-    ``"ldh"``, ``"luciferase"`` or ``"migration"`` (the last three from 1.8).
+    ``"ldh"``, ``"luciferase"`` or ``"migration"`` (the last three from 1.8),
+    or ``"superplot"`` (nested IF/IHC tables: n is biological replicates).
     ``"survival"`` runs Kaplan–Meier analysis; see ``analyze_survival``.
     ELISA also needs *standards*: the standard table, concentrations as the
     header row and OD values below.
@@ -323,9 +338,28 @@ def analyze(
     if str(preset or "").strip().lower().replace("-", "").replace("_", "") == "survival":
         return analyze_survival(table, settings=settings, plot=plot, **options)
     rows = table_rows(table)
+    kind = _preset(preset)
+    config = make_settings(settings, **options)
+    config = replace(config, experiment_preset=kind, export_path="")
+    if not rows or not rows[0]:
+        raise ValueError("The table needs a header row and data rows.")
+    data_sha256 = _table_fingerprint(rows)
+    if not config.data_sha256:
+        config = replace(config, data_sha256=data_sha256)
+    if kind is ExperimentPreset.SUPERPLOT or (
+        kind is ExperimentPreset.MIGRATION and config.preset_aggregate_by_sample
+    ):
+        single = engine.analyze_superplot(rows, config, plot=plot)
+        result = Result(preset=kind.value, fingerprint=data_sha256, analyses=[
+            Analysis(
+                "", single.transformed_data, single.stats_result, single.render_config,
+                single.figure,
+            )
+        ])
+        return result
+
     config, labels, frame = _resolve_settings(rows, preset, settings, options)
     kind = config.experiment_preset
-    data_sha256 = _table_fingerprint(rows)
 
     result = Result(preset=kind.value, fingerprint=data_sha256, analyses=[])
     if engine.uses_grouped_chart(labels, config):

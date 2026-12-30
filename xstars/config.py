@@ -258,6 +258,7 @@ class ExperimentPreset(Enum):
     LDH = "ldh"  # cytotoxicity between spontaneous and maximum release
     LUCIFERASE = "luciferase"  # firefly / Renilla, relative to control
     MIGRATION = "migration"  # migration, invasion and colony counts; wound closure
+    SUPERPLOT = "superplot"  # IF/IHC nested table: n is biological replicates
 
 
 class ChartType(Enum):
@@ -320,6 +321,20 @@ class CountReadout(Enum):
     COUNT = "count"  # the values as entered (cells per field, colonies per well)
     RELATIVE = "relative"  # percent of the control's mean
     CLOSURE = "closure"  # wound closure: 0 h area rows on top, later rows below
+
+
+class TechAggregate(Enum):
+    """How technical measurements become one value per biological replicate."""
+
+    MEAN = "mean"
+    MEDIAN = "median"
+
+
+class SuperplotTest(Enum):
+    """Which test SuperPlot runs. Nested is never chosen automatically."""
+
+    MEANS = "means"  # average technical replicates, then the existing tests
+    NESTED = "nested"  # nested t-test or nested ANOVA
 
 
 # Quartiles of fewer wells say nothing about the spread.
@@ -473,6 +488,18 @@ class PrismConfig:
     preset_dose_box: bool = False  # CCK-8: box plot at each dose of the curve
     preset_max_group: str = ""  # LDH: the maximum release column (1.8)
     preset_count_readout: CountReadout = CountReadout.COUNT  # migration (1.8)
+    # Migration: keep one n per row unless the table has sample IDs and this is on.
+    preset_aggregate_by_sample: bool = False
+    # SuperPlot (IF/IHC nested tables)
+    preset_tech_aggregate: TechAggregate = TechAggregate.MEAN
+    preset_superplot_test: SuperplotTest = SuperplotTest.MEANS
+    preset_superplot_bars: bool = True  # group mean bars behind the SuperPlot points
+    preset_group_column: str = ""
+    preset_bio_column: str = ""
+    preset_tech_column: str = ""
+    preset_value_column: str = ""
+    # Nested table kept for the figure; not a saved setting.
+    superplot_data: object | None = None
 
     # Survival analysis (Kaplan–Meier). Defaults match the locked v1.9.0 design.
     survival_test: str = "logrank"  # or "gehan_breslow_wilcoxon" when chosen
@@ -558,6 +585,15 @@ class PrismConfig:
             "preset_dose_box",
             "preset_max_group",
             "preset_count_readout",
+            "preset_aggregate_by_sample",
+            "preset_tech_aggregate",
+            "preset_superplot_test",
+            "preset_superplot_bars",
+            "preset_group_column",
+            "preset_bio_column",
+            "preset_tech_column",
+            "preset_value_column",
+            "superplot_data",
             "ic50_fit_info",
             "preset_elisa_fit_method",
             "preset_elisa_use_existing_params",
@@ -635,6 +671,15 @@ class PrismConfig:
                 "preset_fit_ic50",
                 "preset_max_group",
                 "preset_count_readout",
+                "preset_aggregate_by_sample",
+                "preset_tech_aggregate",
+                "preset_superplot_test",
+                "preset_superplot_bars",
+                "preset_group_column",
+                "preset_bio_column",
+                "preset_tech_column",
+                "preset_value_column",
+                "superplot_data",
                 "ic50_fit_info",
                 "preset_elisa_fit_method",
                 "preset_elisa_use_existing_params",
