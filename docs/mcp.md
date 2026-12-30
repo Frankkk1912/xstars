@@ -111,7 +111,7 @@ only one set of tools. The default is `both`. On Linux only `file` exists.
 | Tool | What it does |
 | --- | --- |
 | `list_presets` | Version, each preset's table layout with an example, the supported and unsupported analysis boundaries, every setting and its allowed values. |
-| `analyze` | One experiment: preset processing (WB, qPCR, CCK-8, ELISA, LDH, dual luciferase, migration or plain groups), the test XSTARS chooses, every comparison with its P value, n / mean / SD / SEM per group, processed data, a Methods paragraph, a legend line, warnings. Shows the figure to the agent and, with `figure_path`, saves it. |
+| `analyze` | One experiment: preset processing (WB, qPCR, CCK-8, ELISA, LDH, dual luciferase, migration, SuperPlot, survival or plain groups), the test XSTARS chooses, every comparison with its P value, n / mean / SD / SEM per group, processed data, a Methods paragraph, a legend line, warnings. Survival uses a long Time / Event / Group table (Prism survival tables are also read) and reports n, events, censored, median survival and its CI, the test and P, and both hazard ratios for two groups. Multivariable Cox is not supported. Shows the figure to the agent and, with `figure_path`, saves it. |
 | `redraw` | New look for a stored analysis (chart type, labels, palette, size ...). Statistics are not rerun; settings that would change them are refused. |
 | `excel_workbooks` | The open workbooks, their sheets and the current selection. |
 | `excel_read` | The cells of a range in an open workbook. |

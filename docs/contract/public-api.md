@@ -52,8 +52,9 @@ api.save_figure(result.figure, "viability.pdf")
   measurements; or long Group / Bio / Value). Technical measurements are
   averaged per biological replicate unless `preset_superplot_test="nested"`.
   Each group needs at least 3 biological replicates. The user's table is
-  not rewritten. `"survival"` is accepted by `analyze` and is not added to
-  `PRESETS` until the Excel / WPS / MCP follow-up.
+  not rewritten. `"survival"` reads a long Time / Event / Group table (the
+  MCP format) or a Prism survival wide table. Multivariable Cox is not
+  supported.
 - `standards` (ELISA only): concentrations as the header row, OD rows below.
 - `plot=False`: no figures are drawn; every number is the same.
 - `settings` / `**options`: `PrismConfig` field names. Enum fields take the

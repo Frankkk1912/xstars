@@ -259,6 +259,7 @@ test("Ribbon callbacks expose the approved controls and self-owned icon paths", 
   assert.equal(controls.xstarsLuciferase, "run_luciferase");
   assert.equal(controls.xstarsMigration, "run_migration");
   assert.equal(controls.xstarsSuperPlot, "run_superplot");
+  assert.equal(controls.xstarsSurvival, "run_survival");
   assert.equal(
     context.window.GetImage({ Id: "xstarsMorePresetsMenu" }),
     "assets/more-presets.svg",
@@ -621,7 +622,7 @@ function emptyPlanResponse() {
 
 for (const command of [
   "run", "run_quick", "run_wb", "run_qpcr", "run_cck8",
-  "run_ldh", "run_luciferase", "run_migration", "run_superplot",
+  "run_ldh", "run_luciferase", "run_migration", "run_superplot", "run_survival",
 ]) {
   test(`${command} missing selection uses provisional preprompt and cancellation is clean`, async () => {
     const host = makeHost();

@@ -679,6 +679,17 @@ def run_migration() -> None:
         _show_error(book, traceback.format_exc(), is_unexpected=True)
 
 
+def run_survival() -> None:
+    """Survival: read a long or Prism table → dialog → Kaplan–Meier → plot."""
+    book = xw.Book.caller()
+    try:
+        _run_survival_impl(book)
+    except _USER_ERRORS as exc:
+        _show_error(book, str(exc))
+    except Exception:
+        _show_error(book, traceback.format_exc(), is_unexpected=True)
+
+
 def run_superplot() -> None:
     """IF / IHC SuperPlot: n is biological replicates."""
     book = xw.Book.caller()
@@ -688,6 +699,77 @@ def run_superplot() -> None:
         _show_error(book, str(exc))
     except Exception:
         _show_error(book, traceback.format_exc(), is_unexpected=True)
+
+
+def _range_rows(selection: Any) -> list[list[Any]]:
+    """The selected cells as rows, header first."""
+    value = selection.value
+    if value is None:
+        return []
+    if not isinstance(value, list):
+        return [[value]]
+    if value and not isinstance(value[0], (list, tuple)):
+        rows = getattr(getattr(selection, "rows", None), "count", 1)
+        columns = getattr(getattr(selection, "columns", None), "count", 1)
+        if rows == 1:
+            return [list(value)]
+        if columns == 1:
+            return [[cell] for cell in value]
+        return [list(value)]
+    return [list(row) for row in value]
+
+
+def _run_survival_impl(book: Any) -> None:
+    """Read the selection as a survival table, open the dialog, write the figure."""
+    from .fingerprint import data_fingerprint
+    from .survival_dialog import SurvivalDialog
+
+    raw_frames: dict[int, pd.DataFrame] = {}
+    sel = _read_valid_selection(book)
+    if sel is None:
+        sel = _prompt_data_range(
+            book, book.sheets.active, "XSTARS Survival",
+            "Select a survival table with headers (Time/Event/Group or a Prism survival table):",
+            raw_frames=raw_frames,
+        )
+    if sel is None:
+        return
+    # The macOS prompt also returns a pandas frame. Survival must keep the
+    # sheet headers and cell values, including blank or duplicate Prism names.
+    raw_frames.pop(id(sel), None)
+    rows = _range_rows(sel)
+    config = PrismConfig.load()
+    dialog = SurvivalDialog(
+        rows, base_config=config,
+        selection_label=f"{sel.sheet.name}!{sel.address}",
+    )
+    chosen = dialog.show()
+    if chosen is None:
+        return
+    try:
+        chosen.data_sha256 = data_fingerprint(rows)
+    except ValueError:
+        chosen.data_sha256 = ""
+    _set_source(chosen, sel)
+    result = _application_analysis.analyze_survival_rows(
+        rows,
+        chosen,
+        output_start_cell=_application_analysis.cell_to_a1(
+            _selection_output_row(sel, max(len(rows) - 1, 0)), sel.column
+        ),
+        image_name=_next_plot_name(sel.sheet, book=book),
+    )
+    inserted = _execute_analysis_writeback(book, sel.sheet, result)
+    _register_survival_artifacts(book, sel.sheet, result, inserted)
+
+
+def _register_survival_artifacts(book, sheet, result, inserted_pictures) -> None:
+    """Keep the survival table so Export Image can redraw the Kaplan–Meier figure."""
+    for image, picture in zip(result.writeback_plan.images, inserted_pictures, strict=False):
+        _register_artifact_best_effort(
+            book, sheet, picture, image.name, result.transformed_data, result.render_config,
+            renderer_kind=artifacts.RendererKind.SURVIVAL,
+        )
 
 
 def run_elisa() -> None:
@@ -2347,7 +2429,8 @@ def run_figure_setting(command: str) -> None:
         return
     # The More presets menu (1.8) runs through the same callback.
     presets = {"run_ldh": run_ldh, "run_luciferase": run_luciferase,
-               "run_migration": run_migration, "run_superplot": run_superplot}
+               "run_migration": run_migration, "run_superplot": run_superplot,
+               "run_survival": run_survival}
     if command in presets:
         presets[command]()
         return

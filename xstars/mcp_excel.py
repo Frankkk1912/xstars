@@ -358,10 +358,17 @@ def _register(book: Any, sheet: Any, host: Any, pictures: list[Any],
                     conc, od, host.render_config.elisa_fit_result),
             )
             continue
+        survival = getattr(host.stats_result, "test", None) in {
+            "logrank", "gehan_breslow_wilcoxon",
+        }
         main._register_artifact_best_effort(
             book, sheet, picture, image.name, host.transformed_data,
             host.extra_render_configs.get(image.source_key, host.render_config),
-            host.stats_result,
+            None if survival else host.stats_result,
+            renderer_kind=(
+                artifacts.RendererKind.SURVIVAL if survival
+                else artifacts.RendererKind.PLOT_ENGINE
+            ),
         )
 
 
@@ -539,12 +546,31 @@ def excel_analyze(
         if len(rows) < 2 or not any(cell not in (None, "") for cell in rows[0]):
             raise ToolError(f"{target.name}!{_address(rng)} needs a header row of group names "
                             "and rows of values below it.")
-        config, labels, frame = api._resolve_settings(rows, preset, None, options)
         # From the cells as they are, dates included, like the ribbon.
         fingerprint = api._table_fingerprint(raw)
         bottom = rng.row + len(rows)
         standard = None
         fit = None
+        if preset == "survival":
+            config = api.make_settings(None, **options)
+            config = replace(config, data_sha256=fingerprint, **source)
+            start = _a1(*(output or (bottom + 2, rng.column)))
+            host = engine.analyze_survival_rows(
+                rows, config, output_start_cell=start,
+            )
+            pictures = _write(book, target, host, None)
+            notes = [f"The results are in {book.name}, sheet {target.name}, from {start} down. "
+                     "The workbook has not been saved."]
+            if sys.platform == "darwin" and not workbook_name:
+                notes.append("This workbook has never been saved, so the ribbon's Export Image cannot "
+                             "redraw these figures. Save it before analysing to keep that.")
+            return _report(
+                _as_result(host, "survival", fingerprint, None), rows, options, source, figure=figure,
+                extra={"written": {"workbook": book.name, "sheet": target.name, "start_cell": start,
+                                   "pictures": pictures, "saved": False}},
+                more_notes=notes,
+            )
+        config, labels, frame = api._resolve_settings(rows, preset, None, options)
         if preset == "elisa":
             area = _within_used(target, _named_range(target, str(standards_range)))
             samples, standards = (

@@ -43,6 +43,7 @@ from .analysis import (
     LabeledAnalysisResult,
     StandardCurveResult,
     analyze_selection,
+    analyze_survival_selection,
     elisa_selections,
     fill_preset_groups,
     first_column_as_labels,
@@ -497,6 +498,33 @@ def _ask_export_path(
     return Path(chosen)
 
 
+def _survival_dialog(
+    selection: SelectionPayload | None, base_config: PrismConfig, *,
+    job_directory: Path | None = None, cancel_path: Path | None = None,
+    interaction_enabled: bool = True,
+) -> tuple[PrismConfig, SelectionPayload]:
+    """Show the survival settings and return the table that was analysed."""
+    _require_main_thread_dialog()
+    from ..survival_dialog import SurvivalDialog
+
+    if selection is None:
+        if job_directory is None or cancel_path is None or not interaction_enabled:
+            raise WorkerCancelled("no data selection")
+        interaction_id = request_interaction(job_directory, "请选择生存分析表（含表头）")
+        selection = wait_interaction(job_directory, interaction_id, cancel_path)
+        if selection is None:
+            raise WorkerCancelled("no data selection")
+    dialog = SurvivalDialog(
+        selection.values, base_config=base_config,
+        selection_label=f"{selection.sheet}!{selection.address}",
+    )
+    chosen = dialog.show()
+    if chosen is None:
+        raise WorkerCancelled("survival dialog cancelled")
+    chosen.export_path = ""
+    return chosen, selection
+
+
 def _elisa_dialog(
     selection: SelectionPayload, base_config: PrismConfig
 ) -> tuple[PrismConfig, Any, bool]:
@@ -521,6 +549,7 @@ _SELECTION_COMMANDS = {
     Command.LUCIFERASE,
     Command.MIGRATION,
     Command.SUPERPLOT,
+    Command.SURVIVAL,
     Command.TRANSFORM_ONLY,
     Command.STANDARD_CURVE,
     Command.BCA,
@@ -536,6 +565,7 @@ _DIALOG_COMMANDS = {
     Command.LUCIFERASE,
     Command.MIGRATION,
     Command.SUPERPLOT,
+    Command.SURVIVAL,
 }
 _PRESET_COMMANDS = {
     Command.WB: ExperimentPreset.WB,
@@ -754,6 +784,7 @@ def execute_request(
     elisa_dialog: Callable[
         [SelectionPayload, PrismConfig], tuple[PrismConfig, Any, bool]
     ] = _elisa_dialog,
+    survival_dialog: Callable[..., Any] = _survival_dialog,
     ask_export_path: Callable[..., Path | None] | None = None,
 ) -> dict[str, Any]:
     """Execute one validated WPS command and return JSON-safe output."""
@@ -900,7 +931,22 @@ def execute_request(
     loading = None  # a protein loading protocol (standard curve tool, from 1.8)
     show_fit_curve = False
     stage = request.get("stage")
-    if command in _DIALOG_COMMANDS:
+    if command is Command.SURVIVAL:
+        if survival_dialog is _survival_dialog:
+            config, selection = _survival_dialog(
+                selection, config, job_directory=job_directory,
+                cancel_path=cancel_path,
+                interaction_enabled=request.get("interactionEnabled", False),
+            )
+        else:
+            chosen = survival_dialog(selection, config)
+            if isinstance(chosen, tuple):
+                config, selection = chosen
+            else:
+                config = chosen
+        if selection is None:
+            raise WorkerCancelled("no data selection")
+    elif command in _DIALOG_COMMANDS:
         if dialog_config is _dialog_config:
             chosen = _dialog_config(selection, config, job_directory=job_directory,
                                     cancel_path=cancel_path,
@@ -1050,6 +1096,12 @@ def execute_request(
             fit_result=selected_fit,
             show_fit_curve=show_fit_curve,
         )
+    elif command is Command.SURVIVAL:
+        result = analyze_survival_selection(
+            selection,
+            config,
+            output_start_cell=output_start,
+        )
     else:
         result = analyze_selection(
             selection,
@@ -1068,7 +1120,8 @@ def execute_request(
             "；高分辨率图片请使用 Ribbon 的 Export 按钮"
         )
     _check_cancelled(cancel_path)
-    return _finalize_analysis(command, result, config, artifact_path)
+    renderer = "survival" if command is Command.SURVIVAL else "plot_engine"
+    return _finalize_analysis(command, result, config, artifact_path, renderer=renderer)
 
 
 def _error_result(code: ErrorCode, message: str) -> dict[str, Any]:

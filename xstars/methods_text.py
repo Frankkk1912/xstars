@@ -289,6 +289,43 @@ def _grouped_counts(grouped: Any) -> dict[str, int]:
     }
 
 
+def _survival_methods(analysis: Any, *, version: str) -> str:
+    settings: PrismConfig = analysis.settings
+    stats = analysis.stats
+    test = "the log-rank test" if stats.test == "logrank" else "the Gehan–Breslow–Wilcoxon test"
+    counts = ", ".join(
+        f"{curve.group} n = {curve.n} ({curve.events} events, {curve.censored} censored)"
+        for curve in stats.curves
+    )
+    parts = [
+        "Survival was analysed with the Kaplan–Meier method.",
+        f"Groups: {counts}.",
+        f"Curves were compared with {test}.",
+    ]
+    if len(stats.curves) >= 3:
+        if stats.pairs:
+            corr = "Holm" if stats.pairwise_adjust == "holm" else "Bonferroni"
+            parts.append(
+                f"Pairwise comparisons were made only after a significant overall test, "
+                f"with {corr} correction."
+            )
+        else:
+            parts.append("Pairwise comparisons were not made because the overall test was not significant.")
+    if stats.hazard_ratios is not None:
+        parts.append(
+            "The hazard ratio is reported with both the log-rank and Mantel–Haenszel methods; "
+            "it assumes proportional hazards."
+        )
+    parts.append("Median survival 95% confidence intervals use complementary log-log.")
+    alpha = settings.alpha if math.isfinite(settings.alpha) else 0.05
+    parts.append(f"P ≤ {_p(alpha)} was considered statistically significant.")
+    parts.append(
+        f"Statistics and figures were produced with XSTARS {version} "
+        f"(analysis rules {settings.analysis_version or ANALYSIS_VERSION})."
+    )
+    return " ".join(parts)
+
+
 def methods_paragraph(analysis: Any, *, reference: str = "", standard_curve: Any = None,
                       dose_response: Any = None, version: str = __version__) -> str:
     """One English paragraph for the statistics section of a Methods.
@@ -299,6 +336,8 @@ def methods_paragraph(analysis: Any, *, reference: str = "", standard_curve: Any
     """
     settings: PrismConfig = analysis.settings
     stats = analysis.stats
+    if getattr(stats, "test", None) in {"logrank", "gehan_breslow_wilcoxon"}:
+        return _survival_methods(analysis, version=version)
     grouped = getattr(stats, "grouped", None)
     counts = _grouped_counts(grouped) if grouped is not None else group_counts(analysis.data)
     parts = [

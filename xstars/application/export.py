@@ -213,6 +213,7 @@ def load_render_payload(
     if payload.get("pictureId") != picture_id or payload.get("renderer") not in {
         "plot_engine",
         "standard_curve",
+        "survival",
     }:
         raise ContractError(ErrorCode.PAYLOAD_CORRUPT, "render payload identity is invalid")
     data = payload.get("data")
@@ -284,20 +285,26 @@ def render_payload_export(
     data = payload["data"]
     try:
         frame = pd.DataFrame(data["rows"], columns=data["columns"])
-        for column in frame.columns:
-            frame[column] = pd.to_numeric(frame[column], errors="coerce")
-        if frame.dropna(how="all").empty:
-            raise ValueError("render payload contains no numeric data")
         config = _config_from_snapshot(payload["config"])
-        if payload["renderer"] == "standard_curve":
-            from .analysis import plot_standard_curve
+        if payload["renderer"] == "survival":
+            from ..survival import rebuild_survival_figure
 
-            _fit, figure = plot_standard_curve(frame, config)
+            rows = [list(data["columns"])] + [list(row) for row in data["rows"]]
+            figure = rebuild_survival_figure(rows, config)
         else:
-            from .analysis import stats_input_frame
+            for column in frame.columns:
+                frame[column] = pd.to_numeric(frame[column], errors="coerce")
+            if frame.dropna(how="all").empty:
+                raise ValueError("render payload contains no numeric data")
+            if payload["renderer"] == "standard_curve":
+                from .analysis import plot_standard_curve
 
-            stats_result = StatsEngine(config).analyze(stats_input_frame(frame, config))
-            figure = PlotEngine(config).plot(frame, stats_result)
+                _fit, figure = plot_standard_curve(frame, config)
+            else:
+                from .analysis import stats_input_frame
+
+                stats_result = StatsEngine(config).analyze(stats_input_frame(frame, config))
+                figure = PlotEngine(config).plot(frame, stats_result)
     except ContractError:
         raise
     except (AttributeError, IndexError, KeyError, TypeError, ValueError) as exc:

@@ -390,14 +390,13 @@ def test_list_presets_states_supported_and_unsupported_boundaries():
     assert "luciferase" in supported
     assert "migration" in supported
     assert "fisher" in unsupported or "contingency" in unsupported
-    assert "survival" in unsupported
-    assert "kaplan" in unsupported or "log-rank" in unsupported
+    assert "kaplan" in supported or "log-rank" in supported
     assert "cox" in unsupported
     assert "correlation" in unsupported
     assert "three-factor" in unsupported
     assert "repeated-measures" in unsupported
     assert "superplot" not in supported
-    assert "survival" not in supported
+    assert "kaplan" not in unsupported and "log-rank" not in unsupported
 
 
 def test_instructions_state_the_two_step_scope_rule():

@@ -39,6 +39,7 @@ class Command(str, Enum):
     LUCIFERASE = "run_luciferase"
     MIGRATION = "run_migration"
     SUPERPLOT = "run_superplot"
+    SURVIVAL = "run_survival"
     ELISA = "run_elisa"
     TRANSFORM_ONLY = "run_transform_only"
     STANDARD_CURVE = "run_standard_curve"

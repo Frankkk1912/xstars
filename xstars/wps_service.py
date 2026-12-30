@@ -45,6 +45,7 @@ _SELECTION_COMMANDS = {
     Command.LUCIFERASE,
     Command.MIGRATION,
     Command.SUPERPLOT,
+    Command.SURVIVAL,
     Command.ELISA,
     Command.TRANSFORM_ONLY,
     Command.STANDARD_CURVE,
@@ -57,6 +58,7 @@ _DIALOG_COMMANDS = {
     Command.RUN, Command.WB, Command.QPCR, Command.CCK8,
     Command.LDH, Command.LUCIFERASE, Command.MIGRATION,
     Command.SUPERPLOT,
+    Command.SURVIVAL,
 }
 
 
