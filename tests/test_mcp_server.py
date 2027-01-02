@@ -395,7 +395,8 @@ def test_list_presets_states_supported_and_unsupported_boundaries():
     assert "correlation" in unsupported
     assert "three-factor" in unsupported
     assert "repeated-measures" in unsupported
-    assert "superplot" not in supported
+    assert "superplot" in supported
+    assert "superplot" not in unsupported
     assert "kaplan" not in unsupported and "log-rank" not in unsupported
 
 

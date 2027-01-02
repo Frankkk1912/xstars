@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="XSTARS SuperPlot">
+  <rect width="64" height="64" rx="12" fill="#2457c5"/>
+  <g fill="#fff"><circle cx="16" cy="42" r="3.2"/><circle cx="22" cy="34" r="3.2"/><circle cx="19" cy="26" r="3.2" opacity=".7"/><circle cx="32" cy="38" r="3.2"/><circle cx="36" cy="28" r="3.2"/><circle cx="30" cy="22" r="3.2" opacity=".7"/><circle cx="46" cy="36" r="3.2"/><circle cx="50" cy="24" r="3.2"/><circle cx="44" cy="18" r="3.2" opacity=".7"/></g>
+  <g fill="#8fd3ff"><circle cx="19" cy="34" r="4.4"/><circle cx="33" cy="29" r="4.4"/><circle cx="47" cy="26" r="4.4"/></g>
+</svg>

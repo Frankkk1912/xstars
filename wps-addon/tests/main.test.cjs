@@ -261,6 +261,10 @@ test("Ribbon callbacks expose the approved controls and self-owned icon paths", 
   assert.equal(controls.xstarsSuperPlot, "run_superplot");
   assert.equal(controls.xstarsSurvival, "run_survival");
   assert.equal(
+    context.window.GetImage({ Id: "xstarsSuperPlot" }),
+    "assets/superplot.svg",
+  );
+  assert.equal(
     context.window.GetImage({ Id: "xstarsMorePresetsMenu" }),
     "assets/more-presets.svg",
   );
@@ -883,6 +887,17 @@ test("short WPS ribbon labels are padded so the icons sit evenly", () => {
     assert.match(label(id), /^&#8203;(&#160;)+[A-Za-z]+$/);
   }
   assert.equal(label("xstarsQuickRun"), "Quick Run");
+});
+
+test("SuperPlot is a top-level Experiment Presets button", () => {
+  const ribbon = fs.readFileSync(path.join(__dirname, "..", "ribbon.xml"), "utf8");
+  const presets = ribbon.split('id="xstarsPresetsGroup"', 2)[1].split("</group>", 1)[0];
+  assert.match(presets, /<button id="xstarsSuperPlot"[^>]*label="SuperPlot"[^>]*size="large"/);
+  assert.ok(presets.indexOf('id="xstarsELISA"') < presets.indexOf('id="xstarsSuperPlot"'));
+  assert.ok(presets.indexOf('id="xstarsSuperPlot"') < presets.indexOf('id="xstarsMorePresetsMenu"'));
+  const more = presets.split('id="xstarsMorePresetsMenu"', 2)[1];
+  assert.equal(more.includes('id="xstarsSuperPlot"'), false);
+  assert.equal(more.includes("SuperPlot"), false);
 });
 
 test("every ribbon control runs a command and has its own icon", () => {

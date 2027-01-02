@@ -41,13 +41,14 @@
                   imageMso="ShapeFillTextureGallery"
                   screentip="ELISA: standard curve fitting → back-calculate sample concentrations → stats"
                   onAction="RibbonCallbacks.RunElisa"/>
+          <button id="run_superplot" label="SuperPlot" size="large" imageMso="ChartTypeScatterInsertGallery" screentip="IF/IHC &amp; nested replicates → SuperPlot" onAction="RibbonCallbacks.SetFigure"/>
           <!-- From 1.8. Each item runs the command named by its id through the
                generic SetFigure callback, so the add-ins' VBA does not change. -->
           <menu id="mnuMorePresets"
                 label="More"
                 size="large"
                 imageMso="ApplicationOptionsDialog"
-                screentip="More experiment presets: BCA protein loading, LDH cytotoxicity, dual luciferase, migration / invasion / colony formation, IF / IHC SuperPlot, survival">
+                screentip="More experiment presets: BCA protein loading, LDH cytotoxicity, dual luciferase, migration / invasion / colony formation, survival">
             <button id="run_bca"
                     label="BCA Protein Loading"
                     imageMso="FunctionWizard"
@@ -67,11 +68,6 @@
                     label="Migration / Invasion / Colony"
                     imageMso="ShapesInsertGallery"
                     screentip="Transwell or colony counts, % of control, or wound closure %"
-                    onAction="RibbonCallbacks.SetFigure"/>
-            <button id="run_superplot"
-                    label="IF / IHC SuperPlot"
-                    imageMso="ChartTypeScatterInsertGallery"
-                    screentip="IF / IHC SuperPlot: n is biological replicates; technical measurements are averaged first"
                     onAction="RibbonCallbacks.SetFigure"/>
             <button id="run_survival"
                     label="Survival"
