@@ -127,6 +127,19 @@ def test_ribbon_has_the_data_check_button():
     for name, part in (("XSTARS.xlam", "customUI/customUI.xml"),
                        ("XSTARS_mac.xlsm", "customUI/customUI14.xml")):
         with zipfile.ZipFile(root / "installer/mac/assets" / name) as archive:
-            assert 'id="run_data_check"' in archive.read(part).decode("utf-8")
-    assert 'id="xstarsDataCheck"' in (root / "wps-addon/ribbon.xml").read_text("utf-8")
+            xml = archive.read(part).decode("utf-8")
+            assert 'id="run_data_check"' in xml
+            assert 'id="run_superplot"' in xml
+            assert 'label="SuperPlot"' in xml
+            more = xml.split('id="mnuMorePresets"', 1)[1]
+            assert 'id="run_superplot"' not in more.split("</menu>", 1)[0]
+    wps = (root / "wps-addon/ribbon.xml").read_text("utf-8")
+    assert 'id="xstarsDataCheck"' in wps
+    assert 'id="xstarsSuperPlot"' in wps
+    presets = wps.split('id="xstarsPresetsGroup"', 1)[1].split("</group>", 1)[0]
+    assert presets.index('id="xstarsELISA"') < presets.index('id="xstarsSuperPlot"')
+    assert presets.index('id="xstarsSuperPlot"') < presets.index('id="xstarsMorePresetsMenu"')
+    more = presets.split('id="xstarsMorePresetsMenu"', 1)[1]
+    assert 'id="xstarsSuperPlot"' not in more
     assert (root / "wps-addon/assets/data-check.svg").exists()
+    assert (root / "wps-addon/assets/superplot.svg").exists()

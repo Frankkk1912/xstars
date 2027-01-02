@@ -493,6 +493,7 @@
     xstarsQPCR: "qpcr",
     xstarsCCK8: "cck8",
     xstarsELISA: "elisa",
+    xstarsSuperPlot: "superplot",
     xstarsMorePresetsMenu: "more-presets",
     xstarsTransform: "transform",
     xstarsStandardCurve: "standard-curve",

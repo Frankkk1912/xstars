@@ -69,12 +69,26 @@ def test_figure_commands_have_exe_entry_points():
         assert callable(getattr(main, command))  # xstars.exe runs it by name
 
 
+def test_superplot_is_a_top_level_preset_button():
+    root = ET.parse(RIBBON / "customUI14.xml").getroot()
+    group = root.find(".//ui:group[@id='grpPresets']", NS)
+    ids = [node.get("id") for node in group]
+    assert ids == ["btnWB", "btnQPCR", "btnCCK8", "btnELISA", "run_superplot", "mnuMorePresets"]
+    button = group.find("ui:button[@id='run_superplot']", NS)
+    assert button.get("label") == "SuperPlot"
+    assert button.get("size") == "large"
+    assert button.get("onAction") == "RibbonCallbacks.SetFigure"
+    menu = group.find("ui:menu[@id='mnuMorePresets']", NS)
+    assert "run_superplot" not in [node.get("id") for node in menu]
+    assert "SuperPlot" not in (menu.get("screentip") or "")
+
+
 def test_more_presets_menu_runs_bca_and_the_three_presets():
     root = ET.parse(RIBBON / "customUI14.xml").getroot()
     menu = root.find(".//ui:menu[@id='mnuMorePresets']", NS)
     assert menu is not None and menu.get("size") == "large"
     ids = [node.get("id") for node in menu]
-    assert ids == ["run_bca", "run_ldh", "run_luciferase", "run_migration", "run_superplot", "run_survival"]
+    assert ids == ["run_bca", "run_ldh", "run_luciferase", "run_migration", "run_survival"]
     for command in ids:
         assert Command(command).value == command  # the WPS worker knows it
 
