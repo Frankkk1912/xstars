@@ -836,8 +836,8 @@ _PRESETS = {
     },
 }
 
-# Boundaries for this branch. Kaplan–Meier survival is supported.
-# Multivariable Cox stays unsupported. SuperPlot stays a preset, as on main.
+# Boundaries for this branch. Kaplan–Meier survival and SuperPlot are supported.
+# Multivariable Cox stays unsupported.
 _SUPPORTED = [
     "Wide-table group comparisons, paired or unpaired",
     "Grouped charts and two-way ANOVA",
@@ -848,6 +848,7 @@ _SUPPORTED = [
     "LDH cytotoxicity",
     "Dual luciferase reporter",
     "Migration, invasion and colony formation",
+    "IF / IHC SuperPlot",
     "Kaplan–Meier survival, log-rank, and Gehan–Breslow–Wilcoxon",
 ]
 _UNSUPPORTED = [
